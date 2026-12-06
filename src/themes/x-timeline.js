@@ -11,6 +11,12 @@ LM.themes.xTimeline = {
   --lm-x-blue-soft: rgba(29, 155, 240, 0.14);
 }
 
+@supports (color: rgb(from #000 r g b / 1)) {
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
+    background: rgb(from var(--lm-bg) r g b / 0.99);
+  }
+}
+
 #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
   position: relative;
   display: flex;

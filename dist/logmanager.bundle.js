@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.0+ff7a2922bf
- * Built: 2026-12-06T15:46:29.740Z
+ * ST LogManager v1.3.1+0455a0ef2b
+ * Built: 2026-12-06T15:49:57.749Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.0",
-    BUILD_HASH: "ff7a2922bf",
-    BUILD_TIME: "2026-12-06T15:46:29.740Z",
+    VERSION: "1.3.1",
+    BUILD_HASH: "0455a0ef2b",
+    BUILD_TIME: "2026-12-06T15:49:57.749Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -3258,6 +3258,12 @@
   #st-lm-root[data-lm-theme="x-timeline"] {
     --lm-x-blue: #1d9bf0;
     --lm-x-blue-soft: rgba(29, 155, 240, 0.14);
+  }
+
+  @supports (color: rgb(from #000 r g b / 1)) {
+    #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
+      background: rgb(from var(--lm-bg) r g b / 0.99);
+    }
   }
 
   #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
