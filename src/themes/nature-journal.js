@@ -5,12 +5,19 @@ LM.themes.natureJournal = {
   name: 'Nature',
   description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
   icon: 'fa-solid fa-graduation-cap',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="nature-journal"] {
+  --lm-radius-shell: 4px;
+  --lm-radius-card: 2px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"][data-lm-mode="light"] {
   --lm-ink: #1a1a1a;
   --lm-muted: #555555;
   --lm-faint: #767676;
   --lm-accent: #c41230;
+  --lm-nat-link: #006699;
   --lm-bg: #ffffff;
   --lm-glass: #f8f8f8;
   --lm-drawer-bg: #ffffff;
@@ -24,23 +31,156 @@ LM.themes.natureJournal = {
   --lm-line-strong: #1a1a1a;
   --lm-solid: #1a1a1a;
   --lm-solid-ink: #ffffff;
-  --lm-radius-shell: 6px;
-  --lm-radius-card: 2px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"][data-lm-mode="dark"] {
+  --lm-ink: #e8eaed;
+  --lm-muted: #9aa0a6;
+  --lm-faint: #737980;
+  --lm-accent: #ff4d6d;
+  --lm-nat-link: #66b2ff;
+  --lm-bg: #111317;
+  --lm-glass: #181b21;
+  --lm-drawer-bg: #14171c;
+  --lm-card: #16191f;
+  --lm-card-solid: #111317;
+  --lm-card-hover: #1d2129;
+  --lm-recessed: #1c2028;
+  --lm-pill: rgba(232, 234, 237, 0.08);
+  --lm-pill-hover: rgba(232, 234, 237, 0.14);
+  --lm-line: #2a2f38;
+  --lm-line-strong: #e8eaed;
+  --lm-solid: #e8eaed;
+  --lm-solid-ink: #111317;
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="shell"] {
-  background: #ffffff;
-  border: 1px solid #d4d4d4;
-  border-top: 4px solid #c41230;
+  background: var(--lm-bg);
+  border: 1px solid var(--lm-line);
+  border-top: 4px solid var(--lm-accent);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="hero"] {
   padding: 0;
-  border-bottom: 2px solid #1a1a1a;
-  background: #ffffff;
+  border-bottom: 2px solid var(--lm-line-strong);
+  background: var(--lm-bg);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+/* Academic Sharp Rectangular Controls + Serif Issue Underline Tabs */
+#st-lm-root[data-lm-theme="nature-journal"] .lm-search-box,
+#st-lm-root[data-lm-theme="nature-journal"] .lm-filter-chips,
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-tool-group {
+  border-radius: 2px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-chip,
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-icon-btn {
+  border-radius: 2px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="timeline"].is-tabs {
+  gap: 10px;
+  border-top: 1px solid var(--lm-line);
+  padding-top: 6px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab {
+  height: 24px;
+  padding: 0 2px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-family: var(--lm-serif);
+  font-size: 12px;
+  color: var(--lm-muted);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab.is-active {
+  background: transparent;
+  color: var(--lm-ink);
+  border-bottom-color: var(--lm-accent);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
+  font-family: var(--lm-serif);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--lm-ink);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-subject {
+  font-family: var(--lm-serif);
+  font-size: 14px;
+  color: var(--lm-muted);
+  border-left: 1px solid var(--lm-line);
+  padding-left: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  color: var(--lm-muted);
+  flex-wrap: wrap;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--lm-line);
+  padding: 14px 4px;
+  background: transparent;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
+  background: var(--lm-card-hover);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-card-title {
+  font-family: var(--lm-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--lm-ink);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"]:hover .lm-card-title {
+  color: var(--lm-nat-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-card-preview {
+  font-family: var(--lm-sans);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--lm-muted);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-cite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--lm-faint);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-authors {
+  font-weight: 600;
+  color: var(--lm-ink);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-strip {
@@ -79,57 +219,13 @@ LM.themes.natureJournal = {
   flex: 1;
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
-  font-family: var(--lm-serif);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  color: #1a1a1a;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-subject {
-  font-family: var(--lm-serif);
-  font-size: 14px;
-  color: #555555;
-  border-left: 1px solid #cccccc;
-  padding-left: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-metrics {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--lm-mono);
-  font-size: 10.5px;
-  color: #555555;
-  flex-wrap: wrap;
-}
-
 /* Academic Paper Feed */
 #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) {
   gap: 0;
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
-  border-radius: 0;
-  border: none;
-  border-bottom: 1px solid #e2e2e2;
-  padding: 14px 4px;
-  background: transparent;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
-  background: #fafafa;
-}
-
 #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"].is-pinned::before {
-  background: #c41230;
+  background: var(--lm-accent);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker {
@@ -141,49 +237,15 @@ LM.themes.natureJournal = {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #555555;
+  color: var(--lm-muted);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-red {
-  color: #c41230;
+  color: var(--lm-accent);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-open {
-  color: #006699;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-card-title {
-  font-family: var(--lm-serif);
-  font-size: 15.5px;
-  font-weight: 700;
-  color: #1a1a1a;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"]:hover .lm-card-title {
-  color: #006699;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-card-preview {
-  font-family: var(--lm-sans);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: #444444;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-cite {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: #666666;
-}
-
-#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-authors {
-  font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-nat-link);
 }
 
 @media (max-width: 720px) {

@@ -63,6 +63,9 @@ LM.icons = (() => {
     sparkles: 'fa-solid fa-wand-magic-sparkles',
     luxMode: 'fa-regular fa-moon',
     insMode: 'fa-solid fa-wand-magic-sparkles',
+    modeAuto: 'fa-solid fa-circle-half-stroke',
+    modeLight: 'fa-solid fa-sun',
+    modeDark: 'fa-solid fa-moon',
     empty: 'fa-regular fa-folder-open',
   };
 

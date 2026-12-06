@@ -5,16 +5,90 @@ LM.themes.xTimeline = {
   name: 'X Timeline',
   description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
   icon: 'fa-solid fa-hashtag',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="x-timeline"] {
   --lm-x-blue: #1d9bf0;
   --lm-x-blue-soft: rgba(29, 155, 240, 0.14);
+  --lm-accent: #1d9bf0;
+  --lm-solid: #1d9bf0;
+  --lm-solid-ink: #ffffff;
 }
 
-@supports (color: rgb(from #000 r g b / 1)) {
-  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
-    background: rgb(from var(--lm-bg) r g b / 0.99);
-  }
+#st-lm-root[data-lm-theme="x-timeline"][data-lm-mode="light"] {
+  --lm-ink: #0f1419;
+  --lm-muted: #536471;
+  --lm-faint: #71767b;
+  --lm-bg: #ffffff;
+  --lm-glass: #ffffff;
+  --lm-drawer-bg: #ffffff;
+  --lm-card: #ffffff;
+  --lm-card-solid: #ffffff;
+  --lm-card-hover: #f7f9f9;
+  --lm-recessed: #eff3f4;
+  --lm-pill: rgba(15, 20, 25, 0.06);
+  --lm-pill-hover: rgba(15, 20, 25, 0.11);
+  --lm-line: #eff3f4;
+  --lm-line-strong: #cfd9de;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"][data-lm-mode="dark"] {
+  --lm-ink: #e7e9ea;
+  --lm-muted: #71767b;
+  --lm-faint: #5b6065;
+  --lm-bg: #000000;
+  --lm-glass: #000000;
+  --lm-drawer-bg: #000000;
+  --lm-card: #000000;
+  --lm-card-solid: #000000;
+  --lm-card-hover: #080808;
+  --lm-recessed: #16181c;
+  --lm-pill: rgba(231, 233, 234, 0.08);
+  --lm-pill-hover: rgba(231, 233, 234, 0.14);
+  --lm-line: #2f3336;
+  --lm-line-strong: #3e4144;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
+  background: var(--lm-bg);
+}
+
+/* Twitter/X Underline Date Tabs */
+#st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="timeline"].is-tabs {
+  gap: 2px;
+  margin: 4px -16px -12px;
+  padding: 0 12px;
+  border-top: 1px solid var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: var(--lm-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lm-muted);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab:hover {
+  background: var(--lm-pill);
+  color: var(--lm-ink);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab.is-active {
+  background: transparent;
+  color: var(--lm-ink);
+  border-bottom-color: var(--lm-x-blue);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
+  border-color: var(--lm-x-blue);
+  background: var(--lm-bg);
+  box-shadow: 0 0 0 1px var(--lm-x-blue);
 }
 
 #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {

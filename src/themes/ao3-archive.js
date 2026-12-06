@@ -5,12 +5,21 @@ LM.themes.ao3Archive = {
   name: 'AO3 Archive',
   description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
   icon: 'fa-solid fa-feather-pointed',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="ao3-archive"] {
+  --lm-radius-shell: 4px;
+  --lm-radius-card: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"][data-lm-mode="light"] {
   --lm-ink: #2a2a2a;
   --lm-muted: #595959;
   --lm-faint: #777777;
   --lm-accent: #990000;
+  --lm-ao3-bar: #990000;
+  --lm-ao3-head: #f4f4f4;
+  --lm-ao3-link: #990000;
   --lm-bg: #ffffff;
   --lm-glass: #f6f6f6;
   --lm-drawer-bg: #ffffff;
@@ -24,22 +33,65 @@ LM.themes.ao3Archive = {
   --lm-line-strong: #990000;
   --lm-solid: #990000;
   --lm-solid-ink: #ffffff;
-  --lm-radius-shell: 6px;
-  --lm-radius-card: 3px;
+}
+
+/* Authentic AO3 Official "Reversi" Dark Skin! */
+#st-lm-root[data-lm-theme="ao3-archive"][data-lm-mode="dark"] {
+  --lm-ink: #e0e0e0;
+  --lm-muted: #b0b0b0;
+  --lm-faint: #888888;
+  --lm-accent: #c84b4b;
+  --lm-ao3-bar: #6b1515;
+  --lm-ao3-head: #2a2a2a;
+  --lm-ao3-link: #e06c6c;
+  --lm-bg: #222222;
+  --lm-glass: #2c2c2c;
+  --lm-drawer-bg: #252525;
+  --lm-card: #2c2c2c;
+  --lm-card-solid: #222222;
+  --lm-card-hover: #333333;
+  --lm-recessed: #303030;
+  --lm-pill: rgba(255, 255, 255, 0.08);
+  --lm-pill-hover: rgba(255, 255, 255, 0.14);
+  --lm-line: #444444;
+  --lm-line-strong: #c84b4b;
+  --lm-solid: #990000;
+  --lm-solid-ink: #ffffff;
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="shell"] {
-  background: #ffffff;
-  border: 1px solid #cccccc;
+  background: var(--lm-bg);
+  border: 1px solid var(--lm-line);
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="hero"] {
   padding: 0;
-  border-bottom: 1px solid #cccccc;
-  background: #ffffff;
+  border-bottom: 1px solid var(--lm-line);
+  background: var(--lm-bg);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+/* Authentic AO3 Classic Sharp-Corner Controls & Beveled Filter Links */
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-search-box,
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-filter-chips,
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-tool-group {
+  border-radius: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-chip,
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-icon-btn,
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+  border-radius: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+  height: 24px;
+  font-family: var(--lm-serif);
+  font-size: 11px;
+  background: var(--lm-card);
+  border: 1px solid var(--lm-line);
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
@@ -49,9 +101,103 @@ LM.themes.ao3Archive = {
   flex-wrap: nowrap;
   gap: 10px;
   padding: 10px 16px;
-  background: #990000;
+  background: var(--lm-ao3-bar);
   color: #ffffff;
-  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.22);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
+  padding: 9px 16px 10px;
+  background: var(--lm-ao3-head);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--lm-serif);
+  font-size: 13px;
+  color: var(--lm-ink);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
+  padding: 12px 14px;
+  border-radius: 3px;
+  background: var(--lm-card);
+  border: 1px solid var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
+  font-family: var(--lm-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--lm-ao3-link);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
+  font-size: 11.5px;
+  color: var(--lm-muted);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--lm-ink);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
+  font-weight: 700;
+  background: var(--lm-recessed);
+  padding: 1px 5px;
+  border-radius: 2px;
+  border-bottom: none;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
+  font-family: var(--lm-serif);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--lm-ink);
+  opacity: 0.88;
+  border-left: 2px solid var(--lm-line);
+  padding-left: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--lm-muted);
+  padding-top: 4px;
+  border-top: 1px solid var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
+  display: inline;
+  color: var(--lm-faint);
+  margin-right: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
+  display: inline;
+  margin: 0;
+  font-weight: 600;
+  color: var(--lm-ink);
+  font-variant-numeric: tabular-nums;
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar [data-lm-part="toolbar"] {
@@ -102,35 +248,8 @@ LM.themes.ao3Archive = {
   }
 }
 
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
-  padding: 9px 16px 10px;
-  background: #f4f4f4;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: var(--lm-serif);
-  font-size: 13px;
-  color: #2a2a2a;
-}
-
-/* AO3 Work Blurb Card */
-#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
-  padding: 12px 14px;
-  border-radius: 3px;
-  background: #ffffff;
-  border: 1px solid #cccccc;
-  box-shadow: inset 0 1px 0 #ffffff;
-}
-
 #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"]:hover {
-  border-color: #990000;
+  border-color: var(--lm-accent);
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-header {
@@ -176,77 +295,9 @@ LM.themes.ao3Archive = {
   gap: 2px;
 }
 
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
-  font-family: var(--lm-serif);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #990000;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
-  font-size: 11.5px;
-  color: #595959;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: #2a2a2a;
-}
-
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag {
-  border-bottom: 1px dotted #999999;
+  border-bottom: 1px dotted var(--lm-faint);
   padding-bottom: 1px;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
-  font-weight: 700;
-  background: #eeeeee;
-  padding: 1px 5px;
-  border-radius: 2px;
-  border-bottom: none;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
-  font-family: var(--lm-serif);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: #333333;
-  border-left: 2px solid #e0e0e0;
-  padding-left: 10px;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: #595959;
-  padding-top: 4px;
-  border-top: 1px solid #eeeeee;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
-  display: inline;
-  color: #777777;
-  margin-right: 3px;
-}
-
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
-  display: inline;
-  margin: 0;
-  font-weight: 600;
-  color: #2a2a2a;
-  font-variant-numeric: tabular-nums;
 }
 `,
   slots: {

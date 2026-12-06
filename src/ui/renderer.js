@@ -7,6 +7,26 @@ LM.renderer = (() => {
 
   const ROOT_ID = 'st-lm-root';
   const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
+  const COLOR_MODE_ORDER = ['auto', 'light', 'dark'];
+  const COLOR_MODE_META = {
+    auto: { icon: 'modeAuto', title: '日夜模式：自动跟随系统（点击切换日间）' },
+    light: { icon: 'modeLight', title: '日夜模式：日间（点击切换夜间）' },
+    dark: { icon: 'modeDark', title: '日夜模式：夜间（点击切换自动）' },
+  };
+  const darkMedia = typeof host.matchMedia === 'function'
+    ? host.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+  function resolveEffectiveMode(pref = store.state.colorMode) {
+    if (pref === 'dark') return 'dark';
+    if (pref === 'light') return 'light';
+    return darkMedia?.matches ? 'dark' : 'light';
+  }
+
+  function syncColorModeAttr() {
+    if (!rootEl) return;
+    rootEl.dataset.lmMode = resolveEffectiveMode();
+  }
   const SORT_META = {
     recent: { icon: 'sortRecent', title: '排序：最近活跃（点击切换）' },
     messages: { icon: 'sortMessages', title: '排序：消息数量（点击切换）' },
@@ -58,6 +78,7 @@ LM.renderer = (() => {
     rootEl.id = ROOT_ID;
     rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
     rootEl.dataset.insSub = store.state.insSubMode || 'ins';
+    rootEl.dataset.lmMode = resolveEffectiveMode();
     rootEl.innerHTML = `
       <div data-lm-part="backdrop"></div>
       <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -89,6 +110,7 @@ LM.renderer = (() => {
 
   function buildToolbarHtml(s) {
     const collapsed = !s.toolbarExpanded;
+    const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
     return `
       <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
         <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -98,6 +120,7 @@ LM.renderer = (() => {
           <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
           <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
           <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+          <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
           <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
         </div>
         <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
@@ -105,8 +128,19 @@ LM.renderer = (() => {
     `;
   }
 
-  function buildTimelineHtml(buckets, activeKey) {
+  function buildTimelineHtml(buckets, activeKey, variant = 'pulse') {
     if (!buckets.length) return '';
+    if (variant === 'tabs') {
+      const items = [
+        `<button type="button" class="lm-tl-tab ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">全部</button>`,
+        ...buckets.slice().reverse().map((b) => {
+          const isActive = activeKey === b.key;
+          const tip = `${b.key} · ${b.count} 档 / ${b.messages} 条消息`;
+          return `<button type="button" class="lm-tl-tab ${isActive ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(tip)}"><span>${escapeHtml(b.label)}</span><span class="lm-tl-tab-n">${b.count}</span></button>`;
+        }),
+      ].join('');
+      return `<div data-lm-part="timeline" class="is-tabs" aria-label="按时间筛选">${items}</div>`;
+    }
     const bars = buckets.map((b) => {
       const h = Math.max(4, Math.round(4 + b.ratio * 18));
       const isActive = activeKey === b.key;
@@ -129,11 +163,12 @@ LM.renderer = (() => {
     const stats = store.getStats();
     const buckets = store.getTimelineBuckets();
     const toolbarHtml = buildToolbarHtml(s);
-    const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket);
+    const activeTheme = themeEngine.getActiveTheme();
+    const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
     rootEl.dataset.insSub = s.insSubMode || 'ins';
+    syncColorModeAttr();
 
-    const activeTheme = themeEngine.getActiveTheme();
     if (typeof activeTheme?.slots?.renderHero === 'function') {
       heroEl.innerHTML = activeTheme.slots.renderHero({
         ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
@@ -1011,6 +1046,12 @@ LM.renderer = (() => {
           case 'toggle-toolbar':
             store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
             break;
+          case 'cycle-color-mode': {
+            const nextMode = COLOR_MODE_ORDER[(COLOR_MODE_ORDER.indexOf(s.colorMode) + 1) % COLOR_MODE_ORDER.length];
+            store.update({ colorMode: nextMode }, 'color-mode');
+            syncColorModeAttr();
+            break;
+          }
           case 'refresh':
             if (e.shiftKey) {
               btn.classList.add('is-spinning');
@@ -1121,8 +1162,8 @@ LM.renderer = (() => {
             break;
           }
           case 'timeline': {
-            const bucket = btn.dataset.bucket;
-            store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket, insTab: 'feed' }, 'timeline');
+            const bucket = btn.dataset.bucket || null;
+            store.update({ timelineBucket: (!bucket || s.timelineBucket === bucket) ? null : bucket, insTab: 'feed' }, 'timeline');
             break;
           }
           // Ins-Lux Story & Sub-mode Actions
@@ -1369,6 +1410,12 @@ LM.renderer = (() => {
       const files = e.dataTransfer?.files;
       if (files?.length) void handleImportFiles(files);
     }, { signal });
+
+    if (darkMedia && typeof darkMedia.addEventListener === 'function') {
+      darkMedia.addEventListener('change', () => {
+        if (store.state.colorMode === 'auto') syncColorModeAttr();
+      }, { signal });
+    }
 
     doc.addEventListener('keydown', (e) => {
       const s = store.state;

@@ -5,8 +5,14 @@ LM.themes.picaComic = {
   name: 'Pica Comic',
   description: '仿哔咔漫画站 · 粉白二次元本子库 · 竖版封面与页数标签',
   icon: 'fa-solid fa-heart',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="pica-comic"] {
+  --lm-radius-shell: 22px;
+  --lm-radius-card: 12px;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"][data-lm-mode="light"] {
   --lm-ink: #262228;
   --lm-muted: #6e6472;
   --lm-faint: #9d92a3;
@@ -24,22 +30,80 @@ LM.themes.picaComic = {
   --lm-line-strong: rgba(237, 108, 158, 0.35);
   --lm-solid: #ed6c9e;
   --lm-solid-ink: #ffffff;
-  --lm-radius-shell: 22px;
-  --lm-radius-card: 12px;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"][data-lm-mode="dark"] {
+  --lm-ink: #f4edf6;
+  --lm-muted: #b0a2b8;
+  --lm-faint: #7d6e85;
+  --lm-accent: #ff7eb3;
+  --lm-bg: #151118;
+  --lm-glass: #1f1924;
+  --lm-drawer-bg: #1a151f;
+  --lm-card: #211b27;
+  --lm-card-solid: #151118;
+  --lm-card-hover: #2a2232;
+  --lm-recessed: #241d2a;
+  --lm-pill: rgba(255, 126, 179, 0.12);
+  --lm-pill-hover: rgba(255, 126, 179, 0.22);
+  --lm-line: rgba(255, 255, 255, 0.08);
+  --lm-line-strong: rgba(255, 126, 179, 0.42);
+  --lm-solid: #ff7eb3;
+  --lm-solid-ink: #1a1118;
 }
 
 #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="shell"] {
-  background: #f6f4f7;
-  border: 1px solid rgba(237, 108, 158, 0.25);
+  background: var(--lm-bg);
+  border: 1px solid var(--lm-line-strong);
 }
 
 #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="hero"] {
   padding: 0;
   border-bottom: 1px solid var(--lm-line);
-  background: #ffffff;
+  background: var(--lm-card);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab {
+  border-radius: 6px;
+  border-color: rgba(237, 108, 158, 0.26);
+  background: rgba(237, 108, 158, 0.08);
+  color: var(--lm-accent);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--lm-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats strong {
+  color: var(--lm-accent);
+  font-weight: 700;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"] {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--lm-card);
+  border: 1px solid var(--lm-line);
+  box-shadow: 0 2px 8px -4px rgba(232, 92, 147, 0.14);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"]:hover {
+  border-color: var(--lm-line-strong);
+  background: var(--lm-card-hover);
 }
 
 #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar {
@@ -101,34 +165,6 @@ LM.themes.picaComic = {
   display: flex;
   flex-direction: column;
   gap: 7px;
-}
-
-#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: #6e6472;
-  font-variant-numeric: tabular-nums;
-}
-
-#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats strong {
-  color: #e85c93;
-  font-weight: 700;
-}
-
-/* Manga List Card */
-#st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"] {
-  padding: 10px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid rgba(38, 34, 40, 0.07);
-  box-shadow: 0 2px 8px -4px rgba(232, 92, 147, 0.12);
-}
-
-#st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"]:hover {
-  border-color: rgba(237, 108, 158, 0.45);
-  background: #fff9fc;
 }
 
 #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-card {

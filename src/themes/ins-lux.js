@@ -6,6 +6,44 @@ LM.themes.insLux = {
   description: '高定流光头像 · 单行极简顶栏 · 极简黑白 / 流光双韵切换',
   icon: 'fa-regular fa-gem',
   css: `
+#st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
+  --lm-ink: #f4f4f6;
+  --lm-muted: rgba(244, 244, 246, 0.56);
+  --lm-faint: rgba(244, 244, 246, 0.36);
+  --lm-bg: #111114;
+  --lm-glass: rgba(24, 24, 28, 0.9);
+  --lm-drawer-bg: rgba(17, 17, 20, 0.98);
+  --lm-card: rgba(25, 25, 30, 0.94);
+  --lm-card-solid: rgba(17, 17, 20, 0.97);
+  --lm-card-hover: rgba(34, 34, 40, 0.98);
+  --lm-recessed: rgba(255, 255, 255, 0.055);
+  --lm-pill: rgba(255, 255, 255, 0.08);
+  --lm-pill-hover: rgba(255, 255, 255, 0.15);
+  --lm-line: rgba(255, 255, 255, 0.09);
+  --lm-line-strong: rgba(255, 255, 255, 0.2);
+  --lm-solid: #f4f4f6;
+  --lm-solid-ink: #111114;
+}
+
+#st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="light"] {
+  --lm-ink: #18181b;
+  --lm-muted: rgba(24, 24, 27, 0.56);
+  --lm-faint: rgba(24, 24, 27, 0.38);
+  --lm-bg: #f8f7f5;
+  --lm-glass: rgba(255, 255, 255, 0.9);
+  --lm-drawer-bg: rgba(250, 249, 247, 0.98);
+  --lm-card: rgba(255, 255, 255, 0.94);
+  --lm-card-solid: rgba(248, 247, 245, 0.97);
+  --lm-card-hover: #ffffff;
+  --lm-recessed: rgba(24, 24, 27, 0.045);
+  --lm-pill: rgba(24, 24, 27, 0.06);
+  --lm-pill-hover: rgba(24, 24, 27, 0.11);
+  --lm-line: rgba(24, 24, 27, 0.09);
+  --lm-line-strong: rgba(24, 24, 27, 0.2);
+  --lm-solid: #18181b;
+  --lm-solid-ink: #ffffff;
+}
+
 #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
   position: relative;
   padding: 14px 18px 12px;

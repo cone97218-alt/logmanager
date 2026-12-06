@@ -5,8 +5,14 @@ LM.themes.paperJournal = {
   name: 'Paper Journal',
   description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
   icon: 'fa-solid fa-book-open',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="paper-journal"] {
+  --lm-radius-shell: 20px;
+  --lm-radius-card: 10px;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"][data-lm-mode="light"] {
   --lm-ink: #2c221b;
   --lm-muted: #6c5b4c;
   --lm-faint: #9b8876;
@@ -20,29 +26,110 @@ LM.themes.paperJournal = {
   --lm-recessed: #efe8da;
   --lm-pill: rgba(44, 34, 27, 0.06);
   --lm-pill-hover: rgba(44, 34, 27, 0.12);
-  --lm-line: rgba(44, 34, 27, 0.11);
+  --lm-line: rgba(44, 34, 27, 0.12);
   --lm-line-strong: rgba(44, 34, 27, 0.24);
   --lm-solid: #9e3a32;
   --lm-solid-ink: #fdf9f3;
-  --lm-radius-shell: 22px;
-  --lm-radius-card: 12px;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"][data-lm-mode="dark"] {
+  --lm-ink: #ebe1d1;
+  --lm-muted: #a69682;
+  --lm-faint: #786a5a;
+  --lm-accent: #d96256;
+  --lm-bg: #1a1613;
+  --lm-glass: #221d19;
+  --lm-drawer-bg: #1e1916;
+  --lm-card: #241e1a;
+  --lm-card-solid: #1a1613;
+  --lm-card-hover: #2c2520;
+  --lm-recessed: #211c18;
+  --lm-pill: rgba(235, 225, 209, 0.07);
+  --lm-pill-hover: rgba(235, 225, 209, 0.13);
+  --lm-line: rgba(235, 225, 209, 0.11);
+  --lm-line-strong: rgba(217, 98, 86, 0.4);
+  --lm-solid: #d96256;
+  --lm-solid-ink: #1a1613;
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="shell"] {
   background:
-    radial-gradient(rgba(44, 34, 27, 0.055) 1px, transparent 0),
-    #f6f1e7;
+    radial-gradient(color-mix(in srgb, var(--lm-ink) 6%, transparent) 1px, transparent 0),
+    var(--lm-bg);
   background-size: 18px 18px;
-  border: 1px solid rgba(44, 34, 27, 0.18);
+  border: 1px solid var(--lm-line-strong);
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-  padding: 14px 18px 12px;
-  border-bottom: 1px double rgba(44, 34, 27, 0.22);
+  padding: 14px 18px 0;
+  border-bottom: 1px double var(--lm-line-strong);
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
+}
+
+/* Notebook Index Divider Tabs + Hairline Underline Search */
+#st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="timeline"].is-tabs {
+  gap: 4px;
+  margin-top: 2px;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab {
+  border-radius: 8px 8px 0 0;
+  border-bottom: none;
+  height: 27px;
+  font-family: var(--lm-serif);
+  font-size: 11px;
+  background: var(--lm-recessed);
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1.5px solid var(--lm-line-strong);
+  background: transparent;
+  padding-left: 4px;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-search-box:focus-within {
+  border-bottom-color: var(--lm-accent);
+  box-shadow: none;
+  background: transparent;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-vol {
+  font-family: var(--lm-serif);
+  font-style: italic;
+  font-size: 11px;
+  color: var(--lm-accent);
+  letter-spacing: 0.04em;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-name {
+  font-family: var(--lm-serif);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--lm-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-colophon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--lm-serif);
+  font-size: 11.5px;
+  color: var(--lm-muted);
+  padding-top: 6px;
+  border-top: 1px dashed var(--lm-line);
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-top {
@@ -56,35 +143,6 @@ LM.themes.paperJournal = {
 #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-title-block {
   min-width: 0;
   flex: 1;
-}
-
-#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-vol {
-  font-family: var(--lm-serif);
-  font-style: italic;
-  font-size: 11px;
-  color: #9e3a32;
-  letter-spacing: 0.04em;
-}
-
-#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-name {
-  font-family: var(--lm-serif);
-  font-size: 21px;
-  font-weight: 700;
-  color: #2c221b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-colophon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: var(--lm-serif);
-  font-size: 11.5px;
-  color: #6c5b4c;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(44, 34, 27, 0.16);
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="card"] {

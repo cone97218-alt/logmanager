@@ -6,6 +6,44 @@ LM.themes.veilAtelier = {
   description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
   icon: 'fa-regular fa-compass',
   css: `
+#st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="dark"] {
+  --lm-ink: #f1f0ee;
+  --lm-muted: rgba(241, 240, 238, 0.58);
+  --lm-faint: rgba(241, 240, 238, 0.36);
+  --lm-bg: #141417;
+  --lm-glass: rgba(26, 26, 30, 0.9);
+  --lm-drawer-bg: rgba(20, 20, 24, 0.98);
+  --lm-card: rgba(28, 28, 33, 0.92);
+  --lm-card-solid: rgba(20, 20, 24, 0.97);
+  --lm-card-hover: rgba(38, 38, 45, 0.96);
+  --lm-recessed: rgba(255, 255, 255, 0.05);
+  --lm-pill: rgba(255, 255, 255, 0.08);
+  --lm-pill-hover: rgba(255, 255, 255, 0.14);
+  --lm-line: rgba(255, 255, 255, 0.1);
+  --lm-line-strong: rgba(255, 255, 255, 0.22);
+  --lm-solid: #f1f0ee;
+  --lm-solid-ink: #141417;
+}
+
+#st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="light"] {
+  --lm-ink: #1a1918;
+  --lm-muted: rgba(26, 25, 24, 0.56);
+  --lm-faint: rgba(26, 25, 24, 0.38);
+  --lm-bg: #f6f4f0;
+  --lm-glass: rgba(255, 255, 255, 0.88);
+  --lm-drawer-bg: rgba(248, 246, 242, 0.98);
+  --lm-card: rgba(255, 255, 255, 0.9);
+  --lm-card-solid: rgba(246, 244, 240, 0.97);
+  --lm-card-hover: rgba(255, 255, 255, 0.98);
+  --lm-recessed: rgba(26, 25, 24, 0.045);
+  --lm-pill: rgba(26, 25, 24, 0.06);
+  --lm-pill-hover: rgba(26, 25, 24, 0.11);
+  --lm-line: rgba(26, 25, 24, 0.09);
+  --lm-line-strong: rgba(26, 25, 24, 0.2);
+  --lm-solid: #1a1918;
+  --lm-solid-ink: #ffffff;
+}
+
 #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
   position: relative;
   min-height: 178px;

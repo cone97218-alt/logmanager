@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.4.1+82f67b2402
- * Built: 2026-12-06T16:49:58.696Z
+ * ST LogManager v1.5.0+a6a7b08225
+ * Built: 2026-12-06T16:56:21.519Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.4.1",
-    BUILD_HASH: "82f67b2402",
-    BUILD_TIME: "2026-12-06T16:49:58.696Z",
+    VERSION: "1.5.0",
+    BUILD_HASH: "a6a7b08225",
+    BUILD_TIME: "2026-12-06T16:56:21.519Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -259,6 +259,9 @@
       sparkles: 'fa-solid fa-wand-magic-sparkles',
       luxMode: 'fa-regular fa-moon',
       insMode: 'fa-solid fa-wand-magic-sparkles',
+      modeAuto: 'fa-solid fa-circle-half-stroke',
+      modeLight: 'fa-solid fa-sun',
+      modeDark: 'fa-solid fa-moon',
       empty: 'fa-regular fa-folder-open',
     };
 
@@ -837,6 +840,7 @@
       studioOpen: false,     // Theme & Patch Studio drawer
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
       insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
+      colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -861,6 +865,7 @@
         sort: state.sort,
         layout: state.layout,
         insSubMode: state.insSubMode,
+        colorMode: state.colorMode,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1072,7 +1077,7 @@
 
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
-      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
+      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'colorMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
       emit(reason);
     }
 
@@ -1463,7 +1468,7 @@
     align-items: center;
     gap: 2px;
     overflow: hidden;
-    max-width: 240px;
+    max-width: 280px;
     opacity: 1;
     transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
   }
@@ -1543,6 +1548,54 @@
   #st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
     color: var(--lm-ink);
     font-weight: 700;
+  }
+
+  /* Organic Horizontal Date/Issue Tab Timeline (styled natively by each theme) */
+  #st-lm-root [data-lm-part="timeline"].is-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root .lm-tl-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+    color: var(--lm-muted);
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root .lm-tl-tab:hover {
+    color: var(--lm-ink);
+    border-color: var(--lm-line-strong);
+  }
+
+  #st-lm-root .lm-tl-tab.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root .lm-tl-tab-n {
+    font-size: 9.5px;
+    opacity: 0.72;
   }
 
   /* Controls Row */
@@ -2615,6 +2668,7 @@
         name: themeDef.name || themeDef.id,
         description: themeDef.description || '',
         icon: themeDef.icon || 'fa-solid fa-swatchbook',
+        timelineVariant: themeDef.timelineVariant || 'pulse',
         css: themeDef.css || '',
         slots: themeDef.slots || {},
       });
@@ -2778,6 +2832,44 @@
     description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
     icon: 'fa-regular fa-compass',
     css: `
+  #st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="dark"] {
+    --lm-ink: #f1f0ee;
+    --lm-muted: rgba(241, 240, 238, 0.58);
+    --lm-faint: rgba(241, 240, 238, 0.36);
+    --lm-bg: #141417;
+    --lm-glass: rgba(26, 26, 30, 0.9);
+    --lm-drawer-bg: rgba(20, 20, 24, 0.98);
+    --lm-card: rgba(28, 28, 33, 0.92);
+    --lm-card-solid: rgba(20, 20, 24, 0.97);
+    --lm-card-hover: rgba(38, 38, 45, 0.96);
+    --lm-recessed: rgba(255, 255, 255, 0.05);
+    --lm-pill: rgba(255, 255, 255, 0.08);
+    --lm-pill-hover: rgba(255, 255, 255, 0.14);
+    --lm-line: rgba(255, 255, 255, 0.1);
+    --lm-line-strong: rgba(255, 255, 255, 0.22);
+    --lm-solid: #f1f0ee;
+    --lm-solid-ink: #141417;
+  }
+
+  #st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="light"] {
+    --lm-ink: #1a1918;
+    --lm-muted: rgba(26, 25, 24, 0.56);
+    --lm-faint: rgba(26, 25, 24, 0.38);
+    --lm-bg: #f6f4f0;
+    --lm-glass: rgba(255, 255, 255, 0.88);
+    --lm-drawer-bg: rgba(248, 246, 242, 0.98);
+    --lm-card: rgba(255, 255, 255, 0.9);
+    --lm-card-solid: rgba(246, 244, 240, 0.97);
+    --lm-card-hover: rgba(255, 255, 255, 0.98);
+    --lm-recessed: rgba(26, 25, 24, 0.045);
+    --lm-pill: rgba(26, 25, 24, 0.06);
+    --lm-pill-hover: rgba(26, 25, 24, 0.11);
+    --lm-line: rgba(26, 25, 24, 0.09);
+    --lm-line-strong: rgba(26, 25, 24, 0.2);
+    --lm-solid: #1a1918;
+    --lm-solid-ink: #ffffff;
+  }
+
   #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
     position: relative;
     min-height: 178px;
@@ -3052,6 +3144,44 @@
     description: '高定流光头像 · 单行极简顶栏 · 极简黑白 / 流光双韵切换',
     icon: 'fa-regular fa-gem',
     css: `
+  #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
+    --lm-ink: #f4f4f6;
+    --lm-muted: rgba(244, 244, 246, 0.56);
+    --lm-faint: rgba(244, 244, 246, 0.36);
+    --lm-bg: #111114;
+    --lm-glass: rgba(24, 24, 28, 0.9);
+    --lm-drawer-bg: rgba(17, 17, 20, 0.98);
+    --lm-card: rgba(25, 25, 30, 0.94);
+    --lm-card-solid: rgba(17, 17, 20, 0.97);
+    --lm-card-hover: rgba(34, 34, 40, 0.98);
+    --lm-recessed: rgba(255, 255, 255, 0.055);
+    --lm-pill: rgba(255, 255, 255, 0.08);
+    --lm-pill-hover: rgba(255, 255, 255, 0.15);
+    --lm-line: rgba(255, 255, 255, 0.09);
+    --lm-line-strong: rgba(255, 255, 255, 0.2);
+    --lm-solid: #f4f4f6;
+    --lm-solid-ink: #111114;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="light"] {
+    --lm-ink: #18181b;
+    --lm-muted: rgba(24, 24, 27, 0.56);
+    --lm-faint: rgba(24, 24, 27, 0.38);
+    --lm-bg: #f8f7f5;
+    --lm-glass: rgba(255, 255, 255, 0.9);
+    --lm-drawer-bg: rgba(250, 249, 247, 0.98);
+    --lm-card: rgba(255, 255, 255, 0.94);
+    --lm-card-solid: rgba(248, 247, 245, 0.97);
+    --lm-card-hover: #ffffff;
+    --lm-recessed: rgba(24, 24, 27, 0.045);
+    --lm-pill: rgba(24, 24, 27, 0.06);
+    --lm-pill-hover: rgba(24, 24, 27, 0.11);
+    --lm-line: rgba(24, 24, 27, 0.09);
+    --lm-line-strong: rgba(24, 24, 27, 0.2);
+    --lm-solid: #18181b;
+    --lm-solid-ink: #ffffff;
+  }
+
   #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
     position: relative;
     padding: 14px 18px 12px;
@@ -3410,16 +3540,90 @@
     name: 'X Timeline',
     description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
     icon: 'fa-solid fa-hashtag',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="x-timeline"] {
     --lm-x-blue: #1d9bf0;
     --lm-x-blue-soft: rgba(29, 155, 240, 0.14);
+    --lm-accent: #1d9bf0;
+    --lm-solid: #1d9bf0;
+    --lm-solid-ink: #ffffff;
   }
 
-  @supports (color: rgb(from #000 r g b / 1)) {
-    #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
-      background: rgb(from var(--lm-bg) r g b / 0.99);
-    }
+  #st-lm-root[data-lm-theme="x-timeline"][data-lm-mode="light"] {
+    --lm-ink: #0f1419;
+    --lm-muted: #536471;
+    --lm-faint: #71767b;
+    --lm-bg: #ffffff;
+    --lm-glass: #ffffff;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #ffffff;
+    --lm-card-hover: #f7f9f9;
+    --lm-recessed: #eff3f4;
+    --lm-pill: rgba(15, 20, 25, 0.06);
+    --lm-pill-hover: rgba(15, 20, 25, 0.11);
+    --lm-line: #eff3f4;
+    --lm-line-strong: #cfd9de;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"][data-lm-mode="dark"] {
+    --lm-ink: #e7e9ea;
+    --lm-muted: #71767b;
+    --lm-faint: #5b6065;
+    --lm-bg: #000000;
+    --lm-glass: #000000;
+    --lm-drawer-bg: #000000;
+    --lm-card: #000000;
+    --lm-card-solid: #000000;
+    --lm-card-hover: #080808;
+    --lm-recessed: #16181c;
+    --lm-pill: rgba(231, 233, 234, 0.08);
+    --lm-pill-hover: rgba(231, 233, 234, 0.14);
+    --lm-line: #2f3336;
+    --lm-line-strong: #3e4144;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="shell"] {
+    background: var(--lm-bg);
+  }
+
+  /* Twitter/X Underline Date Tabs */
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="timeline"].is-tabs {
+    gap: 2px;
+    margin: 4px -16px -12px;
+    padding: 0 12px;
+    border-top: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 0;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    font-family: var(--lm-sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab:hover {
+    background: var(--lm-pill);
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab.is-active {
+    background: transparent;
+    color: var(--lm-ink);
+    border-bottom-color: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
+    border-color: var(--lm-x-blue);
+    background: var(--lm-bg);
+    box-shadow: 0 0 0 1px var(--lm-x-blue);
   }
 
   #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
@@ -3779,12 +3983,20 @@
     name: 'ChatHub',
     description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
     icon: 'fa-solid fa-play',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="ph-hub"] {
+    --lm-accent: #ff9000;
+    --lm-solid: #ff9000;
+    --lm-solid-ink: #000000;
+    --lm-radius-shell: 12px;
+    --lm-radius-card: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="dark"] {
     --lm-ink: #f5f5f5;
     --lm-muted: #a3a3a3;
     --lm-faint: #737373;
-    --lm-accent: #ff9000;
     --lm-bg: #0b0b0b;
     --lm-glass: #151515;
     --lm-drawer-bg: #111111;
@@ -3795,24 +4007,69 @@
     --lm-pill: rgba(255, 255, 255, 0.08);
     --lm-pill-hover: rgba(255, 255, 255, 0.14);
     --lm-line: rgba(255, 255, 255, 0.09);
-    --lm-line-strong: rgba(255, 144, 0, 0.36);
-    --lm-solid: #ff9000;
-    --lm-solid-ink: #000000;
+    --lm-line-strong: rgba(255, 144, 0, 0.42);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="light"] {
+    --lm-ink: #141414;
+    --lm-muted: #555555;
+    --lm-faint: #7a7a7a;
+    --lm-bg: #f6f5f2;
+    --lm-glass: #ffffff;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #f6f5f2;
+    --lm-card-hover: #fffbf4;
+    --lm-recessed: #eceae5;
+    --lm-pill: rgba(20, 20, 20, 0.06);
+    --lm-pill-hover: rgba(20, 20, 20, 0.11);
+    --lm-line: rgba(20, 20, 20, 0.09);
+    --lm-line-strong: rgba(255, 144, 0, 0.55);
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="shell"] {
-    background: #0b0b0b;
-    border: 1px solid rgba(255, 144, 0, 0.25);
+    background: var(--lm-bg);
+    border: 1px solid rgba(255, 144, 0, 0.28);
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="hero"] {
     padding: 12px 16px;
-    border-bottom: 2px solid #1f1f1f;
-    background: #000000;
+    border-bottom: 2px solid var(--lm-line);
+    background: var(--lm-card-solid);
     display: flex;
     flex-direction: column;
     gap: 10px;
     flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="dark"] [data-lm-part="hero"] {
+    background: #000000;
+  }
+
+  /* Video-Site Rectangular Controls & Category Chips (distinct from round pills!) */
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-search-box,
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-filter-chips,
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-tool-group {
+    border-radius: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-chip,
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-icon-btn {
+    border-radius: 4px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab {
+    border-radius: 4px;
+    height: 26px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab.is-active {
+    background: #ff9000;
+    color: #000000;
+    border-color: #ff9000;
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -3835,7 +4092,7 @@
     font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.03em;
-    color: #ffffff;
+    color: var(--lm-ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3880,10 +4137,10 @@
   /* Video Card Style */
   #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"] {
     padding: 0;
-    border-radius: 10px;
+    border-radius: 8px;
     overflow: hidden;
-    background: #141414;
-    border: 1px solid #242424;
+    background: var(--lm-card);
+    border: 1px solid var(--lm-line);
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover {
@@ -4079,8 +4336,14 @@
     name: 'Paper Journal',
     description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
     icon: 'fa-solid fa-book-open',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="paper-journal"] {
+    --lm-radius-shell: 20px;
+    --lm-radius-card: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"][data-lm-mode="light"] {
     --lm-ink: #2c221b;
     --lm-muted: #6c5b4c;
     --lm-faint: #9b8876;
@@ -4094,29 +4357,110 @@
     --lm-recessed: #efe8da;
     --lm-pill: rgba(44, 34, 27, 0.06);
     --lm-pill-hover: rgba(44, 34, 27, 0.12);
-    --lm-line: rgba(44, 34, 27, 0.11);
+    --lm-line: rgba(44, 34, 27, 0.12);
     --lm-line-strong: rgba(44, 34, 27, 0.24);
     --lm-solid: #9e3a32;
     --lm-solid-ink: #fdf9f3;
-    --lm-radius-shell: 22px;
-    --lm-radius-card: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"][data-lm-mode="dark"] {
+    --lm-ink: #ebe1d1;
+    --lm-muted: #a69682;
+    --lm-faint: #786a5a;
+    --lm-accent: #d96256;
+    --lm-bg: #1a1613;
+    --lm-glass: #221d19;
+    --lm-drawer-bg: #1e1916;
+    --lm-card: #241e1a;
+    --lm-card-solid: #1a1613;
+    --lm-card-hover: #2c2520;
+    --lm-recessed: #211c18;
+    --lm-pill: rgba(235, 225, 209, 0.07);
+    --lm-pill-hover: rgba(235, 225, 209, 0.13);
+    --lm-line: rgba(235, 225, 209, 0.11);
+    --lm-line-strong: rgba(217, 98, 86, 0.4);
+    --lm-solid: #d96256;
+    --lm-solid-ink: #1a1613;
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="shell"] {
     background:
-      radial-gradient(rgba(44, 34, 27, 0.055) 1px, transparent 0),
-      #f6f1e7;
+      radial-gradient(color-mix(in srgb, var(--lm-ink) 6%, transparent) 1px, transparent 0),
+      var(--lm-bg);
     background-size: 18px 18px;
-    border: 1px solid rgba(44, 34, 27, 0.18);
+    border: 1px solid var(--lm-line-strong);
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-    padding: 14px 18px 12px;
-    border-bottom: 1px double rgba(44, 34, 27, 0.22);
+    padding: 14px 18px 0;
+    border-bottom: 1px double var(--lm-line-strong);
     display: flex;
     flex-direction: column;
     gap: 8px;
     flex-shrink: 0;
+  }
+
+  /* Notebook Index Divider Tabs + Hairline Underline Search */
+  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="timeline"].is-tabs {
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab {
+    border-radius: 8px 8px 0 0;
+    border-bottom: none;
+    height: 27px;
+    font-family: var(--lm-serif);
+    font-size: 11px;
+    background: var(--lm-recessed);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
+    border-radius: 0;
+    border: none;
+    border-bottom: 1.5px solid var(--lm-line-strong);
+    background: transparent;
+    padding-left: 4px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box:focus-within {
+    border-bottom-color: var(--lm-accent);
+    box-shadow: none;
+    background: transparent;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-vol {
+    font-family: var(--lm-serif);
+    font-style: italic;
+    font-size: 11px;
+    color: var(--lm-accent);
+    letter-spacing: 0.04em;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-name {
+    font-family: var(--lm-serif);
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-colophon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--lm-serif);
+    font-size: 11.5px;
+    color: var(--lm-muted);
+    padding-top: 6px;
+    border-top: 1px dashed var(--lm-line);
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-top {
@@ -4130,35 +4474,6 @@
   #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-title-block {
     min-width: 0;
     flex: 1;
-  }
-
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-vol {
-    font-family: var(--lm-serif);
-    font-style: italic;
-    font-size: 11px;
-    color: #9e3a32;
-    letter-spacing: 0.04em;
-  }
-
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-name {
-    font-family: var(--lm-serif);
-    font-size: 21px;
-    font-weight: 700;
-    color: #2c221b;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-colophon {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-family: var(--lm-serif);
-    font-size: 11.5px;
-    color: #6c5b4c;
-    padding-top: 6px;
-    border-top: 1px dashed rgba(44, 34, 27, 0.16);
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="card"] {
@@ -4211,8 +4526,14 @@
     name: 'Pica Comic',
     description: '仿哔咔漫画站 · 粉白二次元本子库 · 竖版封面与页数标签',
     icon: 'fa-solid fa-heart',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="pica-comic"] {
+    --lm-radius-shell: 22px;
+    --lm-radius-card: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"][data-lm-mode="light"] {
     --lm-ink: #262228;
     --lm-muted: #6e6472;
     --lm-faint: #9d92a3;
@@ -4230,22 +4551,80 @@
     --lm-line-strong: rgba(237, 108, 158, 0.35);
     --lm-solid: #ed6c9e;
     --lm-solid-ink: #ffffff;
-    --lm-radius-shell: 22px;
-    --lm-radius-card: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"][data-lm-mode="dark"] {
+    --lm-ink: #f4edf6;
+    --lm-muted: #b0a2b8;
+    --lm-faint: #7d6e85;
+    --lm-accent: #ff7eb3;
+    --lm-bg: #151118;
+    --lm-glass: #1f1924;
+    --lm-drawer-bg: #1a151f;
+    --lm-card: #211b27;
+    --lm-card-solid: #151118;
+    --lm-card-hover: #2a2232;
+    --lm-recessed: #241d2a;
+    --lm-pill: rgba(255, 126, 179, 0.12);
+    --lm-pill-hover: rgba(255, 126, 179, 0.22);
+    --lm-line: rgba(255, 255, 255, 0.08);
+    --lm-line-strong: rgba(255, 126, 179, 0.42);
+    --lm-solid: #ff7eb3;
+    --lm-solid-ink: #1a1118;
   }
 
   #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="shell"] {
-    background: #f6f4f7;
-    border: 1px solid rgba(237, 108, 158, 0.25);
+    background: var(--lm-bg);
+    border: 1px solid var(--lm-line-strong);
   }
 
   #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="hero"] {
     padding: 0;
     border-bottom: 1px solid var(--lm-line);
-    background: #ffffff;
+    background: var(--lm-card);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab {
+    border-radius: 6px;
+    border-color: rgba(237, 108, 158, 0.26);
+    background: rgba(237, 108, 158, 0.08);
+    color: var(--lm-accent);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--lm-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats strong {
+    color: var(--lm-accent);
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"] {
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--lm-card);
+    border: 1px solid var(--lm-line);
+    box-shadow: 0 2px 8px -4px rgba(232, 92, 147, 0.14);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"]:hover {
+    border-color: var(--lm-line-strong);
+    background: var(--lm-card-hover);
   }
 
   #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar {
@@ -4307,34 +4686,6 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-  }
-
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: #6e6472;
-    font-variant-numeric: tabular-nums;
-  }
-
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats strong {
-    color: #e85c93;
-    font-weight: 700;
-  }
-
-  /* Manga List Card */
-  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"] {
-    padding: 10px;
-    border-radius: 12px;
-    background: #ffffff;
-    border: 1px solid rgba(38, 34, 40, 0.07);
-    box-shadow: 0 2px 8px -4px rgba(232, 92, 147, 0.12);
-  }
-
-  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"]:hover {
-    border-color: rgba(237, 108, 158, 0.45);
-    background: #fff9fc;
   }
 
   #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-card {
@@ -4525,12 +4876,19 @@
     name: 'Nature',
     description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
     icon: 'fa-solid fa-graduation-cap',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="nature-journal"] {
+    --lm-radius-shell: 4px;
+    --lm-radius-card: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"][data-lm-mode="light"] {
     --lm-ink: #1a1a1a;
     --lm-muted: #555555;
     --lm-faint: #767676;
     --lm-accent: #c41230;
+    --lm-nat-link: #006699;
     --lm-bg: #ffffff;
     --lm-glass: #f8f8f8;
     --lm-drawer-bg: #ffffff;
@@ -4544,23 +4902,156 @@
     --lm-line-strong: #1a1a1a;
     --lm-solid: #1a1a1a;
     --lm-solid-ink: #ffffff;
-    --lm-radius-shell: 6px;
-    --lm-radius-card: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"][data-lm-mode="dark"] {
+    --lm-ink: #e8eaed;
+    --lm-muted: #9aa0a6;
+    --lm-faint: #737980;
+    --lm-accent: #ff4d6d;
+    --lm-nat-link: #66b2ff;
+    --lm-bg: #111317;
+    --lm-glass: #181b21;
+    --lm-drawer-bg: #14171c;
+    --lm-card: #16191f;
+    --lm-card-solid: #111317;
+    --lm-card-hover: #1d2129;
+    --lm-recessed: #1c2028;
+    --lm-pill: rgba(232, 234, 237, 0.08);
+    --lm-pill-hover: rgba(232, 234, 237, 0.14);
+    --lm-line: #2a2f38;
+    --lm-line-strong: #e8eaed;
+    --lm-solid: #e8eaed;
+    --lm-solid-ink: #111317;
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="shell"] {
-    background: #ffffff;
-    border: 1px solid #d4d4d4;
-    border-top: 4px solid #c41230;
+    background: var(--lm-bg);
+    border: 1px solid var(--lm-line);
+    border-top: 4px solid var(--lm-accent);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="hero"] {
     padding: 0;
-    border-bottom: 2px solid #1a1a1a;
-    background: #ffffff;
+    border-bottom: 2px solid var(--lm-line-strong);
+    background: var(--lm-bg);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
+  }
+
+  /* Academic Sharp Rectangular Controls + Serif Issue Underline Tabs */
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-search-box,
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-filter-chips,
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-tool-group {
+    border-radius: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-chip,
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-icon-btn {
+    border-radius: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="timeline"].is-tabs {
+    gap: 10px;
+    border-top: 1px solid var(--lm-line);
+    padding-top: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab {
+    height: 24px;
+    padding: 0 2px;
+    border: none;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    font-family: var(--lm-serif);
+    font-size: 12px;
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab.is-active {
+    background: transparent;
+    color: var(--lm-ink);
+    border-bottom-color: var(--lm-accent);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
+    font-family: var(--lm-serif);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: var(--lm-ink);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-subject {
+    font-family: var(--lm-serif);
+    font-size: 14px;
+    color: var(--lm-muted);
+    border-left: 1px solid var(--lm-line);
+    padding-left: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-metrics {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: var(--lm-muted);
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid var(--lm-line);
+    padding: 14px 4px;
+    background: transparent;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
+    background: var(--lm-card-hover);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-title {
+    font-family: var(--lm-serif);
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"]:hover .lm-card-title {
+    color: var(--lm-nat-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-preview {
+    font-family: var(--lm-sans);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-cite {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--lm-faint);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-authors {
+    font-weight: 600;
+    color: var(--lm-ink);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-strip {
@@ -4599,57 +5090,13 @@
     flex: 1;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
-    font-family: var(--lm-serif);
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: -0.04em;
-    color: #1a1a1a;
-    line-height: 1;
-    flex-shrink: 0;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-subject {
-    font-family: var(--lm-serif);
-    font-size: 14px;
-    color: #555555;
-    border-left: 1px solid #cccccc;
-    padding-left: 10px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-metrics {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-family: var(--lm-mono);
-    font-size: 10.5px;
-    color: #555555;
-    flex-wrap: wrap;
-  }
-
   /* Academic Paper Feed */
   #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) {
     gap: 0;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
-    border-radius: 0;
-    border: none;
-    border-bottom: 1px solid #e2e2e2;
-    padding: 14px 4px;
-    background: transparent;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
-    background: #fafafa;
-  }
-
   #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"].is-pinned::before {
-    background: #c41230;
+    background: var(--lm-accent);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker {
@@ -4661,49 +5108,15 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #555555;
+    color: var(--lm-muted);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-red {
-    color: #c41230;
+    color: var(--lm-accent);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-open {
-    color: #006699;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-title {
-    font-family: var(--lm-serif);
-    font-size: 15.5px;
-    font-weight: 700;
-    color: #1a1a1a;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"]:hover .lm-card-title {
-    color: #006699;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-preview {
-    font-family: var(--lm-sans);
-    font-size: 12.5px;
-    line-height: 1.55;
-    color: #444444;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-cite {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    font-size: 11px;
-    color: #666666;
-  }
-
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-authors {
-    font-weight: 600;
-    color: #1a1a1a;
+    color: var(--lm-nat-link);
   }
 
   @media (max-width: 720px) {
@@ -4791,12 +5204,21 @@
     name: 'AO3 Archive',
     description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
     icon: 'fa-solid fa-feather-pointed',
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="ao3-archive"] {
+    --lm-radius-shell: 4px;
+    --lm-radius-card: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"][data-lm-mode="light"] {
     --lm-ink: #2a2a2a;
     --lm-muted: #595959;
     --lm-faint: #777777;
     --lm-accent: #990000;
+    --lm-ao3-bar: #990000;
+    --lm-ao3-head: #f4f4f4;
+    --lm-ao3-link: #990000;
     --lm-bg: #ffffff;
     --lm-glass: #f6f6f6;
     --lm-drawer-bg: #ffffff;
@@ -4810,22 +5232,65 @@
     --lm-line-strong: #990000;
     --lm-solid: #990000;
     --lm-solid-ink: #ffffff;
-    --lm-radius-shell: 6px;
-    --lm-radius-card: 3px;
+  }
+
+  /* Authentic AO3 Official "Reversi" Dark Skin! */
+  #st-lm-root[data-lm-theme="ao3-archive"][data-lm-mode="dark"] {
+    --lm-ink: #e0e0e0;
+    --lm-muted: #b0b0b0;
+    --lm-faint: #888888;
+    --lm-accent: #c84b4b;
+    --lm-ao3-bar: #6b1515;
+    --lm-ao3-head: #2a2a2a;
+    --lm-ao3-link: #e06c6c;
+    --lm-bg: #222222;
+    --lm-glass: #2c2c2c;
+    --lm-drawer-bg: #252525;
+    --lm-card: #2c2c2c;
+    --lm-card-solid: #222222;
+    --lm-card-hover: #333333;
+    --lm-recessed: #303030;
+    --lm-pill: rgba(255, 255, 255, 0.08);
+    --lm-pill-hover: rgba(255, 255, 255, 0.14);
+    --lm-line: #444444;
+    --lm-line-strong: #c84b4b;
+    --lm-solid: #990000;
+    --lm-solid-ink: #ffffff;
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="shell"] {
-    background: #ffffff;
-    border: 1px solid #cccccc;
+    background: var(--lm-bg);
+    border: 1px solid var(--lm-line);
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="hero"] {
     padding: 0;
-    border-bottom: 1px solid #cccccc;
-    background: #ffffff;
+    border-bottom: 1px solid var(--lm-line);
+    background: var(--lm-bg);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
+  }
+
+  /* Authentic AO3 Classic Sharp-Corner Controls & Beveled Filter Links */
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-search-box,
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-filter-chips,
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-tool-group {
+    border-radius: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-chip,
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-icon-btn,
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+    border-radius: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+    height: 24px;
+    font-family: var(--lm-serif);
+    font-size: 11px;
+    background: var(--lm-card);
+    border: 1px solid var(--lm-line);
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
@@ -4835,9 +5300,103 @@
     flex-wrap: nowrap;
     gap: 10px;
     padding: 10px 16px;
-    background: #990000;
+    background: var(--lm-ao3-bar);
     color: #ffffff;
-    box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.18);
+    box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.22);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
+    padding: 9px 16px 10px;
+    background: var(--lm-ao3-head);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--lm-serif);
+    font-size: 13px;
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
+    padding: 12px 14px;
+    border-radius: 3px;
+    background: var(--lm-card);
+    border: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
+    font-family: var(--lm-serif);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--lm-ao3-link);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
+    font-size: 11.5px;
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
+    font-weight: 700;
+    background: var(--lm-recessed);
+    padding: 1px 5px;
+    border-radius: 2px;
+    border-bottom: none;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
+    font-family: var(--lm-serif);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--lm-ink);
+    opacity: 0.88;
+    border-left: 2px solid var(--lm-line);
+    padding-left: 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--lm-muted);
+    padding-top: 4px;
+    border-top: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
+    display: inline;
+    color: var(--lm-faint);
+    margin-right: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
+    display: inline;
+    margin: 0;
+    font-weight: 600;
+    color: var(--lm-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar [data-lm-part="toolbar"] {
@@ -4888,35 +5447,8 @@
     }
   }
 
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
-    padding: 9px 16px 10px;
-    background: #f4f4f4;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    font-family: var(--lm-serif);
-    font-size: 13px;
-    color: #2a2a2a;
-  }
-
-  /* AO3 Work Blurb Card */
-  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
-    padding: 12px 14px;
-    border-radius: 3px;
-    background: #ffffff;
-    border: 1px solid #cccccc;
-    box-shadow: inset 0 1px 0 #ffffff;
-  }
-
   #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"]:hover {
-    border-color: #990000;
+    border-color: var(--lm-accent);
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-header {
@@ -4962,77 +5494,9 @@
     gap: 2px;
   }
 
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
-    font-family: var(--lm-serif);
-    font-size: 14.5px;
-    font-weight: 700;
-    color: #990000;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
-    font-size: 11.5px;
-    color: #595959;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    font-size: 11px;
-    color: #2a2a2a;
-  }
-
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag {
-    border-bottom: 1px dotted #999999;
+    border-bottom: 1px dotted var(--lm-faint);
     padding-bottom: 1px;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
-    font-weight: 700;
-    background: #eeeeee;
-    padding: 1px 5px;
-    border-radius: 2px;
-    border-bottom: none;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
-    font-family: var(--lm-serif);
-    font-size: 12.5px;
-    line-height: 1.55;
-    color: #333333;
-    border-left: 2px solid #e0e0e0;
-    padding-left: 10px;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-    font-size: 11px;
-    color: #595959;
-    padding-top: 4px;
-    border-top: 1px solid #eeeeee;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
-    display: inline;
-    color: #777777;
-    margin-right: 3px;
-  }
-
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
-    display: inline;
-    margin: 0;
-    font-weight: 600;
-    color: #2a2a2a;
-    font-variant-numeric: tabular-nums;
   }
   `,
     slots: {
@@ -5122,6 +5586,26 @@
 
     const ROOT_ID = 'st-lm-root';
     const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
+    const COLOR_MODE_ORDER = ['auto', 'light', 'dark'];
+    const COLOR_MODE_META = {
+      auto: { icon: 'modeAuto', title: '日夜模式：自动跟随系统（点击切换日间）' },
+      light: { icon: 'modeLight', title: '日夜模式：日间（点击切换夜间）' },
+      dark: { icon: 'modeDark', title: '日夜模式：夜间（点击切换自动）' },
+    };
+    const darkMedia = typeof host.matchMedia === 'function'
+      ? host.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+
+    function resolveEffectiveMode(pref = store.state.colorMode) {
+      if (pref === 'dark') return 'dark';
+      if (pref === 'light') return 'light';
+      return darkMedia?.matches ? 'dark' : 'light';
+    }
+
+    function syncColorModeAttr() {
+      if (!rootEl) return;
+      rootEl.dataset.lmMode = resolveEffectiveMode();
+    }
     const SORT_META = {
       recent: { icon: 'sortRecent', title: '排序：最近活跃（点击切换）' },
       messages: { icon: 'sortMessages', title: '排序：消息数量（点击切换）' },
@@ -5173,6 +5657,7 @@
       rootEl.id = ROOT_ID;
       rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
       rootEl.dataset.insSub = store.state.insSubMode || 'ins';
+      rootEl.dataset.lmMode = resolveEffectiveMode();
       rootEl.innerHTML = `
         <div data-lm-part="backdrop"></div>
         <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -5204,6 +5689,7 @@
 
     function buildToolbarHtml(s) {
       const collapsed = !s.toolbarExpanded;
+      const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
       return `
         <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
           <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -5213,6 +5699,7 @@
             <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
             <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
             <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+            <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
             <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
           </div>
           <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
@@ -5220,8 +5707,19 @@
       `;
     }
 
-    function buildTimelineHtml(buckets, activeKey) {
+    function buildTimelineHtml(buckets, activeKey, variant = 'pulse') {
       if (!buckets.length) return '';
+      if (variant === 'tabs') {
+        const items = [
+          `<button type="button" class="lm-tl-tab ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">全部</button>`,
+          ...buckets.slice().reverse().map((b) => {
+            const isActive = activeKey === b.key;
+            const tip = `${b.key} · ${b.count} 档 / ${b.messages} 条消息`;
+            return `<button type="button" class="lm-tl-tab ${isActive ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(tip)}"><span>${escapeHtml(b.label)}</span><span class="lm-tl-tab-n">${b.count}</span></button>`;
+          }),
+        ].join('');
+        return `<div data-lm-part="timeline" class="is-tabs" aria-label="按时间筛选">${items}</div>`;
+      }
       const bars = buckets.map((b) => {
         const h = Math.max(4, Math.round(4 + b.ratio * 18));
         const isActive = activeKey === b.key;
@@ -5244,11 +5742,12 @@
       const stats = store.getStats();
       const buckets = store.getTimelineBuckets();
       const toolbarHtml = buildToolbarHtml(s);
-      const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket);
+      const activeTheme = themeEngine.getActiveTheme();
+      const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
       rootEl.dataset.insSub = s.insSubMode || 'ins';
+      syncColorModeAttr();
 
-      const activeTheme = themeEngine.getActiveTheme();
       if (typeof activeTheme?.slots?.renderHero === 'function') {
         heroEl.innerHTML = activeTheme.slots.renderHero({
           ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
@@ -6126,6 +6625,12 @@
             case 'toggle-toolbar':
               store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
               break;
+            case 'cycle-color-mode': {
+              const nextMode = COLOR_MODE_ORDER[(COLOR_MODE_ORDER.indexOf(s.colorMode) + 1) % COLOR_MODE_ORDER.length];
+              store.update({ colorMode: nextMode }, 'color-mode');
+              syncColorModeAttr();
+              break;
+            }
             case 'refresh':
               if (e.shiftKey) {
                 btn.classList.add('is-spinning');
@@ -6236,8 +6741,8 @@
               break;
             }
             case 'timeline': {
-              const bucket = btn.dataset.bucket;
-              store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket, insTab: 'feed' }, 'timeline');
+              const bucket = btn.dataset.bucket || null;
+              store.update({ timelineBucket: (!bucket || s.timelineBucket === bucket) ? null : bucket, insTab: 'feed' }, 'timeline');
               break;
             }
             // Ins-Lux Story & Sub-mode Actions
@@ -6484,6 +6989,12 @@
         const files = e.dataTransfer?.files;
         if (files?.length) void handleImportFiles(files);
       }, { signal });
+
+      if (darkMedia && typeof darkMedia.addEventListener === 'function') {
+        darkMedia.addEventListener('change', () => {
+          if (store.state.colorMode === 'auto') syncColorModeAttr();
+        }, { signal });
+      }
 
       doc.addEventListener('keydown', (e) => {
         const s = store.state;

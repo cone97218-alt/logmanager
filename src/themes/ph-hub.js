@@ -5,12 +5,20 @@ LM.themes.phHub = {
   name: 'ChatHub',
   description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
   icon: 'fa-solid fa-play',
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="ph-hub"] {
+  --lm-accent: #ff9000;
+  --lm-solid: #ff9000;
+  --lm-solid-ink: #000000;
+  --lm-radius-shell: 12px;
+  --lm-radius-card: 8px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="dark"] {
   --lm-ink: #f5f5f5;
   --lm-muted: #a3a3a3;
   --lm-faint: #737373;
-  --lm-accent: #ff9000;
   --lm-bg: #0b0b0b;
   --lm-glass: #151515;
   --lm-drawer-bg: #111111;
@@ -21,24 +29,69 @@ LM.themes.phHub = {
   --lm-pill: rgba(255, 255, 255, 0.08);
   --lm-pill-hover: rgba(255, 255, 255, 0.14);
   --lm-line: rgba(255, 255, 255, 0.09);
-  --lm-line-strong: rgba(255, 144, 0, 0.36);
-  --lm-solid: #ff9000;
-  --lm-solid-ink: #000000;
+  --lm-line-strong: rgba(255, 144, 0, 0.42);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="light"] {
+  --lm-ink: #141414;
+  --lm-muted: #555555;
+  --lm-faint: #7a7a7a;
+  --lm-bg: #f6f5f2;
+  --lm-glass: #ffffff;
+  --lm-drawer-bg: #ffffff;
+  --lm-card: #ffffff;
+  --lm-card-solid: #f6f5f2;
+  --lm-card-hover: #fffbf4;
+  --lm-recessed: #eceae5;
+  --lm-pill: rgba(20, 20, 20, 0.06);
+  --lm-pill-hover: rgba(20, 20, 20, 0.11);
+  --lm-line: rgba(20, 20, 20, 0.09);
+  --lm-line-strong: rgba(255, 144, 0, 0.55);
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="shell"] {
-  background: #0b0b0b;
-  border: 1px solid rgba(255, 144, 0, 0.25);
+  background: var(--lm-bg);
+  border: 1px solid rgba(255, 144, 0, 0.28);
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="hero"] {
   padding: 12px 16px;
-  border-bottom: 2px solid #1f1f1f;
-  background: #000000;
+  border-bottom: 2px solid var(--lm-line);
+  background: var(--lm-card-solid);
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"][data-lm-mode="dark"] [data-lm-part="hero"] {
+  background: #000000;
+}
+
+/* Video-Site Rectangular Controls & Category Chips (distinct from round pills!) */
+#st-lm-root[data-lm-theme="ph-hub"] .lm-search-box,
+#st-lm-root[data-lm-theme="ph-hub"] .lm-filter-chips,
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-tool-group {
+  border-radius: 6px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-chip,
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-icon-btn {
+  border-radius: 4px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab {
+  border-radius: 4px;
+  height: 26px;
+  background: var(--lm-recessed);
+  border: 1px solid var(--lm-line);
+  font-weight: 700;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab.is-active {
+  background: #ff9000;
+  color: #000000;
+  border-color: #ff9000;
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -61,7 +114,7 @@ LM.themes.phHub = {
   font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #ffffff;
+  color: var(--lm-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -106,10 +159,10 @@ LM.themes.phHub = {
 /* Video Card Style */
 #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"] {
   padding: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
-  background: #141414;
-  border: 1px solid #242424;
+  background: var(--lm-card);
+  border: 1px solid var(--lm-line);
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover {

@@ -219,7 +219,7 @@ LM.baseStyles = (() => {
   align-items: center;
   gap: 2px;
   overflow: hidden;
-  max-width: 240px;
+  max-width: 280px;
   opacity: 1;
   transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
 }
@@ -299,6 +299,54 @@ LM.baseStyles = (() => {
 #st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
   color: var(--lm-ink);
   font-weight: 700;
+}
+
+/* Organic Horizontal Date/Issue Tab Timeline (styled natively by each theme) */
+#st-lm-root [data-lm-part="timeline"].is-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#st-lm-root .lm-tl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-recessed);
+  color: var(--lm-muted);
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+#st-lm-root .lm-tl-tab:hover {
+  color: var(--lm-ink);
+  border-color: var(--lm-line-strong);
+}
+
+#st-lm-root .lm-tl-tab.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root .lm-tl-tab-n {
+  font-size: 9.5px;
+  opacity: 0.72;
 }
 
 /* Controls Row */
