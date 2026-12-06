@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.0.0+e1ab7ff3ea
- * Built: 2026-12-06T13:55:06.877Z
+ * ST LogManager v1.1.0+f5a13b8f98
+ * Built: 2026-12-06T14:17:19.514Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.0.0",
-    BUILD_HASH: "e1ab7ff3ea",
-    BUILD_TIME: "2026-12-06T13:55:06.877Z",
+    VERSION: "1.1.0",
+    BUILD_HASH: "f5a13b8f98",
+    BUILD_TIME: "2026-12-06T14:17:19.514Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -194,32 +194,34 @@
   })();
 
   // === MODULE: ui/icons.js ===
-  // Curated Font Awesome 6 Free icon registry — ZERO native emojis anywhere
+  // Curated Font Awesome 6 Free icon registry — sleek fa-regular outlines & refined geometric solids, ZERO emojis
   LM.icons = (() => {
     const MAP = {
       // Primary toolbar actions
-      newChat: 'fa-solid fa-feather-pointed',
-      import: 'fa-solid fa-file-arrow-up',
+      newChat: 'fa-regular fa-pen-to-square',
+      import: 'fa-solid fa-arrow-up-from-bracket',
       backups: 'fa-solid fa-clock-rotate-left',
-      batch: 'fa-solid fa-list-check',
-      themes: 'fa-solid fa-swatchbook',
-      patches: 'fa-solid fa-puzzle-piece',
-      refresh: 'fa-solid fa-arrows-rotate',
+      batch: 'fa-regular fa-square-check',
+      themes: 'fa-regular fa-gem',
+      patches: 'fa-solid fa-sliders',
+      refresh: 'fa-solid fa-rotate',
       hotReload: 'fa-solid fa-bolt',
       close: 'fa-solid fa-xmark',
+      more: 'fa-solid fa-ellipsis',
 
       // Search & filter
       search: 'fa-solid fa-magnifying-glass',
       deepSearch: 'fa-solid fa-book-open-reader',
-      clear: 'fa-solid fa-circle-xmark',
-      filterAll: 'fa-solid fa-layer-group',
-      filterPinned: 'fa-solid fa-thumbtack',
-      filterLong: 'fa-solid fa-scroll',
+      clear: 'fa-regular fa-circle-xmark',
+      filterAll: 'fa-regular fa-compass',
+      filterPinned: 'fa-regular fa-bookmark',
+      filterLong: 'fa-regular fa-file-lines',
+      statsPulse: 'fa-regular fa-clock',
 
       // Sort modes
       sortRecent: 'fa-solid fa-arrow-down-wide-short',
       sortMessages: 'fa-solid fa-arrow-down-9-1',
-      sortSize: 'fa-solid fa-database',
+      sortSize: 'fa-regular fa-hard-drive',
       sortName: 'fa-solid fa-arrow-down-a-z',
 
       // Layout modes
@@ -228,37 +230,41 @@
       viewSplit: 'fa-solid fa-table-columns',
 
       // Card metadata
-      messages: 'fa-regular fa-comment-dots',
+      messages: 'fa-regular fa-comment',
       fileSize: 'fa-regular fa-hard-drive',
-      calendar: 'fa-regular fa-calendar',
+      calendar: 'fa-regular fa-clock',
       activeDot: 'fa-solid fa-circle-dot',
       group: 'fa-solid fa-users',
-      character: 'fa-solid fa-compass',
+      character: 'fa-regular fa-compass',
+      verified: 'fa-solid fa-certificate',
 
-      // Card hover actions
+      // Card actions & bottom sheet
       peek: 'fa-regular fa-eye',
       pin: 'fa-solid fa-thumbtack',
+      bookmark: 'fa-regular fa-bookmark',
+      bookmarkSolid: 'fa-solid fa-bookmark',
       rename: 'fa-solid fa-pen-nib',
-      exportJsonl: 'fa-solid fa-file-code',
+      exportJsonl: 'fa-regular fa-file-code',
       exportTxt: 'fa-regular fa-file-lines',
+      restore: 'fa-solid fa-rotate-left',
       delete: 'fa-regular fa-trash-can',
       openArrow: 'fa-solid fa-arrow-up-right-from-square',
       chevronRight: 'fa-solid fa-chevron-right',
 
-      // Confirm / inline edit / batch
+      // Confirm / inline edit / batch / studio
       check: 'fa-solid fa-check',
       selectAll: 'fa-solid fa-check-double',
       uploadCloud: 'fa-solid fa-cloud-arrow-up',
       plus: 'fa-solid fa-plus',
-      code: 'fa-solid fa-code',
-      link: 'fa-solid fa-link',
       sparkles: 'fa-solid fa-wand-magic-sparkles',
+      luxMode: 'fa-regular fa-moon',
+      insMode: 'fa-solid fa-wand-magic-sparkles',
       empty: 'fa-regular fa-folder-open',
     };
 
     function render(name, extraClass = '') {
-      const cls = MAP[name] || 'fa-solid fa-circle';
-      const full = extraClass ? `${cls} ${extraClass}` : cls;
+      const cls = MAP[name] || 'fa-regular fa-circle';
+      const full = extraClass ? `fa-fw ${cls} ${extraClass}` : `fa-fw ${cls}`;
       return `<i class="${full}" aria-hidden="true"></i>`;
     }
 
@@ -609,21 +615,98 @@
       return false;
     }
 
+    async function fetchBackups(signal) {
+      const headers = await getRequestHeaders();
+      const res = await host.fetch('/api/backups/chat/get', {
+        method: 'POST',
+        headers,
+        signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const list = await res.json();
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((b) => ({
+          fileName: String(b?.file_name || '').trim(),
+          fileSizeStr: String(b?.file_size || '').trim(),
+          fileSizeBytes: parseFileSizeBytes(b?.file_size),
+          messageCount: Number(b?.chat_items ?? 0) || 0,
+          lastMesRaw: b?.last_mes ?? '',
+          timestamp: parseTimestamp(b?.last_mes),
+        }))
+        .filter((b) => b.fileName)
+        .sort((a, b) => b.timestamp - a.timestamp);
+    }
+
+    async function downloadBackupText(name) {
+      const headers = await getRequestHeaders();
+      const res = await host.fetch('/api/backups/chat/download', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) throw new Error(`Download backup failed (${res.status})`);
+      return res.text();
+    }
+
+    async function peekBackupMessages(name, limit = 8) {
+      const text = await downloadBackupText(name);
+      const messages = [];
+      for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line);
+          if (row && typeof row.mes === 'string') {
+            messages.push({
+              name: row.name || (row.is_user ? 'You' : 'AI'),
+              isUser: Boolean(row.is_user),
+              sendDate: row.send_date || '',
+              mes: row.mes.trim(),
+            });
+          }
+        } catch {}
+      }
+      return {
+        total: messages.length,
+        messages: messages.slice(-limit),
+      };
+    }
+
+    async function downloadBackupFile(name) {
+      const text = await downloadBackupText(name);
+      const blob = new host.Blob([text], { type: 'application/octet-stream' });
+      const url = host.URL.createObjectURL(blob);
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = name;
+      doc.body.appendChild(a);
+      a.click();
+      a.remove();
+      host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
+      return true;
+    }
+
+    async function restoreBackup(activeCtx, name) {
+      if (!activeCtx?.valid) throw new Error('请先选择一个角色或群组');
+      const text = await downloadBackupText(name);
+      const file = new host.File([text], name, { type: 'application/octet-stream' });
+      return importChats(activeCtx, [file]);
+    }
+
+    async function deleteBackup(name) {
+      const headers = await getRequestHeaders();
+      const res = await host.fetch('/api/backups/chat/delete', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) throw new Error(`Delete backup failed (${res.status})`);
+      return true;
+    }
+
     async function openBackups() {
-      const [, , backups] = await getModules();
-      if (typeof backups?.displayChatBackups === 'function') {
-        await backups.displayChatBackups();
-        return true;
-      }
-      if (typeof backups?.addChatBackupsBrowser === 'function') {
-        backups.addChatBackupsBrowser();
-        const btn = doc.querySelector('#select_chat_popup [data-action="backups"], #select_chat_popup .chat_backups_button, #chat_backups_button');
-        if (btn) {
-          btn.click();
-          return true;
-        }
-      }
-      return false;
+      // Handled natively inside LogManager's in-app Backups Drawer
+      return true;
     }
 
     async function peekChatMessages(activeCtx, fileName, limit = 6) {
@@ -687,6 +770,11 @@
       importChats,
       createNewChat,
       openBackups,
+      fetchBackups,
+      peekBackupMessages,
+      downloadBackupFile,
+      restoreBackup,
+      deleteBackup,
       peekChatMessages,
       clearPeekCache,
     };
@@ -740,7 +828,15 @@
       peekFile: null,        // File currently being previewed
       peekData: null,        // { total, messages }
       peekLoading: false,
+      peekIsBackup: false,   // True when peeking a backup file
+      actionSheetFile: null, // Mobile-first bottom action sheet target file
+      backupsOpen: false,    // In-app Chat Backups drawer
+      backups: [],
+      backupsLoading: false,
+      backupsQuery: '',
       studioOpen: false,     // Theme & Patch Studio drawer
+      insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
+      insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
       focusedIndex: -1,      // Keyboard navigation index
     };
 
@@ -761,6 +857,7 @@
       storage.set(PREFS_STORAGE_KEY, {
         sort: state.sort,
         layout: state.layout,
+        insSubMode: state.insSubMode,
       });
     }
 
@@ -971,7 +1068,7 @@
 
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
-      if ('sort' in patch || 'layout' in patch) persistPrefs();
+      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch) persistPrefs();
       emit(reason);
     }
 
@@ -1090,7 +1187,7 @@
   })();
 
   // === MODULE: ui/base-styles.js ===
-  // SmartTheme-adaptive base design tokens & structural styles (isolated under #st-lm-root)
+  // SmartTheme-adaptive base design tokens & mobile-first structural styles (isolated under #st-lm-root)
   LM.baseStyles = (() => {
     const CSS = `
   #st-lm-root {
@@ -1098,11 +1195,12 @@
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
     --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
     --lm-accent: var(--SmartThemeQuoteColor, var(--lm-ink));
-    --lm-bg: var(--SmartThemeChatTintColor, rgba(244, 244, 246, 0.94));
-    --lm-glass: var(--SmartThemeBlurTintColor, rgba(255, 255, 255, 0.84));
-    --lm-card: color-mix(in srgb, var(--lm-glass) 88%, color-mix(in srgb, var(--lm-ink) 2.5%, transparent));
-    --lm-card-solid: color-mix(in srgb, var(--lm-bg) 88%, var(--lm-glass));
-    --lm-card-hover: color-mix(in srgb, var(--lm-glass) 95%, color-mix(in srgb, var(--lm-ink) 6%, transparent));
+    --lm-bg: var(--SmartThemeChatTintColor, rgba(244, 244, 246, 0.96));
+    --lm-glass: var(--SmartThemeBlurTintColor, rgba(255, 255, 255, 0.88));
+    --lm-drawer-bg: color-mix(in srgb, var(--lm-bg) 92%, var(--lm-glass));
+    --lm-card: color-mix(in srgb, var(--lm-glass) 86%, color-mix(in srgb, var(--lm-ink) 2.5%, transparent));
+    --lm-card-solid: color-mix(in srgb, var(--lm-bg) 90%, var(--lm-glass));
+    --lm-card-hover: color-mix(in srgb, var(--lm-glass) 96%, color-mix(in srgb, var(--lm-ink) 6%, transparent));
     --lm-recessed: color-mix(in srgb, var(--lm-ink) 5%, var(--lm-bg));
     --lm-pill: color-mix(in srgb, var(--lm-ink) 6.5%, transparent);
     --lm-pill-hover: color-mix(in srgb, var(--lm-ink) 12%, transparent);
@@ -1135,6 +1233,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.22s var(--lm-ease);
+    -webkit-tap-highlight-color: transparent;
   }
 
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
@@ -1158,9 +1257,9 @@
   #st-lm-root [data-lm-part="backdrop"] {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 42%, transparent);
-    backdrop-filter: blur(14px) saturate(1.1);
-    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 44%, transparent);
+    backdrop-filter: blur(16px) saturate(1.12);
+    -webkit-backdrop-filter: blur(16px) saturate(1.12);
   }
 
   #st-lm-root [data-lm-part="shell"] {
@@ -1172,14 +1271,14 @@
     display: flex;
     flex-direction: column;
     border-radius: var(--lm-radius-shell);
-    background: color-mix(in srgb, var(--lm-bg) 88%, var(--lm-glass));
+    background: color-mix(in srgb, var(--lm-bg) 92%, var(--lm-glass));
     border: 1px solid var(--lm-line-strong);
     box-shadow:
       0 28px 70px -24px var(--lm-shadow-deep),
       0 8px 24px -12px var(--lm-shadow),
-      inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent);
-    backdrop-filter: blur(28px) saturate(1.15);
-    -webkit-backdrop-filter: blur(28px) saturate(1.15);
+      inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+    backdrop-filter: blur(32px) saturate(1.2);
+    -webkit-backdrop-filter: blur(32px) saturate(1.2);
     overflow: hidden;
     transform: translateY(10px) scale(0.985);
     transition: transform 0.28s var(--lm-ease);
@@ -1193,22 +1292,26 @@
     width: min(1140px, 100%);
   }
 
-  /* Reusable Icon Buttons (No text clutter) */
+  /* Designer Icon Buttons & Tinted Squircle Medallions */
   #st-lm-root .lm-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border-radius: 50%;
     border: 1px solid transparent;
     background: transparent;
-    color: var(--lm-muted);
-    font-size: 13px;
+    color: color-mix(in srgb, var(--lm-ink) 72%, transparent);
+    font-size: 13.5px;
     cursor: pointer;
     flex-shrink: 0;
     transition: transform 0.16s var(--lm-ease), color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root .lm-icon-btn i {
+    transition: transform 0.2s var(--lm-ease);
   }
 
   #st-lm-root .lm-icon-btn:hover {
@@ -1219,13 +1322,18 @@
   }
 
   #st-lm-root .lm-icon-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.91);
   }
 
   #st-lm-root .lm-icon-btn.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
+    box-shadow: 0 4px 12px -4px var(--lm-shadow-deep);
+  }
+
+  #st-lm-root .lm-icon-btn.is-pinned-active i {
+    transform: rotate(35deg);
   }
 
   #st-lm-root .lm-icon-btn.is-danger:hover {
@@ -1238,6 +1346,22 @@
     animation: lmSpin 0.8s linear infinite;
   }
 
+  #st-lm-root .lm-icon-medallion {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    border: 1px solid var(--lm-line);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--lm-ink) 8%, transparent), color-mix(in srgb, var(--lm-ink) 2%, transparent));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 36%, transparent);
+    color: var(--lm-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: transform 0.2s var(--lm-ease), background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
   #st-lm-root .lm-tool-group {
     display: inline-flex;
     align-items: center;
@@ -1245,13 +1369,13 @@
     padding: 3px;
     border-radius: var(--lm-radius-pill);
     border: 1px solid var(--lm-line);
-    background: color-mix(in srgb, var(--lm-glass) 78%, transparent);
+    background: color-mix(in srgb, var(--lm-glass) 82%, transparent);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 24%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
   }
 
-  /* Controls Row: Search + Filters + Sort + Layout */
+  /* Controls Row */
   #st-lm-root [data-lm-part="controls"] {
     display: flex;
     align-items: center;
@@ -1264,12 +1388,12 @@
 
   #st-lm-root .lm-search-box {
     position: relative;
-    flex: 1 1 220px;
-    min-width: 160px;
+    flex: 1 1 200px;
+    min-width: 150px;
     display: flex;
     align-items: center;
     height: 36px;
-    padding: 0 6px 0 12px;
+    padding: 0 5px 0 12px;
     border-radius: var(--lm-radius-pill);
     background: var(--lm-recessed);
     border: 1px solid var(--lm-line);
@@ -1298,7 +1422,7 @@
     background: transparent !important;
     color: var(--lm-ink) !important;
     font-family: var(--lm-sans);
-    font-size: 12.5px;
+    font-size: 13px;
     padding: 0;
     margin: 0;
     box-shadow: none !important;
@@ -1309,9 +1433,23 @@
   }
 
   #st-lm-root .lm-search-box .lm-icon-btn {
-    width: 26px;
-    height: 26px;
-    font-size: 11.5px;
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  #st-lm-root .lm-controls-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root .lm-controls-right::-webkit-scrollbar {
+    display: none;
   }
 
   #st-lm-root .lm-filter-chips {
@@ -1322,6 +1460,7 @@
     border-radius: var(--lm-radius-pill);
     background: var(--lm-recessed);
     border: 1px solid var(--lm-line);
+    flex-shrink: 0;
   }
 
   #st-lm-root .lm-chip {
@@ -1338,6 +1477,7 @@
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
   }
 
@@ -1352,11 +1492,11 @@
 
   #st-lm-root .lm-chip-count {
     font-size: 10px;
-    opacity: 0.78;
+    opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Main Workspace (Feed + Optional Split Preview) */
+  /* Main Workspace */
   #st-lm-root [data-lm-part="workspace"] {
     position: relative;
     flex: 1 1 auto;
@@ -1369,7 +1509,8 @@
     flex: 1 1 auto;
     min-width: 0;
     overflow-y: auto;
-    padding: 12px 18px 20px;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 18px calc(22px + env(safe-area-inset-bottom, 0px));
     scrollbar-width: thin;
     scrollbar-color: var(--lm-line-strong) transparent;
   }
@@ -1391,7 +1532,7 @@
 
   #st-lm-root [data-lm-part="feed"].is-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 10px;
   }
 
@@ -1407,7 +1548,7 @@
     border: 1px solid var(--lm-line);
     cursor: pointer;
     content-visibility: auto;
-    contain-intrinsic-size: auto 84px;
+    contain-intrinsic-size: auto 86px;
     transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s var(--lm-ease), box-shadow 0.18s ease;
   }
 
@@ -1453,14 +1594,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
 
   #st-lm-root .lm-card-title-wrap {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
     flex: 1;
   }
@@ -1492,6 +1633,13 @@
     opacity: 0.9;
   }
 
+  #st-lm-root .lm-card-pin-mark {
+    color: var(--lm-muted);
+    font-size: 10px;
+    flex-shrink: 0;
+    transform: rotate(35deg);
+  }
+
   #st-lm-root .lm-card-title {
     font-size: 13.5px;
     font-weight: 600;
@@ -1505,7 +1653,7 @@
   #st-lm-root .lm-inline-input {
     flex: 1;
     min-width: 0;
-    height: 26px;
+    height: 28px;
     padding: 0 9px;
     border-radius: 8px;
     border: 1.5px solid var(--lm-ink) !important;
@@ -1521,27 +1669,30 @@
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-card-hover-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     opacity: 0;
     transition: opacity 0.16s ease;
   }
 
-  #st-lm-root [data-lm-part="card"]:hover .lm-card-actions,
-  #st-lm-root [data-lm-part="card"]:focus-within .lm-card-actions,
-  #st-lm-root [data-lm-part="card"].is-editing .lm-card-actions,
-  #st-lm-root [data-lm-part="card"].is-pinned .lm-card-actions {
+  #st-lm-root [data-lm-part="card"]:hover .lm-card-hover-actions,
+  #st-lm-root [data-lm-part="card"]:focus-within .lm-card-hover-actions,
+  #st-lm-root [data-lm-part="card"].is-editing .lm-card-hover-actions {
     opacity: 1;
   }
 
-  @media (hover: none) {
-    #st-lm-root .lm-card-actions {
-      opacity: 0.92;
-    }
+  #st-lm-root .lm-card-mobile-trigger {
+    display: none;
   }
 
   #st-lm-root .lm-card-actions .lm-icon-btn {
-    width: 26px;
-    height: 26px;
-    font-size: 11.5px;
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
   }
 
   #st-lm-root .lm-card-preview {
@@ -1577,13 +1728,120 @@
     opacity: 0.82;
   }
 
-  /* Live Message Peek Drawer / Split Pane */
+  /* Mobile-First Bottom Action Sheet */
+  #st-lm-root [data-lm-part="sheet-backdrop"] {
+    position: absolute;
+    inset: 0;
+    z-index: 24;
+    background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 36%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    animation: lmFadeIn 0.18s ease;
+  }
+
+  #st-lm-root [data-lm-part="sheet"] {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    border-radius: 24px 24px 0 0;
+    background: color-mix(in srgb, var(--lm-card-solid) 96%, var(--lm-ink) 2%);
+    border-top: 1px solid var(--lm-line-strong);
+    box-shadow: 0 -16px 42px -12px var(--lm-shadow-deep);
+    backdrop-filter: blur(36px) saturate(1.25);
+    -webkit-backdrop-filter: blur(36px) saturate(1.25);
+    padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: lmSlideUp 0.24s var(--lm-ease);
+  }
+
+  #st-lm-root .lm-sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--lm-line-strong);
+    margin: 0 auto 2px;
+  }
+
+  #st-lm-root .lm-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  #st-lm-root .lm-sheet-title {
+    font-family: var(--lm-serif);
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-sheet-sub {
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: var(--lm-faint);
+    margin-top: 2px;
+  }
+
+  #st-lm-root .lm-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  #st-lm-root .lm-sheet-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 13px 8px;
+    border-radius: 16px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+    color: var(--lm-ink);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root .lm-sheet-tile:active {
+    transform: scale(0.95);
+  }
+
+  #st-lm-root .lm-sheet-tile.is-active {
+    border-color: var(--lm-ink);
+    background: color-mix(in srgb, var(--lm-ink) 8%, var(--lm-recessed));
+  }
+
+  #st-lm-root .lm-sheet-tile.is-danger {
+    color: var(--lm-danger);
+    border-color: rgba(239, 68, 68, 0.24);
+    background: rgba(239, 68, 68, 0.08);
+  }
+
+  #st-lm-root .lm-sheet-tile.is-danger .lm-icon-medallion {
+    color: var(--lm-danger);
+    border-color: rgba(239, 68, 68, 0.28);
+    background: rgba(239, 68, 68, 0.12);
+  }
+
+  /* Live Message Peek Drawer */
   #st-lm-root [data-lm-part="peek"] {
     width: 360px;
     max-width: 44%;
     flex-shrink: 0;
     border-left: 1px solid var(--lm-line);
-    background: color-mix(in srgb, var(--lm-card) 72%, var(--lm-bg));
+    background: var(--lm-drawer-bg);
+    backdrop-filter: blur(34px);
+    -webkit-backdrop-filter: blur(34px);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1611,7 +1869,8 @@
   #st-lm-root .lm-peek-body {
     flex: 1;
     overflow-y: auto;
-    padding: 12px 14px;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1660,7 +1919,7 @@
   #st-lm-root [data-lm-part="batch-dock"] {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
     z-index: 12;
     display: inline-flex;
@@ -1690,44 +1949,56 @@
     background: color-mix(in srgb, var(--lm-solid-ink) 24%, transparent);
   }
 
-  /* Theme & Patch Studio Drawer */
-  #st-lm-root [data-lm-part="studio"] {
+  /* High-Legibility Slide-Over Drawers (Theme Studio & Chat Backups) */
+  #st-lm-root [data-lm-part="studio"],
+  #st-lm-root [data-lm-part="backups"] {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(360px, 92%);
+    width: min(390px, 100%);
     z-index: 20;
-    background: color-mix(in srgb, var(--lm-bg) 94%, var(--lm-glass));
+    background: var(--lm-card-solid);
     border-left: 1px solid var(--lm-line-strong);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
-    box-shadow: -18px 0 42px -18px var(--lm-shadow-deep);
+    backdrop-filter: blur(40px) saturate(1.3);
+    -webkit-backdrop-filter: blur(40px) saturate(1.3);
+    box-shadow: -18px 0 46px -16px var(--lm-shadow-deep);
     display: flex;
     flex-direction: column;
     animation: lmSlideInRight 0.22s var(--lm-ease);
+  }
+
+  #st-lm-root .lm-drawer-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 28%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: lmFadeIn 0.18s ease;
   }
 
   #st-lm-root .lm-studio-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
     border-bottom: 1px solid var(--lm-line);
   }
 
   #st-lm-root .lm-studio-title {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: 13.5px;
+    gap: 10px;
+    font-size: 14px;
     font-weight: 600;
   }
 
   #st-lm-root .lm-studio-body {
     flex: 1;
     overflow-y: auto;
-    padding: 14px 16px;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -1745,18 +2016,18 @@
   #st-lm-root .lm-theme-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
   }
 
   #st-lm-root .lm-theme-card {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    padding: 11px 12px;
-    border-radius: 14px;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 16px;
     border: 1px solid var(--lm-line);
-    background: var(--lm-card);
+    background: var(--lm-recessed);
     color: var(--lm-ink);
     cursor: pointer;
     text-align: left;
@@ -1770,36 +2041,41 @@
 
   #st-lm-root .lm-theme-card.is-active {
     border-color: var(--lm-ink);
-    background: color-mix(in srgb, var(--lm-ink) 8%, var(--lm-card));
+    background: color-mix(in srgb, var(--lm-ink) 7%, var(--lm-recessed));
+  }
+
+  #st-lm-root .lm-theme-card.is-active .lm-icon-medallion {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
   }
 
   #st-lm-root .lm-theme-card-name {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
 
   #st-lm-root .lm-theme-card-desc {
     font-size: 10.5px;
     color: var(--lm-muted);
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
-  #st-lm-root .lm-patch-list {
+  #st-lm-root .lm-patch-list,
+  #st-lm-root .lm-backup-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
 
-  #st-lm-root .lm-patch-item {
+  #st-lm-root .lm-patch-item,
+  #st-lm-root .lm-backup-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    border-radius: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
     border: 1px solid var(--lm-line);
     background: var(--lm-recessed);
     font-size: 12px;
@@ -1810,7 +2086,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
   }
 
   #st-lm-root .lm-patch-name {
@@ -1833,7 +2109,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px;
+    padding: 12px;
     border-radius: 14px;
     border: 1px solid var(--lm-line);
     background: var(--lm-recessed);
@@ -1842,18 +2118,18 @@
   #st-lm-root .lm-field,
   #st-lm-root .lm-textarea {
     width: 100%;
-    padding: 7px 10px;
+    padding: 8px 10px;
     border-radius: 10px;
     border: 1px solid var(--lm-line) !important;
     background: var(--lm-bg) !important;
     color: var(--lm-ink) !important;
     font-family: var(--lm-mono);
-    font-size: 11px;
+    font-size: 11.5px;
     outline: none !important;
   }
 
   #st-lm-root .lm-textarea {
-    min-height: 70px;
+    min-height: 74px;
     resize: vertical;
   }
 
@@ -1861,7 +2137,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 16px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--lm-line);
     font-family: var(--lm-mono);
     font-size: 10.5px;
@@ -1903,7 +2179,7 @@
     z-index: 30;
     border-radius: 20px;
     border: 2px dashed var(--lm-ink);
-    background: color-mix(in srgb, var(--lm-bg) 88%, transparent);
+    background: color-mix(in srgb, var(--lm-bg) 90%, transparent);
     backdrop-filter: blur(16px);
     display: none;
     flex-direction: column;
@@ -1922,7 +2198,7 @@
     font-size: 30px;
   }
 
-  /* Inline Delete Confirmation Popover inside Card */
+  /* Inline Delete Confirmation Popover */
   #st-lm-root .lm-confirm-pill {
     display: inline-flex;
     align-items: center;
@@ -1934,8 +2210,8 @@
   }
 
   #st-lm-root .lm-confirm-pill .lm-icon-btn {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     font-size: 11px;
   }
 
@@ -1954,14 +2230,41 @@
     100% { background-position: -200% 0; }
   }
 
+  @keyframes lmFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
   @keyframes lmFadeUp {
     from { opacity: 0; transform: translate(-50%, 10px); }
     to { opacity: 1; transform: translate(-50%, 0); }
   }
 
+  @keyframes lmSlideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
   @keyframes lmSlideInRight {
     from { opacity: 0; transform: translateX(16px); }
     to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Mobile & Touch-First Adaptation */
+  @media (max-width: 720px), (hover: none) {
+    #st-lm-root .lm-card-hover-actions {
+      display: none !important;
+    }
+    #st-lm-root .lm-card-mobile-trigger {
+      display: inline-flex !important;
+    }
+    #st-lm-root [data-lm-part="card"].is-editing .lm-card-hover-actions {
+      display: inline-flex !important;
+      opacity: 1 !important;
+    }
+    #st-lm-root [data-lm-part="card"].is-editing .lm-card-mobile-trigger {
+      display: none !important;
+    }
   }
 
   @media (max-width: 720px) {
@@ -1973,19 +2276,47 @@
       height: 100%;
       border-radius: 0;
       border: none;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    #st-lm-root .lm-icon-btn {
+      width: 34px;
+      height: 34px;
+      font-size: 14px;
+    }
+    #st-lm-root .lm-tool-group {
+      padding: 2px;
+    }
+    #st-lm-root [data-lm-part="controls"] {
+      padding: 8px 12px;
+      gap: 7px;
+    }
+    #st-lm-root .lm-search-box {
+      flex: 1 1 100%;
+      height: 38px;
+    }
+    #st-lm-root .lm-controls-right {
+      width: 100%;
+      justify-content: space-between;
+    }
+    #st-lm-root [data-lm-part="feed-scroll"] {
+      padding: 10px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+    #st-lm-root [data-lm-part="feed"].is-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
     }
     #st-lm-root [data-lm-part="peek"] {
       position: absolute;
       inset: 0;
       width: 100%;
       max-width: 100%;
-      z-index: 15;
+      z-index: 22;
+      border-left: none;
     }
-    #st-lm-root [data-lm-part="controls"] {
-      padding: 8px 12px;
-    }
-    #st-lm-root [data-lm-part="feed-scroll"] {
-      padding: 10px 12px 18px;
+    #st-lm-root [data-lm-part="studio"],
+    #st-lm-root [data-lm-part="backups"] {
+      width: 100%;
+      border-left: none;
     }
   }
 
@@ -2224,7 +2555,7 @@
     id: 'veil-atelier',
     name: 'Veil Atelier',
     description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
-    icon: 'fa-solid fa-feather-pointed',
+    icon: 'fa-regular fa-compass',
     css: `
   #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
     position: relative;
@@ -2449,16 +2780,32 @@
 
   @media (max-width: 720px) {
     #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
-      min-height: 152px;
-      padding: 12px 14px;
+      min-height: 158px;
+      padding: 12px 14px 10px;
+    }
+    #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top {
+      flex-wrap: wrap;
+      gap: 8px;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
       font-size: 20px;
+      max-width: 100%;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] .lm-stat-num {
-      font-size: 22px;
+      font-size: 23px;
+    }
+    #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-bottom {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="timeline"] {
+      width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      justify-content: flex-start;
+    }
+    #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="timeline"]::-webkit-scrollbar {
       display: none;
     }
   }
@@ -2466,59 +2813,138 @@
   };
 
   // === MODULE: themes/ins-lux.js ===
-  // Flagship Theme 2: Ins-Lux — Compact couture header with conic-gradient avatar halo, floating cards & sunset pin glow
+  // Flagship Theme 2: Ins-Lux — Full Story Highlights Bar + Dual Sub-Mode (Lux Couture / Ins Glow) + Editorial Stats Board
   LM.themes = LM.themes || {};
   LM.themes.insLux = {
     id: 'ins-lux',
     name: 'Ins-Lux',
-    description: '高定环形头像流光 · 悬浮卡片与置顶渐变灯条 · 高效紧凑',
-    icon: 'fa-solid fa-circle-half-stroke',
+    description: 'Story 环形高亮栏 · 极简高定 / 流光双韵切换 · 归档脉搏看板',
+    icon: 'fa-regular fa-gem',
     css: `
   #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
     position: relative;
-    padding: 14px 18px;
+    padding: 10px 18px 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     border-bottom: 1px solid var(--lm-line);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--lm-ink) 4%, transparent) 0%, transparent 100%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lm-ink) 3.5%, transparent) 0%, transparent 100%);
     flex-shrink: 0;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-row {
+  /* Horizontal Story / Highlight Strip */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    align-items: flex-start;
+    gap: 13px;
+    overflow-x: auto;
+    padding: 24px 4px 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 10px, #000 calc(100% - 10px), transparent 100%);
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-identity {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories::-webkit-scrollbar {
+    display: none;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-ring {
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story {
     position: relative;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    padding: 2.5px;
-    flex-shrink: 0;
-    overflow: hidden;
-    box-shadow: 0 6px 18px rgba(214, 41, 118, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 60px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    user-select: none;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-ring::before {
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-avatar-box {
+    position: relative;
+    width: 54px;
+    height: 54px;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-note {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%) translateY(3px) scale(0.94);
+    max-width: 74px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--lm-card-solid) 92%, var(--lm-ink) 6%);
+    border: 1px solid var(--lm-line-strong);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+    color: var(--lm-ink);
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 3;
+    transition: opacity 0.2s ease, transform 0.24s var(--lm-ease);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-note,
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-stats .lm-ins-note {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    padding: 2px;
+    overflow: hidden;
+    border: 1px solid var(--lm-line-strong);
+    background: transparent;
+    transition: border-color 0.22s ease, box-shadow 0.25s ease;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring::before {
     content: "";
     position: absolute;
-    inset: -38%;
+    inset: -40%;
     background: conic-gradient(from 0deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #d62976, #feda75);
-    animation: lmSpin 9s linear infinite;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-ava {
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-ring {
+    border: 1.5px solid var(--lm-ink);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lm-ink) 8%, transparent);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-ring {
+    border: none;
+    background-color: color-mix(in srgb, var(--lm-ink) 14%, transparent);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-ring {
+    border: none;
+    box-shadow: 0 6px 18px rgba(214, 41, 118, 0.34);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-ring::before {
+    opacity: 1;
+    animation: lmSpin 7s linear infinite;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring-inner {
     position: relative;
     z-index: 1;
     width: 100%;
@@ -2532,7 +2958,7 @@
     justify-content: center;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-ava img {
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring-inner img {
     width: 100%;
     height: 100%;
     border-radius: 50%;
@@ -2540,15 +2966,95 @@
     display: block;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-meta {
-    min-width: 0;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring-glyph {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--lm-recessed);
+    color: var(--lm-muted);
     display: flex;
-    flex-direction: column;
-    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    transition: color 0.18s ease, background-color 0.18s ease, transform 0.24s var(--lm-ease);
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-name {
-    font-size: 16px;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-ring-glyph {
+    background: var(--lm-pill-hover);
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story:hover .lm-ins-ring-glyph {
+    color: var(--lm-ink);
+    transform: scale(1.06);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-badge {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    z-index: 2;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--lm-card-solid);
+    border: 1px solid var(--lm-line-strong);
+    color: var(--lm-ink);
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-badge {
+    background: var(--lm-solid);
+    border-color: var(--lm-solid);
+    color: var(--lm-solid-ink);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-badge {
+    background: linear-gradient(135deg, #fa7e1e, #d62976);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #fff;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--lm-muted);
+    max-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-label {
+    color: var(--lm-ink);
+    font-weight: 600;
+  }
+
+  /* Profile Bar below Story Strip */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-name {
+    font-size: 15.5px;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--lm-ink);
@@ -2557,108 +3063,260 @@
     white-space: nowrap;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-lux-stats {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-verified {
+    font-size: 12px;
+    color: var(--lm-muted);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-verified {
+    color: #0095f6;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-stat {
     font-family: var(--lm-mono);
     font-size: 11px;
-    color: var(--lm-muted);
+    color: var(--lm-faint);
     font-variant-numeric: tabular-nums;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="timeline"] {
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-right {
     display: flex;
-    align-items: flex-end;
-    gap: 5px;
-    height: 22px;
+    align-items: center;
+    gap: 6px;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-pulse-btn {
-    display: inline-flex;
+  /* Ins-Lux Editorial Stats Board (when Pulse Story is active) */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-board {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-board-hero {
+    border-radius: 20px;
+    padding: 18px 20px 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lm-ink) 4.5%, transparent) 0%, transparent 55%), var(--lm-card);
+    border: 1px solid var(--lm-line);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-board-nums {
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-big-num {
+    font-size: 36px;
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-big-unit {
+    font-family: var(--lm-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--lm-muted);
+    margin-left: 4px;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ticks {
+    display: flex;
     align-items: flex-end;
-    justify-content: center;
-    width: 10px;
-    height: 22px;
+    gap: 8px;
+    height: 36px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lm-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-tick-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    height: 100%;
+    min-width: 18px;
     padding: 0;
     border: none;
     background: transparent;
     cursor: pointer;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-pulse-bar {
-    width: 4px;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-tick {
+    width: 5px;
     min-height: 4px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--lm-ink) 22%, transparent);
-    transition: height 0.25s var(--lm-ease), background 0.16s ease, transform 0.16s ease;
+    background: color-mix(in srgb, var(--lm-ink) 24%, transparent);
+    transition: height 0.26s var(--lm-ease), background 0.18s ease, transform 0.18s ease;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-pulse-btn:hover .lm-pulse-bar {
-    background: color-mix(in srgb, var(--lm-ink) 56%, transparent);
-    transform: scaleX(1.25);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-pulse-btn.is-active .lm-pulse-bar {
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-tick-btn:hover .lm-ins-tick,
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-tick-btn.is-active .lm-ins-tick {
     background: linear-gradient(180deg, #fa7e1e, #d62976);
     transform: scaleX(1.3);
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-pulse-lbl {
-    display: none;
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="lux"] .lm-ins-tick-btn:hover .lm-ins-tick,
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="lux"] .lm-ins-tick-btn.is-active .lm-ins-tick {
+    background: var(--lm-ink);
+    transform: scaleX(1.3);
   }
 
-  /* Floating Pinned Cards with Sunset Accent */
+  /* Tailored Ins-Lux Cards */
   #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="card"] {
     border-radius: 16px;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="card"].is-pinned {
-    background:
-      linear-gradient(135deg, color-mix(in srgb, #fa7e1e 8.5%, transparent) 0%, color-mix(in srgb, #d62976 5.5%, transparent) 44%, transparent 82%),
-      var(--lm-card);
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="lux"] [data-lm-part="card"].is-pinned {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--lm-ink) 7%, transparent) 0%, transparent 60%), var(--lm-card);
+    border-color: var(--lm-line-strong);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] [data-lm-part="card"].is-pinned {
+    background: linear-gradient(135deg, color-mix(in srgb, #fa7e1e 9%, transparent) 0%, color-mix(in srgb, #d62976 6%, transparent) 44%, transparent 82%), var(--lm-card);
     border-color: color-mix(in srgb, #d62976 28%, var(--lm-line-strong));
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="card"].is-pinned::before {
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] [data-lm-part="card"].is-pinned::before {
     background: linear-gradient(180deg, #fa7e1e 0%, #d62976 62%, #962fbf 100%);
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="card"].is-current .lm-card-active-dot {
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] [data-lm-part="card"].is-current .lm-card-active-dot {
     color: #d62976;
   }
+
+  @media (max-width: 720px) {
+    #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
+      padding: 6px 12px 10px;
+    }
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories {
+      gap: 10px;
+      padding: 22px 2px 4px;
+    }
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story {
+      width: 54px;
+    }
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-avatar-box,
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring {
+      width: 48px;
+      height: 48px;
+    }
+  }
   `,
-    // Demonstrates Level 2 Slot Override: custom compact couture Hero structure!
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
-        const avatarHtml = ctx.avatarUrl
+      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+        const isStats = state.insTab === 'stats';
+        const activeAll = !isStats && state.filter === 'all' && !state.timelineBucket;
+        const activePinned = !isStats && state.filter === 'pinned' && !state.timelineBucket;
+        const activeLong = !isStats && state.filter === 'long' && !state.timelineBucket;
+
+        const avatarImg = ctx.avatarUrl
           ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">`
-          : icons.render(ctx.isGroup ? 'group' : 'character');
-        return `
-          <div class="lm-lux-row">
-            <div class="lm-lux-identity">
-              <div class="lm-lux-ring">
-                <div class="lm-lux-ava">${avatarHtml}</div>
-              </div>
-              <div class="lm-lux-meta">
-                <div class="lm-lux-name">${escapeHtml(ctx.name)}</div>
-                <div class="lm-lux-stats">
-                  <span>${icons.render('filterAll')} ${stats.totalChats}</span>
-                  <span>${icons.render('messages')} ${formatCompactNumber(stats.totalMessages)}</span>
-                  <span>${icons.render('fileSize')} ${formatBytes(stats.totalBytes)}</span>
+          : `<span class="lm-ins-ring-glyph">${icons.render(ctx.isGroup ? 'group' : 'character')}</span>`;
+
+        const dateStories = buckets.slice(-6).reverse().map((b) => {
+          const isActive = !isStats && state.timelineBucket === b.key;
+          return `
+            <button type="button" class="lm-ins-story ${isActive ? 'is-active' : ''}" data-action="ins-story-bucket" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档">
+              <div class="lm-ins-avatar-box">
+                <div class="lm-ins-note">${b.messages} msg</div>
+                <div class="lm-ins-ring">
+                  <div class="lm-ins-ring-inner">
+                    <span class="lm-ins-ring-glyph">${icons.render('calendar')}</span>
+                  </div>
                 </div>
+                <span class="lm-ins-badge">${b.count}</span>
               </div>
-            </div>
-            ${toolbarHtml}
+              <span class="lm-ins-label">${escapeHtml(b.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+        const subIcon = state.insSubMode === 'ins' ? icons.render('luxMode') : icons.render('insMode');
+        const subTitle = state.insSubMode === 'ins' ? '切换至极简高定 Lux 风' : '切换至经典流光 Ins 风';
+
+        return `
+          <div class="lm-ins-stories" aria-label="归档精选">
+            <button type="button" class="lm-ins-story is-stats ${isStats ? 'is-active' : ''}" data-action="ins-story-stats" title="归档脉搏与统计">
+              <div class="lm-ins-avatar-box">
+                <div class="lm-ins-note">${escapeHtml(formatBytes(stats.totalBytes))}</div>
+                <div class="lm-ins-ring">
+                  <div class="lm-ins-ring-inner">
+                    <span class="lm-ins-ring-glyph">${icons.render('statsPulse')}</span>
+                  </div>
+                </div>
+                <span class="lm-ins-badge">${formatCompactNumber(stats.totalMessages)}</span>
+              </div>
+              <span class="lm-ins-label">脉搏</span>
+            </button>
+
+            <button type="button" class="lm-ins-story ${activeAll ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="all" title="全部存档">
+              <div class="lm-ins-avatar-box">
+                <div class="lm-ins-note">${stats.totalChats} 档</div>
+                <div class="lm-ins-ring">
+                  <div class="lm-ins-ring-inner">${avatarImg}</div>
+                </div>
+                <span class="lm-ins-badge">${stats.totalChats}</span>
+              </div>
+              <span class="lm-ins-label">全部</span>
+            </button>
+
+            <button type="button" class="lm-ins-story ${activePinned ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="pinned" title="已置顶">
+              <div class="lm-ins-avatar-box">
+                <div class="lm-ins-note">置顶</div>
+                <div class="lm-ins-ring">
+                  <div class="lm-ins-ring-inner">
+                    <span class="lm-ins-ring-glyph">${icons.render('filterPinned')}</span>
+                  </div>
+                </div>
+                <span class="lm-ins-badge">${stats.pinnedCount}</span>
+              </div>
+              <span class="lm-ins-label">置顶</span>
+            </button>
+
+            <button type="button" class="lm-ins-story ${activeLong ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="long" title="长对话 (≥50条)">
+              <div class="lm-ins-avatar-box">
+                <div class="lm-ins-note">≥50</div>
+                <div class="lm-ins-ring">
+                  <div class="lm-ins-ring-inner">
+                    <span class="lm-ins-ring-glyph">${icons.render('filterLong')}</span>
+                  </div>
+                </div>
+                <span class="lm-ins-badge">${stats.longCount}</span>
+              </div>
+              <span class="lm-ins-label">长篇</span>
+            </button>
+
+            ${dateStories}
           </div>
-          ${buckets.length > 1 ? `<div class="lm-lux-row">${timelineHtml}</div>` : ''}
+
+          <div class="lm-ins-profile-bar">
+            <div class="lm-ins-profile-left">
+              <span class="lm-ins-profile-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-ins-verified" title="归档认证">${icons.render('verified')}</span>
+              <span class="lm-ins-profile-stat">${stats.totalChats} · ${formatCompactNumber(stats.totalMessages)}</span>
+            </div>
+            <div class="lm-ins-profile-right">
+              <button type="button" class="lm-icon-btn" data-action="ins-toggle-sub" title="${subTitle}" aria-label="${subTitle}">${subIcon}</button>
+              ${toolbarHtml}
+            </div>
+          </div>
         `;
       },
     },
   };
 
   // === MODULE: ui/renderer.js ===
-  // High-performance, icon-first UI Renderer & Interaction Controller
+  // High-performance, mobile-first, icon-first UI Renderer & Interaction Controller
   LM.renderer = (() => {
     const {
       host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
@@ -2679,7 +3337,10 @@
     let uiAbort = null;
     let fetchAbort = null;
     let deepAbort = null;
+    let backupsAbort = null;
     let pendingDeleteFile = null;
+    let pendingBackupDelete = null;
+    let sheetConfirmDelete = false;
     let dragDepth = 0;
 
     const triggerDeepSearch = debounce(async (query) => {
@@ -2714,6 +3375,7 @@
       rootEl = doc.createElement('div');
       rootEl.id = ROOT_ID;
       rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
+      rootEl.dataset.insSub = store.state.insSubMode || 'ins';
       rootEl.innerHTML = `
         <div data-lm-part="backdrop"></div>
         <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -2726,6 +3388,8 @@
             <div data-lm-part="peek-slot"></div>
           </div>
           <div data-lm-part="batch-slot"></div>
+          <div data-lm-part="sheet-slot"></div>
+          <div data-lm-part="backups-slot"></div>
           <div data-lm-part="studio-slot"></div>
           <div data-lm-part="dropzone">
             ${icons.render('uploadCloud')}
@@ -2746,7 +3410,7 @@
         <div class="lm-tool-group" data-lm-part="toolbar">
           <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
           <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-          <button type="button" class="lm-icon-btn" data-action="backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+          <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
           <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
           <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
           <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
@@ -2781,13 +3445,23 @@
       const toolbarHtml = buildToolbarHtml(s);
       const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket);
 
-      // Allow active theme to provide a custom Hero Slot renderer
+      rootEl.dataset.insSub = s.insSubMode || 'ins';
+
       const activeTheme = themeEngine.getActiveTheme();
       if (typeof activeTheme?.slots?.renderHero === 'function') {
         heroEl.innerHTML = activeTheme.slots.renderHero({
-          ctx, stats, buckets, toolbarHtml, timelineHtml,
+          ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
           escapeHtml, formatBytes, formatCompactNumber, icons,
         });
+        const storiesBar = heroEl.querySelector('.lm-ins-stories');
+        if (storiesBar) {
+          storiesBar.addEventListener('wheel', (ev) => {
+            if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+              ev.preventDefault();
+              storiesBar.scrollLeft += ev.deltaY;
+            }
+          }, { passive: false });
+        }
         return;
       }
 
@@ -2798,6 +3472,7 @@
       const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
       const kickerIcon = icons.render(ctx.isGroup ? 'group' : 'character');
       const kickerText = ctx.isGroup ? `GROUP ARCHIVE · ${mm}.${dd}` : `ARCHIVE · ${mm}.${dd}`;
+      const sizeParts = formatBytes(stats.totalBytes).split(' ');
 
       heroEl.innerHTML = `
         <div class="lm-hero-media">
@@ -2822,15 +3497,14 @@
               <span class="lm-stat-unit">MSG</span>
             </span>
             <span class="lm-stat-pair" title="占用体积">
-              <span class="lm-stat-num">${escapeHtml(formatBytes(stats.totalBytes).split(' ')[0])}</span>
-              <span class="lm-stat-unit">${escapeHtml(formatBytes(stats.totalBytes).split(' ')[1] || 'B')}</span>
+              <span class="lm-stat-num">${escapeHtml(sizeParts[0])}</span>
+              <span class="lm-stat-unit">${escapeHtml(sizeParts[1] || 'B')}</span>
             </span>
           </div>
           ${timelineHtml}
         </div>
       `;
 
-      // Fallback to thumbnail if HD portrait fails
       const img = heroEl.querySelector('.lm-hero-bg');
       if (img && ctx.avatarUrl && ctx.hdAvatarUrl !== ctx.avatarUrl) {
         img.onerror = () => {
@@ -2844,10 +3518,18 @@
       const el = rootEl.querySelector('[data-lm-part="controls"]');
       if (!el) return;
       const s = store.state;
+      const activeTheme = themeEngine.getActiveTheme();
+
+      // Hide controls row when Ins-Lux is showing the Editorial Stats Board
+      if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = '';
+
       const stats = store.getStats();
       const sortInfo = SORT_META[s.sort] || SORT_META.recent;
 
-      // Preserve search input focus if already focused
       const existingInput = el.querySelector('.lm-search-input');
       const keepFocus = existingInput && doc.activeElement === existingInput;
       const selStart = keepFocus ? existingInput.selectionStart : null;
@@ -2856,28 +3538,30 @@
       el.innerHTML = `
         <div class="lm-search-box">
           <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
-          <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '全文检索所有聊天正文…' : '极速筛选文件名与预览… (/)'}" autocomplete="off" spellcheck="false">
+          <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '全文检索所有聊天正文…' : '极速筛选文件名与预览…'}" autocomplete="off" spellcheck="false">
           ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>` : ''}
           <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：全文深度检索（点击切回极速本地过滤）' : '切换全文深度检索（搜索全部历史正文）'}" aria-label="切换全文深度检索">${icons.render('deepSearch')}</button>
         </div>
 
-        <div class="lm-filter-chips" role="tablist" aria-label="筛选">
-          <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
-            ${icons.render('filterAll')}<span class="lm-chip-count">${stats.totalChats}</span>
-          </button>
-          <button type="button" class="lm-chip ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned" title="已置顶">
-            ${icons.render('filterPinned')}<span class="lm-chip-count">${stats.pinnedCount}</span>
-          </button>
-          <button type="button" class="lm-chip ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long" title="长对话 (≥50条消息)">
-            ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
-          </button>
-        </div>
+        <div class="lm-controls-right">
+          <div class="lm-filter-chips" role="tablist" aria-label="筛选">
+            <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
+              ${icons.render('filterAll')}<span class="lm-chip-count">${stats.totalChats}</span>
+            </button>
+            <button type="button" class="lm-chip ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned" title="已置顶">
+              ${icons.render('filterPinned')}<span class="lm-chip-count">${stats.pinnedCount}</span>
+            </button>
+            <button type="button" class="lm-chip ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long" title="长对话 (≥50条消息)">
+              ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
+            </button>
+          </div>
 
-        <div class="lm-tool-group">
-          <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+          <div class="lm-tool-group">
+            <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+          </div>
         </div>
       `;
 
@@ -2921,7 +3605,7 @@
         ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
         : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
 
-      const actionsHtml = isEditing
+      const desktopActions = isEditing
         ? `
           <button type="button" class="lm-icon-btn is-active" data-action="rename-save" title="保存 (Enter)">${icons.render('check')}</button>
           <button type="button" class="lm-icon-btn" data-action="rename-cancel" title="取消 (Esc)">${icons.render('close')}</button>
@@ -2935,7 +3619,7 @@
           `
           : `
             <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
-            <button type="button" class="lm-icon-btn ${isPinned ? 'is-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
+            <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
             <button type="button" class="lm-icon-btn" data-action="rename" data-file="${escapeHtml(item.fileName)}" title="原地重命名">${icons.render('rename')}</button>
             <button type="button" class="lm-icon-btn" data-action="export-jsonl" data-file="${escapeHtml(item.fileName)}" title="导出 JSONL">${icons.render('exportJsonl')}</button>
             <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
@@ -2948,9 +3632,13 @@
             <div class="lm-card-title-wrap">
               ${s.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
               ${isCurrent ? `<span class="lm-card-active-dot" title="当前对话">${icons.render('activeDot')}</span>` : ''}
+              ${isPinned && !isEditing ? `<span class="lm-card-pin-mark" title="已置顶">${icons.render('pin')}</span>` : ''}
               ${titleHtml}
             </div>
-            <div class="lm-card-actions">${actionsHtml}</div>
+            <div class="lm-card-actions">
+              <div class="lm-card-hover-actions">${desktopActions}</div>
+              <button type="button" class="lm-icon-btn lm-card-mobile-trigger" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作" aria-label="更多操作">${icons.render('more')}</button>
+            </div>
           </div>
           ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
           <div class="lm-card-meta">
@@ -2962,10 +3650,56 @@
       `;
     }
 
+    function renderInsStatsBoard() {
+      const s = store.state;
+      const stats = store.getStats();
+      const buckets = store.getTimelineBuckets();
+      const sizeParts = formatBytes(stats.totalBytes).split(' ');
+      const topLongest = [...s.items].sort((a, b) => b.messageCount - a.messageCount).slice(0, 5);
+
+      const ticksHtml = buckets.map((b) => {
+        const h = Math.max(5, Math.round(5 + b.ratio * 22));
+        return `
+          <button type="button" class="lm-ins-tick-btn" data-action="ins-story-bucket" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条消息">
+            <span class="lm-ins-tick" style="height:${h}px"></span>
+          </button>
+        `;
+      }).join('');
+
+      const topHtml = topLongest.map((item, i) => renderCardHtml(item, i, s)).join('');
+
+      return `
+        <div class="lm-ins-board">
+          <div class="lm-ins-board-hero">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-family:var(--lm-mono);font-size:10.5px;color:var(--lm-muted);letter-spacing:0.06em">
+              <span>${icons.render('statsPulse')} ARCHIVE PULSE</span>
+              <span>${stats.pinnedCount} PINNED · ${stats.longCount} LONG</span>
+            </div>
+            <div class="lm-ins-board-nums">
+              <span><span class="lm-ins-big-num">${stats.totalChats}</span><span class="lm-ins-big-unit">LOGS</span></span>
+              <span><span class="lm-ins-big-num">${formatCompactNumber(stats.totalMessages)}</span><span class="lm-ins-big-unit">MSG</span></span>
+              <span><span class="lm-ins-big-num">${escapeHtml(sizeParts[0])}</span><span class="lm-ins-big-unit">${escapeHtml(sizeParts[1] || 'B')}</span></span>
+            </div>
+            ${buckets.length ? `<div class="lm-ins-ticks">${ticksHtml}</div>` : ''}
+          </div>
+          ${topLongest.length ? `<div class="lm-studio-section-title" style="margin:2px 4px -4px">LONGEST ARCHIVES · 最长对话排行</div>${topHtml}` : ''}
+        </div>
+      `;
+    }
+
     function renderFeed() {
       const feedEl = rootEl.querySelector('[data-lm-part="feed"]');
       if (!feedEl) return;
       const s = store.state;
+      const activeTheme = themeEngine.getActiveTheme();
+
+      if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+        feedEl.classList.remove('is-grid');
+        rootEl.classList.toggle('is-split', Boolean(s.peekFile));
+        feedEl.innerHTML = renderInsStatsBoard();
+        return;
+      }
+
       feedEl.classList.toggle('is-grid', s.layout === 'grid');
       rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
 
@@ -2990,7 +3724,6 @@
         return;
       }
 
-      // Batch DOM update via single innerHTML (fast + leverages content-visibility: auto on cards)
       feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
 
       if (s.editingFile) {
@@ -2998,6 +3731,138 @@
         if (input) {
           input.focus();
           input.select();
+        }
+      }
+    }
+
+    function renderActionSheet() {
+      const slot = rootEl.querySelector('[data-lm-part="sheet-slot"]');
+      if (!slot) return;
+      const file = store.state.actionSheetFile;
+      if (!file) {
+        slot.innerHTML = '';
+        return;
+      }
+      const item = store.state.items.find((x) => x.fileName === file);
+      if (!item) {
+        slot.innerHTML = '';
+        return;
+      }
+      const isPinned = store.isPinned(file);
+      const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
+
+      slot.innerHTML = `
+        <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
+        <div data-lm-part="sheet" role="dialog" aria-label="存档操作">
+          <div class="lm-sheet-handle"></div>
+          <div class="lm-sheet-header">
+            <div style="min-width:0">
+              <div class="lm-sheet-title">${escapeHtml(file)}</div>
+              <div class="lm-sheet-sub">${escapeHtml(metaText)}</div>
+            </div>
+            <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
+          </div>
+          <div class="lm-sheet-grid">
+            <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render('peek')}</span>
+              <span>速览</span>
+            </button>
+            <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
+              <span>${isPinned ? '取消置顶' : '置顶'}</span>
+            </button>
+            <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render('rename')}</span>
+              <span>重命名</span>
+            </button>
+            <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
+              <span>JSONL</span>
+            </button>
+            <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
+              <span>TXT</span>
+            </button>
+            <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
+              <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
+              <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBackupsDrawer() {
+      const slot = rootEl.querySelector('[data-lm-part="backups-slot"]');
+      if (!slot) return;
+      const s = store.state;
+      if (!s.backupsOpen) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const q = s.backupsQuery.trim().toLowerCase();
+      const list = q
+        ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
+        : s.backups;
+
+      const listHtml = s.backupsLoading
+        ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+        : (list.length
+          ? list.map((b) => {
+            const isConfirm = pendingBackupDelete === b.fileName;
+            return `
+              <div class="lm-backup-item">
+                <div class="lm-patch-meta">
+                  <span class="lm-patch-name" title="${escapeHtml(b.fileName)}">${escapeHtml(b.fileName)}</span>
+                  <span class="lm-patch-sub">${escapeHtml(formatCompactDate(b.timestamp))} · ${b.messageCount} msg · ${escapeHtml(b.fileSizeStr)}</span>
+                </div>
+                ${isConfirm
+                  ? `<span class="lm-confirm-pill">
+                      <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
+                    </span>`
+                  : `<div style="display:inline-flex;gap:2px;flex-shrink:0">
+                      <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="恢复到当前角色/群组">${icons.render('restore')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
+                      <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
+                    </div>`
+                }
+              </div>
+            `;
+          }).join('')
+          : `<div class="lm-empty">${icons.render('empty')}<span>暂无可用聊天备份</span></div>`);
+
+      const existingInput = slot.querySelector('.lm-backup-search');
+      const keepFocus = existingInput && doc.activeElement === existingInput;
+      const selPos = keepFocus ? existingInput.selectionStart : null;
+
+      slot.innerHTML = `
+        <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
+        <aside data-lm-part="backups">
+          <div class="lm-studio-head">
+            <span class="lm-studio-title">
+              <span class="lm-icon-medallion">${icons.render('backups')}</span>
+              <span>聊天备份 (${s.backups.length})</span>
+            </span>
+            <div style="display:inline-flex;gap:4px">
+              <button type="button" class="lm-icon-btn ${s.backupsLoading ? 'is-spinning' : ''}" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
+              <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+            </div>
+          </div>
+          <div class="lm-studio-body">
+            <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="筛选备份文件名…">
+            <div class="lm-backup-list">${listHtml}</div>
+          </div>
+        </aside>
+      `;
+
+      if (keepFocus) {
+        const next = slot.querySelector('.lm-backup-search');
+        if (next) {
+          next.focus({ preventScroll: true });
+          if (selPos !== null) try { next.setSelectionRange(selPos, selPos); } catch {}
         }
       }
     }
@@ -3022,7 +3887,7 @@
             <div class="lm-peek-body">
               <div class="lm-empty" style="border:none">
                 ${icons.render('peek')}
-                <span>点击任意存档的眼睛图标速览末尾对话</span>
+                <span>点选存档即可速览末尾对话</span>
               </div>
             </div>
           </aside>
@@ -3044,12 +3909,16 @@
           `).join('')
           : `<div class="lm-empty" style="border:none">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
 
+      const primaryAction = s.peekIsBackup
+        ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
+        : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>`;
+
       slot.innerHTML = `
         <aside data-lm-part="peek">
           <div class="lm-peek-head">
             <span class="lm-peek-title" title="${escapeHtml(s.peekFile)}">${escapeHtml(s.peekFile)}</span>
             <div style="display:inline-flex;gap:4px">
-              <button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>
+              ${primaryAction}
               <button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>
             </div>
           </div>
@@ -3093,7 +3962,8 @@
 
       const themesHtml = allThemes.map((t) => `
         <button type="button" class="lm-theme-card ${activeTheme?.id === t.id ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
-          <span class="lm-theme-card-name"><i class="${escapeHtml(t.icon)}" aria-hidden="true"></i>${escapeHtml(t.name)}</span>
+          <span class="lm-icon-medallion"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
+          <span class="lm-theme-card-name">${escapeHtml(t.name)}</span>
           <span class="lm-theme-card-desc">${escapeHtml(t.description)}</span>
         </button>
       `).join('');
@@ -3112,9 +3982,13 @@
         : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
 
       slot.innerHTML = `
+        <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
         <aside data-lm-part="studio">
           <div class="lm-studio-head">
-            <span class="lm-studio-title">${icons.render('themes')}<span>外观主题与热插拔补丁</span></span>
+            <span class="lm-studio-title">
+              <span class="lm-icon-medallion">${icons.render('themes')}</span>
+              <span>外观主题与补丁工坊</span>
+            </span>
             <button type="button" class="lm-icon-btn" data-action="toggle-studio" title="关闭">${icons.render('close')}</button>
           </div>
           <div class="lm-studio-body">
@@ -3180,6 +4054,15 @@
         renderFeed();
         return;
       }
+      if (reason === 'sheet') {
+        renderActionSheet();
+        return;
+      }
+      if (reason === 'backups') {
+        renderHero();
+        renderBackupsDrawer();
+        return;
+      }
       if (reason === 'studio') {
         renderHero();
         renderStudio();
@@ -3190,6 +4073,8 @@
       renderFeed();
       renderPeek();
       renderBatchDock();
+      renderActionSheet();
+      renderBackupsDrawer();
       renderStudio();
     }
 
@@ -3221,16 +4106,34 @@
       }
     }
 
-    async function openPeek(fileName) {
+    async function loadBackups() {
+      backupsAbort?.abort();
+      backupsAbort = new host.AbortController();
+      store.update({ backupsLoading: true }, 'backups');
+      try {
+        const list = await bridge.fetchBackups(backupsAbort.signal);
+        if (backupsAbort.signal.aborted) return;
+        store.update({ backups: list, backupsLoading: false }, 'backups');
+      } catch (err) {
+        if (backupsAbort.signal.aborted) return;
+        console.error('[LogManager:backups]', err);
+        store.update({ backupsLoading: false }, 'backups');
+        toast('error', '无法读取聊天备份列表');
+      }
+    }
+
+    async function openPeek(fileName, { isBackup = false } = {}) {
       const s = store.state;
       if (!fileName) return;
-      if (s.peekFile === fileName && s.layout !== 'split') {
-        store.update({ peekFile: null, peekData: null, peekLoading: false }, 'peek');
+      if (!isBackup && s.peekFile === fileName && !s.peekIsBackup && s.layout !== 'split') {
+        store.update({ peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
         return;
       }
-      store.update({ peekFile: fileName, peekData: null, peekLoading: true }, 'peek');
+      store.update({ peekFile: fileName, peekData: null, peekLoading: true, peekIsBackup: isBackup }, 'peek');
       try {
-        const data = await bridge.peekChatMessages(s.ctx, fileName, 6);
+        const data = isBackup
+          ? await bridge.peekBackupMessages(fileName, 8)
+          : await bridge.peekChatMessages(s.ctx, fileName, 6);
         if (store.state.peekFile !== fileName) return;
         store.update({ peekData: data, peekLoading: false }, 'peek');
       } catch (err) {
@@ -3269,6 +4172,7 @@
     async function executeDelete(fileName) {
       const s = store.state;
       pendingDeleteFile = null;
+      sheetConfirmDelete = false;
       const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
       cardEl?.classList.add('is-removing');
 
@@ -3284,6 +4188,7 @@
           ctx: freshCtx.valid ? freshCtx : s.ctx,
           items: nextItems,
           selectedFiles: nextSelected,
+          actionSheetFile: s.actionSheetFile === fileName ? null : s.actionSheetFile,
           peekFile: s.peekFile === fileName ? null : s.peekFile,
         }, 'deleted');
       } catch (err) {
@@ -3346,7 +4251,6 @@
     }
 
     function bindEvents(signal) {
-      // Click delegation inside root
       rootEl.addEventListener('click', async (e) => {
         if (e.target.matches('[data-lm-part="backdrop"]')) {
           close();
@@ -3358,6 +4262,7 @@
           e.stopPropagation();
           const action = btn.dataset.action;
           const file = btn.dataset.file;
+          const backupName = btn.dataset.backup;
           const s = store.state;
 
           switch (action) {
@@ -3385,15 +4290,60 @@
             case 'import':
               fileInputEl?.click();
               break;
-            case 'backups':
-              close();
-              await bridge.openBackups();
+            case 'toggle-backups': {
+              const nextOpen = !s.backupsOpen;
+              pendingBackupDelete = null;
+              store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null }, 'backups');
+              if (nextOpen) void loadBackups();
+              break;
+            }
+            case 'backups-refresh':
+              void loadBackups();
+              break;
+            case 'backup-peek':
+              void openPeek(backupName, { isBackup: true });
+              break;
+            case 'backup-restore':
+              try {
+                await bridge.restoreBackup(s.ctx, backupName);
+                toast('success', `已恢复备份：${backupName}`);
+                store.update({ backupsOpen: false }, 'backups');
+                await refreshChats({ force: true });
+              } catch (err) {
+                toast('error', `恢复备份失败：${err.message}`);
+              }
+              break;
+            case 'backup-download':
+              try {
+                await bridge.downloadBackupFile(backupName);
+                toast('success', `已下载备份：${backupName}`);
+              } catch (err) {
+                toast('error', err.message);
+              }
+              break;
+            case 'backup-delete':
+              pendingBackupDelete = backupName;
+              renderBackupsDrawer();
+              break;
+            case 'backup-delete-cancel':
+              pendingBackupDelete = null;
+              renderBackupsDrawer();
+              break;
+            case 'backup-delete-confirm':
+              pendingBackupDelete = null;
+              try {
+                await bridge.deleteBackup(backupName);
+                store.update({ backups: s.backups.filter((b) => b.fileName !== backupName) }, 'backups');
+                toast('success', '已删除备份');
+              } catch (err) {
+                toast('error', `删除备份失败：${err.message}`);
+              }
               break;
             case 'toggle-batch':
-              store.update({ batchMode: !s.batchMode, selectedFiles: new Set() }, 'batch');
+              store.update({ batchMode: !s.batchMode, selectedFiles: new Set(), actionSheetFile: null }, 'batch');
               break;
             case 'toggle-studio':
-              store.update({ studioOpen: !s.studioOpen }, 'studio');
+              store.update({ studioOpen: !s.studioOpen, backupsOpen: false, actionSheetFile: null }, 'studio');
               break;
             case 'clear-search':
               store.update({ query: '', deepResults: null }, 'search');
@@ -3405,7 +4355,7 @@
               break;
             }
             case 'filter':
-              store.update({ filter: btn.dataset.filter, focusedIndex: -1 }, 'filter');
+              store.update({ filter: btn.dataset.filter, insTab: 'feed', focusedIndex: -1 }, 'filter');
               break;
             case 'cycle-sort': {
               const nextSort = SORT_ORDER[(SORT_ORDER.indexOf(s.sort) + 1) % SORT_ORDER.length];
@@ -3417,6 +4367,7 @@
               store.update({
                 layout: nextLayout,
                 peekFile: nextLayout === 'split' ? (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null) : s.peekFile,
+                peekIsBackup: false,
               }, 'layout');
               if (nextLayout === 'split' && store.state.peekFile && !store.state.peekData) {
                 void openPeek(store.state.peekFile);
@@ -3425,14 +4376,68 @@
             }
             case 'timeline': {
               const bucket = btn.dataset.bucket;
-              store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket }, 'timeline');
+              store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket, insTab: 'feed' }, 'timeline');
               break;
             }
+            // Ins-Lux Story & Sub-mode Actions
+            case 'ins-toggle-sub':
+              store.update({ insSubMode: s.insSubMode === 'ins' ? 'lux' : 'ins' }, 'ins-sub');
+              break;
+            case 'ins-story-stats':
+              store.update({ insTab: s.insTab === 'stats' ? 'feed' : 'stats' }, 'ins-tab');
+              break;
+            case 'ins-story-filter':
+              store.update({ insTab: 'feed', filter: btn.dataset.filter, timelineBucket: null }, 'filter');
+              break;
+            case 'ins-story-bucket': {
+              const bucket = btn.dataset.bucket;
+              const same = s.insTab === 'feed' && s.timelineBucket === bucket;
+              store.update({ insTab: 'feed', filter: 'all', timelineBucket: same ? null : bucket }, 'timeline');
+              break;
+            }
+            // Mobile Bottom Action Sheet
+            case 'open-sheet':
+              sheetConfirmDelete = false;
+              store.update({ actionSheetFile: file }, 'sheet');
+              break;
+            case 'close-sheet':
+              sheetConfirmDelete = false;
+              store.update({ actionSheetFile: null }, 'sheet');
+              break;
+            case 'sheet-peek':
+              store.update({ actionSheetFile: null }, 'sheet');
+              void openPeek(file);
+              break;
+            case 'sheet-pin':
+              store.togglePin(file);
+              renderActionSheet();
+              break;
+            case 'sheet-rename':
+              store.update({ actionSheetFile: null, editingFile: file }, 'rename-start');
+              break;
+            case 'sheet-export-jsonl':
+              store.update({ actionSheetFile: null }, 'sheet');
+              try { await bridge.exportChat(s.ctx, file, 'jsonl'); toast('success', `已导出 ${file}.jsonl`); }
+              catch (err) { toast('error', err.message); }
+              break;
+            case 'sheet-export-txt':
+              store.update({ actionSheetFile: null }, 'sheet');
+              try { await bridge.exportChat(s.ctx, file, 'txt'); toast('success', `已导出 ${file}.txt`); }
+              catch (err) { toast('error', err.message); }
+              break;
+            case 'sheet-delete-arm':
+              sheetConfirmDelete = true;
+              renderActionSheet();
+              break;
+            case 'sheet-delete-confirm':
+              void executeDelete(file);
+              break;
+            // Standard Card Actions
             case 'peek':
               void openPeek(file);
               break;
             case 'close-peek':
-              store.update({ peekFile: null, peekData: null, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
+              store.update({ peekFile: null, peekData: null, peekIsBackup: false, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
               break;
             case 'open-peeked':
               close();
@@ -3487,7 +4492,7 @@
               break;
             case 'select-theme':
               themeEngine.setTheme(btn.dataset.theme);
-              renderAll('theme');
+              store.update({ insTab: 'feed' }, 'theme');
               break;
             case 'patch-toggle':
               await themeEngine.togglePatch(btn.dataset.patchId);
@@ -3501,7 +4506,6 @@
           return;
         }
 
-        // Clicking a card
         const card = e.target.closest('[data-lm-part="card"]');
         if (card && rootEl.contains(card)) {
           if (e.target.closest('.lm-inline-input')) return;
@@ -3527,7 +4531,6 @@
         }
       }, { signal });
 
-      // Double-click card title to quick inline rename
       rootEl.addEventListener('dblclick', (e) => {
         const title = e.target.closest('.lm-card-title');
         if (!title) return;
@@ -3537,17 +4540,16 @@
         store.update({ editingFile: card.dataset.file }, 'rename-start');
       }, { signal });
 
-      // Search input listener
       rootEl.addEventListener('input', (e) => {
-        if (!e.target.classList.contains('lm-search-input')) return;
-        const val = e.target.value;
-        store.update({ query: val, focusedIndex: -1 }, 'search');
-        if (store.state.deepSearch) {
-          triggerDeepSearch(val);
+        if (e.target.classList.contains('lm-search-input')) {
+          const val = e.target.value;
+          store.update({ query: val, focusedIndex: -1 }, 'search');
+          if (store.state.deepSearch) triggerDeepSearch(val);
+        } else if (e.target.classList.contains('lm-backup-search')) {
+          store.update({ backupsQuery: e.target.value }, 'backups');
         }
       }, { signal });
 
-      // Patch form submission
       rootEl.addEventListener('submit', async (e) => {
         const form = e.target.closest('[data-form="add-patch"]');
         if (!form) return;
@@ -3569,7 +4571,6 @@
         renderStudio();
       }, { signal });
 
-      // Inline rename Enter/Esc
       rootEl.addEventListener('keydown', (e) => {
         if (e.target.classList.contains('lm-inline-input')) {
           if (e.key === 'Enter') {
@@ -3584,22 +4585,18 @@
         }
       }, { signal });
 
-      // File input import
       fileInputEl.addEventListener('change', (e) => {
         const files = e.target.files;
         if (files?.length) void handleImportFiles(files);
         fileInputEl.value = '';
       }, { signal });
 
-      // Drag & Drop import
       rootEl.addEventListener('dragenter', (e) => {
         e.preventDefault();
         dragDepth++;
         rootEl.classList.add('is-dragging');
       }, { signal });
-      rootEl.addEventListener('dragover', (e) => {
-        e.preventDefault();
-      }, { signal });
+      rootEl.addEventListener('dragover', (e) => { e.preventDefault(); }, { signal });
       rootEl.addEventListener('dragleave', (e) => {
         e.preventDefault();
         dragDepth = Math.max(0, dragDepth - 1);
@@ -3613,7 +4610,6 @@
         if (files?.length) void handleImportFiles(files);
       }, { signal });
 
-      // Global keyboard navigation when modal is open
       doc.addEventListener('keydown', (e) => {
         const s = store.state;
         if (!s.open) return;
@@ -3622,9 +4618,11 @@
         if (e.key === 'Escape') {
           e.preventDefault();
           if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
+          if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
           if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }
+          if (s.peekFile && s.layout !== 'split') { store.update({ peekFile: null, peekData: null, peekIsBackup: false }, 'peek'); return; }
+          if (s.backupsOpen) { store.update({ backupsOpen: false }, 'backups'); return; }
           if (s.studioOpen) { store.update({ studioOpen: false }, 'studio'); return; }
-          if (s.peekFile && s.layout !== 'split') { store.update({ peekFile: null, peekData: null }, 'peek'); return; }
           if (s.batchMode) { store.update({ batchMode: false, selectedFiles: new Set() }, 'batch'); return; }
           close();
           return;
@@ -3669,6 +4667,8 @@
 
       ensureRoot();
       pendingDeleteFile = null;
+      pendingBackupDelete = null;
+      sheetConfirmDelete = false;
       store.update({
         open: true,
         ctx,
@@ -3676,12 +4676,13 @@
         deepResults: null,
         timelineBucket: null,
         editingFile: null,
+        actionSheetFile: null,
+        backupsOpen: false,
         batchMode: false,
         selectedFiles: new Set(),
         focusedIndex: -1,
       }, 'open');
 
-      // Trigger smooth CSS transition on next frame
       host.requestAnimationFrame(() => {
         rootEl?.classList.add('is-open');
       });
@@ -3693,11 +4694,16 @@
       if (!store.state.open) return;
       fetchAbort?.abort();
       deepAbort?.abort();
+      backupsAbort?.abort();
       pendingDeleteFile = null;
+      pendingBackupDelete = null;
+      sheetConfirmDelete = false;
       rootEl?.classList.remove('is-open');
       store.update({
         open: false,
         editingFile: null,
+        actionSheetFile: null,
+        backupsOpen: false,
         studioOpen: false,
         batchMode: false,
         selectedFiles: new Set(),
@@ -3714,6 +4720,7 @@
       unsubStore();
       fetchAbort?.abort();
       deepAbort?.abort();
+      backupsAbort?.abort();
       uiAbort?.abort();
       triggerDeepSearch.cancel();
       rootEl?.remove();

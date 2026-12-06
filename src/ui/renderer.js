@@ -1,4 +1,4 @@
-// High-performance, icon-first UI Renderer & Interaction Controller
+// High-performance, mobile-first, icon-first UI Renderer & Interaction Controller
 LM.renderer = (() => {
   const {
     host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
@@ -19,7 +19,10 @@ LM.renderer = (() => {
   let uiAbort = null;
   let fetchAbort = null;
   let deepAbort = null;
+  let backupsAbort = null;
   let pendingDeleteFile = null;
+  let pendingBackupDelete = null;
+  let sheetConfirmDelete = false;
   let dragDepth = 0;
 
   const triggerDeepSearch = debounce(async (query) => {
@@ -54,6 +57,7 @@ LM.renderer = (() => {
     rootEl = doc.createElement('div');
     rootEl.id = ROOT_ID;
     rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
+    rootEl.dataset.insSub = store.state.insSubMode || 'ins';
     rootEl.innerHTML = `
       <div data-lm-part="backdrop"></div>
       <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -66,6 +70,8 @@ LM.renderer = (() => {
           <div data-lm-part="peek-slot"></div>
         </div>
         <div data-lm-part="batch-slot"></div>
+        <div data-lm-part="sheet-slot"></div>
+        <div data-lm-part="backups-slot"></div>
         <div data-lm-part="studio-slot"></div>
         <div data-lm-part="dropzone">
           ${icons.render('uploadCloud')}
@@ -86,7 +92,7 @@ LM.renderer = (() => {
       <div class="lm-tool-group" data-lm-part="toolbar">
         <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
         <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-        <button type="button" class="lm-icon-btn" data-action="backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+        <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
         <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
         <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
         <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
@@ -121,13 +127,23 @@ LM.renderer = (() => {
     const toolbarHtml = buildToolbarHtml(s);
     const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket);
 
-    // Allow active theme to provide a custom Hero Slot renderer
+    rootEl.dataset.insSub = s.insSubMode || 'ins';
+
     const activeTheme = themeEngine.getActiveTheme();
     if (typeof activeTheme?.slots?.renderHero === 'function') {
       heroEl.innerHTML = activeTheme.slots.renderHero({
-        ctx, stats, buckets, toolbarHtml, timelineHtml,
+        ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
         escapeHtml, formatBytes, formatCompactNumber, icons,
       });
+      const storiesBar = heroEl.querySelector('.lm-ins-stories');
+      if (storiesBar) {
+        storiesBar.addEventListener('wheel', (ev) => {
+          if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
+            ev.preventDefault();
+            storiesBar.scrollLeft += ev.deltaY;
+          }
+        }, { passive: false });
+      }
       return;
     }
 
@@ -138,6 +154,7 @@ LM.renderer = (() => {
     const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
     const kickerIcon = icons.render(ctx.isGroup ? 'group' : 'character');
     const kickerText = ctx.isGroup ? `GROUP ARCHIVE · ${mm}.${dd}` : `ARCHIVE · ${mm}.${dd}`;
+    const sizeParts = formatBytes(stats.totalBytes).split(' ');
 
     heroEl.innerHTML = `
       <div class="lm-hero-media">
@@ -162,15 +179,14 @@ LM.renderer = (() => {
             <span class="lm-stat-unit">MSG</span>
           </span>
           <span class="lm-stat-pair" title="占用体积">
-            <span class="lm-stat-num">${escapeHtml(formatBytes(stats.totalBytes).split(' ')[0])}</span>
-            <span class="lm-stat-unit">${escapeHtml(formatBytes(stats.totalBytes).split(' ')[1] || 'B')}</span>
+            <span class="lm-stat-num">${escapeHtml(sizeParts[0])}</span>
+            <span class="lm-stat-unit">${escapeHtml(sizeParts[1] || 'B')}</span>
           </span>
         </div>
         ${timelineHtml}
       </div>
     `;
 
-    // Fallback to thumbnail if HD portrait fails
     const img = heroEl.querySelector('.lm-hero-bg');
     if (img && ctx.avatarUrl && ctx.hdAvatarUrl !== ctx.avatarUrl) {
       img.onerror = () => {
@@ -184,10 +200,18 @@ LM.renderer = (() => {
     const el = rootEl.querySelector('[data-lm-part="controls"]');
     if (!el) return;
     const s = store.state;
+    const activeTheme = themeEngine.getActiveTheme();
+
+    // Hide controls row when Ins-Lux is showing the Editorial Stats Board
+    if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = '';
+
     const stats = store.getStats();
     const sortInfo = SORT_META[s.sort] || SORT_META.recent;
 
-    // Preserve search input focus if already focused
     const existingInput = el.querySelector('.lm-search-input');
     const keepFocus = existingInput && doc.activeElement === existingInput;
     const selStart = keepFocus ? existingInput.selectionStart : null;
@@ -196,28 +220,30 @@ LM.renderer = (() => {
     el.innerHTML = `
       <div class="lm-search-box">
         <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
-        <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '全文检索所有聊天正文…' : '极速筛选文件名与预览… (/)'}" autocomplete="off" spellcheck="false">
+        <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '全文检索所有聊天正文…' : '极速筛选文件名与预览…'}" autocomplete="off" spellcheck="false">
         ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>` : ''}
         <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：全文深度检索（点击切回极速本地过滤）' : '切换全文深度检索（搜索全部历史正文）'}" aria-label="切换全文深度检索">${icons.render('deepSearch')}</button>
       </div>
 
-      <div class="lm-filter-chips" role="tablist" aria-label="筛选">
-        <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
-          ${icons.render('filterAll')}<span class="lm-chip-count">${stats.totalChats}</span>
-        </button>
-        <button type="button" class="lm-chip ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned" title="已置顶">
-          ${icons.render('filterPinned')}<span class="lm-chip-count">${stats.pinnedCount}</span>
-        </button>
-        <button type="button" class="lm-chip ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long" title="长对话 (≥50条消息)">
-          ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
-        </button>
-      </div>
+      <div class="lm-controls-right">
+        <div class="lm-filter-chips" role="tablist" aria-label="筛选">
+          <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
+            ${icons.render('filterAll')}<span class="lm-chip-count">${stats.totalChats}</span>
+          </button>
+          <button type="button" class="lm-chip ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned" title="已置顶">
+            ${icons.render('filterPinned')}<span class="lm-chip-count">${stats.pinnedCount}</span>
+          </button>
+          <button type="button" class="lm-chip ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long" title="长对话 (≥50条消息)">
+            ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
+          </button>
+        </div>
 
-      <div class="lm-tool-group">
-        <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-        <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
-        <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
-        <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+        <div class="lm-tool-group">
+          <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+        </div>
       </div>
     `;
 
@@ -261,7 +287,7 @@ LM.renderer = (() => {
       ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
       : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
 
-    const actionsHtml = isEditing
+    const desktopActions = isEditing
       ? `
         <button type="button" class="lm-icon-btn is-active" data-action="rename-save" title="保存 (Enter)">${icons.render('check')}</button>
         <button type="button" class="lm-icon-btn" data-action="rename-cancel" title="取消 (Esc)">${icons.render('close')}</button>
@@ -275,7 +301,7 @@ LM.renderer = (() => {
         `
         : `
           <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
-          <button type="button" class="lm-icon-btn ${isPinned ? 'is-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
+          <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
           <button type="button" class="lm-icon-btn" data-action="rename" data-file="${escapeHtml(item.fileName)}" title="原地重命名">${icons.render('rename')}</button>
           <button type="button" class="lm-icon-btn" data-action="export-jsonl" data-file="${escapeHtml(item.fileName)}" title="导出 JSONL">${icons.render('exportJsonl')}</button>
           <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
@@ -288,9 +314,13 @@ LM.renderer = (() => {
           <div class="lm-card-title-wrap">
             ${s.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
             ${isCurrent ? `<span class="lm-card-active-dot" title="当前对话">${icons.render('activeDot')}</span>` : ''}
+            ${isPinned && !isEditing ? `<span class="lm-card-pin-mark" title="已置顶">${icons.render('pin')}</span>` : ''}
             ${titleHtml}
           </div>
-          <div class="lm-card-actions">${actionsHtml}</div>
+          <div class="lm-card-actions">
+            <div class="lm-card-hover-actions">${desktopActions}</div>
+            <button type="button" class="lm-icon-btn lm-card-mobile-trigger" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作" aria-label="更多操作">${icons.render('more')}</button>
+          </div>
         </div>
         ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
         <div class="lm-card-meta">
@@ -302,10 +332,56 @@ LM.renderer = (() => {
     `;
   }
 
+  function renderInsStatsBoard() {
+    const s = store.state;
+    const stats = store.getStats();
+    const buckets = store.getTimelineBuckets();
+    const sizeParts = formatBytes(stats.totalBytes).split(' ');
+    const topLongest = [...s.items].sort((a, b) => b.messageCount - a.messageCount).slice(0, 5);
+
+    const ticksHtml = buckets.map((b) => {
+      const h = Math.max(5, Math.round(5 + b.ratio * 22));
+      return `
+        <button type="button" class="lm-ins-tick-btn" data-action="ins-story-bucket" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条消息">
+          <span class="lm-ins-tick" style="height:${h}px"></span>
+        </button>
+      `;
+    }).join('');
+
+    const topHtml = topLongest.map((item, i) => renderCardHtml(item, i, s)).join('');
+
+    return `
+      <div class="lm-ins-board">
+        <div class="lm-ins-board-hero">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-family:var(--lm-mono);font-size:10.5px;color:var(--lm-muted);letter-spacing:0.06em">
+            <span>${icons.render('statsPulse')} ARCHIVE PULSE</span>
+            <span>${stats.pinnedCount} PINNED · ${stats.longCount} LONG</span>
+          </div>
+          <div class="lm-ins-board-nums">
+            <span><span class="lm-ins-big-num">${stats.totalChats}</span><span class="lm-ins-big-unit">LOGS</span></span>
+            <span><span class="lm-ins-big-num">${formatCompactNumber(stats.totalMessages)}</span><span class="lm-ins-big-unit">MSG</span></span>
+            <span><span class="lm-ins-big-num">${escapeHtml(sizeParts[0])}</span><span class="lm-ins-big-unit">${escapeHtml(sizeParts[1] || 'B')}</span></span>
+          </div>
+          ${buckets.length ? `<div class="lm-ins-ticks">${ticksHtml}</div>` : ''}
+        </div>
+        ${topLongest.length ? `<div class="lm-studio-section-title" style="margin:2px 4px -4px">LONGEST ARCHIVES · 最长对话排行</div>${topHtml}` : ''}
+      </div>
+    `;
+  }
+
   function renderFeed() {
     const feedEl = rootEl.querySelector('[data-lm-part="feed"]');
     if (!feedEl) return;
     const s = store.state;
+    const activeTheme = themeEngine.getActiveTheme();
+
+    if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+      feedEl.classList.remove('is-grid');
+      rootEl.classList.toggle('is-split', Boolean(s.peekFile));
+      feedEl.innerHTML = renderInsStatsBoard();
+      return;
+    }
+
     feedEl.classList.toggle('is-grid', s.layout === 'grid');
     rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
 
@@ -330,7 +406,6 @@ LM.renderer = (() => {
       return;
     }
 
-    // Batch DOM update via single innerHTML (fast + leverages content-visibility: auto on cards)
     feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
 
     if (s.editingFile) {
@@ -338,6 +413,138 @@ LM.renderer = (() => {
       if (input) {
         input.focus();
         input.select();
+      }
+    }
+  }
+
+  function renderActionSheet() {
+    const slot = rootEl.querySelector('[data-lm-part="sheet-slot"]');
+    if (!slot) return;
+    const file = store.state.actionSheetFile;
+    if (!file) {
+      slot.innerHTML = '';
+      return;
+    }
+    const item = store.state.items.find((x) => x.fileName === file);
+    if (!item) {
+      slot.innerHTML = '';
+      return;
+    }
+    const isPinned = store.isPinned(file);
+    const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
+
+    slot.innerHTML = `
+      <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
+      <div data-lm-part="sheet" role="dialog" aria-label="存档操作">
+        <div class="lm-sheet-handle"></div>
+        <div class="lm-sheet-header">
+          <div style="min-width:0">
+            <div class="lm-sheet-title">${escapeHtml(file)}</div>
+            <div class="lm-sheet-sub">${escapeHtml(metaText)}</div>
+          </div>
+          <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
+        </div>
+        <div class="lm-sheet-grid">
+          <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render('peek')}</span>
+            <span>速览</span>
+          </button>
+          <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
+            <span>${isPinned ? '取消置顶' : '置顶'}</span>
+          </button>
+          <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render('rename')}</span>
+            <span>重命名</span>
+          </button>
+          <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
+            <span>JSONL</span>
+          </button>
+          <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
+            <span>TXT</span>
+          </button>
+          <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
+            <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
+            <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBackupsDrawer() {
+    const slot = rootEl.querySelector('[data-lm-part="backups-slot"]');
+    if (!slot) return;
+    const s = store.state;
+    if (!s.backupsOpen) {
+      slot.innerHTML = '';
+      return;
+    }
+
+    const q = s.backupsQuery.trim().toLowerCase();
+    const list = q
+      ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
+      : s.backups;
+
+    const listHtml = s.backupsLoading
+      ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+      : (list.length
+        ? list.map((b) => {
+          const isConfirm = pendingBackupDelete === b.fileName;
+          return `
+            <div class="lm-backup-item">
+              <div class="lm-patch-meta">
+                <span class="lm-patch-name" title="${escapeHtml(b.fileName)}">${escapeHtml(b.fileName)}</span>
+                <span class="lm-patch-sub">${escapeHtml(formatCompactDate(b.timestamp))} · ${b.messageCount} msg · ${escapeHtml(b.fileSizeStr)}</span>
+              </div>
+              ${isConfirm
+                ? `<span class="lm-confirm-pill">
+                    <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
+                  </span>`
+                : `<div style="display:inline-flex;gap:2px;flex-shrink:0">
+                    <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="恢复到当前角色/群组">${icons.render('restore')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
+                    <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
+                  </div>`
+              }
+            </div>
+          `;
+        }).join('')
+        : `<div class="lm-empty">${icons.render('empty')}<span>暂无可用聊天备份</span></div>`);
+
+    const existingInput = slot.querySelector('.lm-backup-search');
+    const keepFocus = existingInput && doc.activeElement === existingInput;
+    const selPos = keepFocus ? existingInput.selectionStart : null;
+
+    slot.innerHTML = `
+      <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
+      <aside data-lm-part="backups">
+        <div class="lm-studio-head">
+          <span class="lm-studio-title">
+            <span class="lm-icon-medallion">${icons.render('backups')}</span>
+            <span>聊天备份 (${s.backups.length})</span>
+          </span>
+          <div style="display:inline-flex;gap:4px">
+            <button type="button" class="lm-icon-btn ${s.backupsLoading ? 'is-spinning' : ''}" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
+            <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+          </div>
+        </div>
+        <div class="lm-studio-body">
+          <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="筛选备份文件名…">
+          <div class="lm-backup-list">${listHtml}</div>
+        </div>
+      </aside>
+    `;
+
+    if (keepFocus) {
+      const next = slot.querySelector('.lm-backup-search');
+      if (next) {
+        next.focus({ preventScroll: true });
+        if (selPos !== null) try { next.setSelectionRange(selPos, selPos); } catch {}
       }
     }
   }
@@ -362,7 +569,7 @@ LM.renderer = (() => {
           <div class="lm-peek-body">
             <div class="lm-empty" style="border:none">
               ${icons.render('peek')}
-              <span>点击任意存档的眼睛图标速览末尾对话</span>
+              <span>点选存档即可速览末尾对话</span>
             </div>
           </div>
         </aside>
@@ -384,12 +591,16 @@ LM.renderer = (() => {
         `).join('')
         : `<div class="lm-empty" style="border:none">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
 
+    const primaryAction = s.peekIsBackup
+      ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
+      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>`;
+
     slot.innerHTML = `
       <aside data-lm-part="peek">
         <div class="lm-peek-head">
           <span class="lm-peek-title" title="${escapeHtml(s.peekFile)}">${escapeHtml(s.peekFile)}</span>
           <div style="display:inline-flex;gap:4px">
-            <button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>
+            ${primaryAction}
             <button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>
           </div>
         </div>
@@ -433,7 +644,8 @@ LM.renderer = (() => {
 
     const themesHtml = allThemes.map((t) => `
       <button type="button" class="lm-theme-card ${activeTheme?.id === t.id ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
-        <span class="lm-theme-card-name"><i class="${escapeHtml(t.icon)}" aria-hidden="true"></i>${escapeHtml(t.name)}</span>
+        <span class="lm-icon-medallion"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
+        <span class="lm-theme-card-name">${escapeHtml(t.name)}</span>
         <span class="lm-theme-card-desc">${escapeHtml(t.description)}</span>
       </button>
     `).join('');
@@ -452,9 +664,13 @@ LM.renderer = (() => {
       : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
 
     slot.innerHTML = `
+      <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
       <aside data-lm-part="studio">
         <div class="lm-studio-head">
-          <span class="lm-studio-title">${icons.render('themes')}<span>外观主题与热插拔补丁</span></span>
+          <span class="lm-studio-title">
+            <span class="lm-icon-medallion">${icons.render('themes')}</span>
+            <span>外观主题与补丁工坊</span>
+          </span>
           <button type="button" class="lm-icon-btn" data-action="toggle-studio" title="关闭">${icons.render('close')}</button>
         </div>
         <div class="lm-studio-body">
@@ -520,6 +736,15 @@ LM.renderer = (() => {
       renderFeed();
       return;
     }
+    if (reason === 'sheet') {
+      renderActionSheet();
+      return;
+    }
+    if (reason === 'backups') {
+      renderHero();
+      renderBackupsDrawer();
+      return;
+    }
     if (reason === 'studio') {
       renderHero();
       renderStudio();
@@ -530,6 +755,8 @@ LM.renderer = (() => {
     renderFeed();
     renderPeek();
     renderBatchDock();
+    renderActionSheet();
+    renderBackupsDrawer();
     renderStudio();
   }
 
@@ -561,16 +788,34 @@ LM.renderer = (() => {
     }
   }
 
-  async function openPeek(fileName) {
+  async function loadBackups() {
+    backupsAbort?.abort();
+    backupsAbort = new host.AbortController();
+    store.update({ backupsLoading: true }, 'backups');
+    try {
+      const list = await bridge.fetchBackups(backupsAbort.signal);
+      if (backupsAbort.signal.aborted) return;
+      store.update({ backups: list, backupsLoading: false }, 'backups');
+    } catch (err) {
+      if (backupsAbort.signal.aborted) return;
+      console.error('[LogManager:backups]', err);
+      store.update({ backupsLoading: false }, 'backups');
+      toast('error', '无法读取聊天备份列表');
+    }
+  }
+
+  async function openPeek(fileName, { isBackup = false } = {}) {
     const s = store.state;
     if (!fileName) return;
-    if (s.peekFile === fileName && s.layout !== 'split') {
-      store.update({ peekFile: null, peekData: null, peekLoading: false }, 'peek');
+    if (!isBackup && s.peekFile === fileName && !s.peekIsBackup && s.layout !== 'split') {
+      store.update({ peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
       return;
     }
-    store.update({ peekFile: fileName, peekData: null, peekLoading: true }, 'peek');
+    store.update({ peekFile: fileName, peekData: null, peekLoading: true, peekIsBackup: isBackup }, 'peek');
     try {
-      const data = await bridge.peekChatMessages(s.ctx, fileName, 6);
+      const data = isBackup
+        ? await bridge.peekBackupMessages(fileName, 8)
+        : await bridge.peekChatMessages(s.ctx, fileName, 6);
       if (store.state.peekFile !== fileName) return;
       store.update({ peekData: data, peekLoading: false }, 'peek');
     } catch (err) {
@@ -609,6 +854,7 @@ LM.renderer = (() => {
   async function executeDelete(fileName) {
     const s = store.state;
     pendingDeleteFile = null;
+    sheetConfirmDelete = false;
     const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
     cardEl?.classList.add('is-removing');
 
@@ -624,6 +870,7 @@ LM.renderer = (() => {
         ctx: freshCtx.valid ? freshCtx : s.ctx,
         items: nextItems,
         selectedFiles: nextSelected,
+        actionSheetFile: s.actionSheetFile === fileName ? null : s.actionSheetFile,
         peekFile: s.peekFile === fileName ? null : s.peekFile,
       }, 'deleted');
     } catch (err) {
@@ -686,7 +933,6 @@ LM.renderer = (() => {
   }
 
   function bindEvents(signal) {
-    // Click delegation inside root
     rootEl.addEventListener('click', async (e) => {
       if (e.target.matches('[data-lm-part="backdrop"]')) {
         close();
@@ -698,6 +944,7 @@ LM.renderer = (() => {
         e.stopPropagation();
         const action = btn.dataset.action;
         const file = btn.dataset.file;
+        const backupName = btn.dataset.backup;
         const s = store.state;
 
         switch (action) {
@@ -725,15 +972,60 @@ LM.renderer = (() => {
           case 'import':
             fileInputEl?.click();
             break;
-          case 'backups':
-            close();
-            await bridge.openBackups();
+          case 'toggle-backups': {
+            const nextOpen = !s.backupsOpen;
+            pendingBackupDelete = null;
+            store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null }, 'backups');
+            if (nextOpen) void loadBackups();
+            break;
+          }
+          case 'backups-refresh':
+            void loadBackups();
+            break;
+          case 'backup-peek':
+            void openPeek(backupName, { isBackup: true });
+            break;
+          case 'backup-restore':
+            try {
+              await bridge.restoreBackup(s.ctx, backupName);
+              toast('success', `已恢复备份：${backupName}`);
+              store.update({ backupsOpen: false }, 'backups');
+              await refreshChats({ force: true });
+            } catch (err) {
+              toast('error', `恢复备份失败：${err.message}`);
+            }
+            break;
+          case 'backup-download':
+            try {
+              await bridge.downloadBackupFile(backupName);
+              toast('success', `已下载备份：${backupName}`);
+            } catch (err) {
+              toast('error', err.message);
+            }
+            break;
+          case 'backup-delete':
+            pendingBackupDelete = backupName;
+            renderBackupsDrawer();
+            break;
+          case 'backup-delete-cancel':
+            pendingBackupDelete = null;
+            renderBackupsDrawer();
+            break;
+          case 'backup-delete-confirm':
+            pendingBackupDelete = null;
+            try {
+              await bridge.deleteBackup(backupName);
+              store.update({ backups: s.backups.filter((b) => b.fileName !== backupName) }, 'backups');
+              toast('success', '已删除备份');
+            } catch (err) {
+              toast('error', `删除备份失败：${err.message}`);
+            }
             break;
           case 'toggle-batch':
-            store.update({ batchMode: !s.batchMode, selectedFiles: new Set() }, 'batch');
+            store.update({ batchMode: !s.batchMode, selectedFiles: new Set(), actionSheetFile: null }, 'batch');
             break;
           case 'toggle-studio':
-            store.update({ studioOpen: !s.studioOpen }, 'studio');
+            store.update({ studioOpen: !s.studioOpen, backupsOpen: false, actionSheetFile: null }, 'studio');
             break;
           case 'clear-search':
             store.update({ query: '', deepResults: null }, 'search');
@@ -745,7 +1037,7 @@ LM.renderer = (() => {
             break;
           }
           case 'filter':
-            store.update({ filter: btn.dataset.filter, focusedIndex: -1 }, 'filter');
+            store.update({ filter: btn.dataset.filter, insTab: 'feed', focusedIndex: -1 }, 'filter');
             break;
           case 'cycle-sort': {
             const nextSort = SORT_ORDER[(SORT_ORDER.indexOf(s.sort) + 1) % SORT_ORDER.length];
@@ -757,6 +1049,7 @@ LM.renderer = (() => {
             store.update({
               layout: nextLayout,
               peekFile: nextLayout === 'split' ? (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null) : s.peekFile,
+              peekIsBackup: false,
             }, 'layout');
             if (nextLayout === 'split' && store.state.peekFile && !store.state.peekData) {
               void openPeek(store.state.peekFile);
@@ -765,14 +1058,68 @@ LM.renderer = (() => {
           }
           case 'timeline': {
             const bucket = btn.dataset.bucket;
-            store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket }, 'timeline');
+            store.update({ timelineBucket: s.timelineBucket === bucket ? null : bucket, insTab: 'feed' }, 'timeline');
             break;
           }
+          // Ins-Lux Story & Sub-mode Actions
+          case 'ins-toggle-sub':
+            store.update({ insSubMode: s.insSubMode === 'ins' ? 'lux' : 'ins' }, 'ins-sub');
+            break;
+          case 'ins-story-stats':
+            store.update({ insTab: s.insTab === 'stats' ? 'feed' : 'stats' }, 'ins-tab');
+            break;
+          case 'ins-story-filter':
+            store.update({ insTab: 'feed', filter: btn.dataset.filter, timelineBucket: null }, 'filter');
+            break;
+          case 'ins-story-bucket': {
+            const bucket = btn.dataset.bucket;
+            const same = s.insTab === 'feed' && s.timelineBucket === bucket;
+            store.update({ insTab: 'feed', filter: 'all', timelineBucket: same ? null : bucket }, 'timeline');
+            break;
+          }
+          // Mobile Bottom Action Sheet
+          case 'open-sheet':
+            sheetConfirmDelete = false;
+            store.update({ actionSheetFile: file }, 'sheet');
+            break;
+          case 'close-sheet':
+            sheetConfirmDelete = false;
+            store.update({ actionSheetFile: null }, 'sheet');
+            break;
+          case 'sheet-peek':
+            store.update({ actionSheetFile: null }, 'sheet');
+            void openPeek(file);
+            break;
+          case 'sheet-pin':
+            store.togglePin(file);
+            renderActionSheet();
+            break;
+          case 'sheet-rename':
+            store.update({ actionSheetFile: null, editingFile: file }, 'rename-start');
+            break;
+          case 'sheet-export-jsonl':
+            store.update({ actionSheetFile: null }, 'sheet');
+            try { await bridge.exportChat(s.ctx, file, 'jsonl'); toast('success', `已导出 ${file}.jsonl`); }
+            catch (err) { toast('error', err.message); }
+            break;
+          case 'sheet-export-txt':
+            store.update({ actionSheetFile: null }, 'sheet');
+            try { await bridge.exportChat(s.ctx, file, 'txt'); toast('success', `已导出 ${file}.txt`); }
+            catch (err) { toast('error', err.message); }
+            break;
+          case 'sheet-delete-arm':
+            sheetConfirmDelete = true;
+            renderActionSheet();
+            break;
+          case 'sheet-delete-confirm':
+            void executeDelete(file);
+            break;
+          // Standard Card Actions
           case 'peek':
             void openPeek(file);
             break;
           case 'close-peek':
-            store.update({ peekFile: null, peekData: null, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
+            store.update({ peekFile: null, peekData: null, peekIsBackup: false, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
             break;
           case 'open-peeked':
             close();
@@ -827,7 +1174,7 @@ LM.renderer = (() => {
             break;
           case 'select-theme':
             themeEngine.setTheme(btn.dataset.theme);
-            renderAll('theme');
+            store.update({ insTab: 'feed' }, 'theme');
             break;
           case 'patch-toggle':
             await themeEngine.togglePatch(btn.dataset.patchId);
@@ -841,7 +1188,6 @@ LM.renderer = (() => {
         return;
       }
 
-      // Clicking a card
       const card = e.target.closest('[data-lm-part="card"]');
       if (card && rootEl.contains(card)) {
         if (e.target.closest('.lm-inline-input')) return;
@@ -867,7 +1213,6 @@ LM.renderer = (() => {
       }
     }, { signal });
 
-    // Double-click card title to quick inline rename
     rootEl.addEventListener('dblclick', (e) => {
       const title = e.target.closest('.lm-card-title');
       if (!title) return;
@@ -877,17 +1222,16 @@ LM.renderer = (() => {
       store.update({ editingFile: card.dataset.file }, 'rename-start');
     }, { signal });
 
-    // Search input listener
     rootEl.addEventListener('input', (e) => {
-      if (!e.target.classList.contains('lm-search-input')) return;
-      const val = e.target.value;
-      store.update({ query: val, focusedIndex: -1 }, 'search');
-      if (store.state.deepSearch) {
-        triggerDeepSearch(val);
+      if (e.target.classList.contains('lm-search-input')) {
+        const val = e.target.value;
+        store.update({ query: val, focusedIndex: -1 }, 'search');
+        if (store.state.deepSearch) triggerDeepSearch(val);
+      } else if (e.target.classList.contains('lm-backup-search')) {
+        store.update({ backupsQuery: e.target.value }, 'backups');
       }
     }, { signal });
 
-    // Patch form submission
     rootEl.addEventListener('submit', async (e) => {
       const form = e.target.closest('[data-form="add-patch"]');
       if (!form) return;
@@ -909,7 +1253,6 @@ LM.renderer = (() => {
       renderStudio();
     }, { signal });
 
-    // Inline rename Enter/Esc
     rootEl.addEventListener('keydown', (e) => {
       if (e.target.classList.contains('lm-inline-input')) {
         if (e.key === 'Enter') {
@@ -924,22 +1267,18 @@ LM.renderer = (() => {
       }
     }, { signal });
 
-    // File input import
     fileInputEl.addEventListener('change', (e) => {
       const files = e.target.files;
       if (files?.length) void handleImportFiles(files);
       fileInputEl.value = '';
     }, { signal });
 
-    // Drag & Drop import
     rootEl.addEventListener('dragenter', (e) => {
       e.preventDefault();
       dragDepth++;
       rootEl.classList.add('is-dragging');
     }, { signal });
-    rootEl.addEventListener('dragover', (e) => {
-      e.preventDefault();
-    }, { signal });
+    rootEl.addEventListener('dragover', (e) => { e.preventDefault(); }, { signal });
     rootEl.addEventListener('dragleave', (e) => {
       e.preventDefault();
       dragDepth = Math.max(0, dragDepth - 1);
@@ -953,7 +1292,6 @@ LM.renderer = (() => {
       if (files?.length) void handleImportFiles(files);
     }, { signal });
 
-    // Global keyboard navigation when modal is open
     doc.addEventListener('keydown', (e) => {
       const s = store.state;
       if (!s.open) return;
@@ -962,9 +1300,11 @@ LM.renderer = (() => {
       if (e.key === 'Escape') {
         e.preventDefault();
         if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
+        if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
         if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }
+        if (s.peekFile && s.layout !== 'split') { store.update({ peekFile: null, peekData: null, peekIsBackup: false }, 'peek'); return; }
+        if (s.backupsOpen) { store.update({ backupsOpen: false }, 'backups'); return; }
         if (s.studioOpen) { store.update({ studioOpen: false }, 'studio'); return; }
-        if (s.peekFile && s.layout !== 'split') { store.update({ peekFile: null, peekData: null }, 'peek'); return; }
         if (s.batchMode) { store.update({ batchMode: false, selectedFiles: new Set() }, 'batch'); return; }
         close();
         return;
@@ -1009,6 +1349,8 @@ LM.renderer = (() => {
 
     ensureRoot();
     pendingDeleteFile = null;
+    pendingBackupDelete = null;
+    sheetConfirmDelete = false;
     store.update({
       open: true,
       ctx,
@@ -1016,12 +1358,13 @@ LM.renderer = (() => {
       deepResults: null,
       timelineBucket: null,
       editingFile: null,
+      actionSheetFile: null,
+      backupsOpen: false,
       batchMode: false,
       selectedFiles: new Set(),
       focusedIndex: -1,
     }, 'open');
 
-    // Trigger smooth CSS transition on next frame
     host.requestAnimationFrame(() => {
       rootEl?.classList.add('is-open');
     });
@@ -1033,11 +1376,16 @@ LM.renderer = (() => {
     if (!store.state.open) return;
     fetchAbort?.abort();
     deepAbort?.abort();
+    backupsAbort?.abort();
     pendingDeleteFile = null;
+    pendingBackupDelete = null;
+    sheetConfirmDelete = false;
     rootEl?.classList.remove('is-open');
     store.update({
       open: false,
       editingFile: null,
+      actionSheetFile: null,
+      backupsOpen: false,
       studioOpen: false,
       batchMode: false,
       selectedFiles: new Set(),
@@ -1054,6 +1402,7 @@ LM.renderer = (() => {
     unsubStore();
     fetchAbort?.abort();
     deepAbort?.abort();
+    backupsAbort?.abort();
     uiAbort?.abort();
     triggerDeepSearch.cancel();
     rootEl?.remove();

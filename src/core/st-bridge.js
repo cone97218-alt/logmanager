@@ -341,21 +341,98 @@ LM.bridge = (() => {
     return false;
   }
 
+  async function fetchBackups(signal) {
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/backups/chat/get', {
+      method: 'POST',
+      headers,
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const list = await res.json();
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((b) => ({
+        fileName: String(b?.file_name || '').trim(),
+        fileSizeStr: String(b?.file_size || '').trim(),
+        fileSizeBytes: parseFileSizeBytes(b?.file_size),
+        messageCount: Number(b?.chat_items ?? 0) || 0,
+        lastMesRaw: b?.last_mes ?? '',
+        timestamp: parseTimestamp(b?.last_mes),
+      }))
+      .filter((b) => b.fileName)
+      .sort((a, b) => b.timestamp - a.timestamp);
+  }
+
+  async function downloadBackupText(name) {
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/backups/chat/download', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error(`Download backup failed (${res.status})`);
+    return res.text();
+  }
+
+  async function peekBackupMessages(name, limit = 8) {
+    const text = await downloadBackupText(name);
+    const messages = [];
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const row = JSON.parse(line);
+        if (row && typeof row.mes === 'string') {
+          messages.push({
+            name: row.name || (row.is_user ? 'You' : 'AI'),
+            isUser: Boolean(row.is_user),
+            sendDate: row.send_date || '',
+            mes: row.mes.trim(),
+          });
+        }
+      } catch {}
+    }
+    return {
+      total: messages.length,
+      messages: messages.slice(-limit),
+    };
+  }
+
+  async function downloadBackupFile(name) {
+    const text = await downloadBackupText(name);
+    const blob = new host.Blob([text], { type: 'application/octet-stream' });
+    const url = host.URL.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = name;
+    doc.body.appendChild(a);
+    a.click();
+    a.remove();
+    host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
+    return true;
+  }
+
+  async function restoreBackup(activeCtx, name) {
+    if (!activeCtx?.valid) throw new Error('请先选择一个角色或群组');
+    const text = await downloadBackupText(name);
+    const file = new host.File([text], name, { type: 'application/octet-stream' });
+    return importChats(activeCtx, [file]);
+  }
+
+  async function deleteBackup(name) {
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/backups/chat/delete', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error(`Delete backup failed (${res.status})`);
+    return true;
+  }
+
   async function openBackups() {
-    const [, , backups] = await getModules();
-    if (typeof backups?.displayChatBackups === 'function') {
-      await backups.displayChatBackups();
-      return true;
-    }
-    if (typeof backups?.addChatBackupsBrowser === 'function') {
-      backups.addChatBackupsBrowser();
-      const btn = doc.querySelector('#select_chat_popup [data-action="backups"], #select_chat_popup .chat_backups_button, #chat_backups_button');
-      if (btn) {
-        btn.click();
-        return true;
-      }
-    }
-    return false;
+    // Handled natively inside LogManager's in-app Backups Drawer
+    return true;
   }
 
   async function peekChatMessages(activeCtx, fileName, limit = 6) {
@@ -419,6 +496,11 @@ LM.bridge = (() => {
     importChats,
     createNewChat,
     openBackups,
+    fetchBackups,
+    peekBackupMessages,
+    downloadBackupFile,
+    restoreBackup,
+    deleteBackup,
     peekChatMessages,
     clearPeekCache,
   };

@@ -4,7 +4,7 @@ LM.themes.veilAtelier = {
   id: 'veil-atelier',
   name: 'Veil Atelier',
   description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
-  icon: 'fa-solid fa-feather-pointed',
+  icon: 'fa-regular fa-compass',
   css: `
 #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
   position: relative;
@@ -229,16 +229,32 @@ LM.themes.veilAtelier = {
 
 @media (max-width: 720px) {
   #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
-    min-height: 152px;
-    padding: 12px 14px;
+    min-height: 158px;
+    padding: 12px 14px 10px;
+  }
+  #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top {
+    flex-wrap: wrap;
+    gap: 8px;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
     font-size: 20px;
+    max-width: 100%;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-stat-num {
-    font-size: 22px;
+    font-size: 23px;
+  }
+  #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="timeline"] {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="timeline"]::-webkit-scrollbar {
     display: none;
   }
 }

@@ -45,7 +45,15 @@ LM.store = (() => {
     peekFile: null,        // File currently being previewed
     peekData: null,        // { total, messages }
     peekLoading: false,
+    peekIsBackup: false,   // True when peeking a backup file
+    actionSheetFile: null, // Mobile-first bottom action sheet target file
+    backupsOpen: false,    // In-app Chat Backups drawer
+    backups: [],
+    backupsLoading: false,
+    backupsQuery: '',
     studioOpen: false,     // Theme & Patch Studio drawer
+    insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
+    insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
     focusedIndex: -1,      // Keyboard navigation index
   };
 
@@ -66,6 +74,7 @@ LM.store = (() => {
     storage.set(PREFS_STORAGE_KEY, {
       sort: state.sort,
       layout: state.layout,
+      insSubMode: state.insSubMode,
     });
   }
 
@@ -276,7 +285,7 @@ LM.store = (() => {
 
   function update(patch, reason = 'update') {
     Object.assign(state, patch);
-    if ('sort' in patch || 'layout' in patch) persistPrefs();
+    if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch) persistPrefs();
     emit(reason);
   }
 
