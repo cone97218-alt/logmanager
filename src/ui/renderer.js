@@ -692,6 +692,16 @@ LM.renderer = (() => {
       `).join('')
       : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
 
+    // Mount outer drawer ONCE so switching themes or toggling patches NEVER replays slide-in animation (zero flicker!)
+    const existingAside = slot.querySelector('[data-lm-part="studio"]');
+    if (existingAside) {
+      const themeGrid = existingAside.querySelector('.lm-theme-grid');
+      const patchList = existingAside.querySelector('.lm-patch-list');
+      if (themeGrid) themeGrid.innerHTML = themesHtml;
+      if (patchList) patchList.innerHTML = patchesHtml;
+      return;
+    }
+
     slot.innerHTML = `
       <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
       <aside data-lm-part="studio">

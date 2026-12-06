@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.4+94273af3e2
- * Built: 2026-12-06T16:03:19.379Z
+ * ST LogManager v1.3.5+5bbc0e26fd
+ * Built: 2026-12-06T16:35:46.042Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.4",
-    BUILD_HASH: "94273af3e2",
-    BUILD_TIME: "2026-12-06T16:03:19.379Z",
+    VERSION: "1.3.5",
+    BUILD_HASH: "5bbc0e26fd",
+    BUILD_TIME: "2026-12-06T16:35:46.042Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4975,6 +4975,16 @@
           </div>
         `).join('')
         : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
+
+      // Mount outer drawer ONCE so switching themes or toggling patches NEVER replays slide-in animation (zero flicker!)
+      const existingAside = slot.querySelector('[data-lm-part="studio"]');
+      if (existingAside) {
+        const themeGrid = existingAside.querySelector('.lm-theme-grid');
+        const patchList = existingAside.querySelector('.lm-patch-list');
+        if (themeGrid) themeGrid.innerHTML = themesHtml;
+        if (patchList) patchList.innerHTML = patchesHtml;
+        return;
+      }
 
       slot.innerHTML = `
         <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
