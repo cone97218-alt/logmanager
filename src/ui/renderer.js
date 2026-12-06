@@ -724,40 +724,44 @@ LM.renderer = (() => {
     });
   }
 
+  function safeCall(fn, label) {
+    try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
+  }
+
   function renderAll(reason = 'update') {
     if (!rootEl) return;
     if (reason === 'deep' || reason === 'search') {
-      renderFeed();
-      renderControls();
+      safeCall(renderFeed, 'feed');
+      safeCall(renderControls, 'controls');
       return;
     }
     if (reason === 'peek') {
-      renderPeek();
-      renderFeed();
+      safeCall(renderPeek, 'peek');
+      safeCall(renderFeed, 'feed');
       return;
     }
     if (reason === 'sheet') {
-      renderActionSheet();
+      safeCall(renderActionSheet, 'sheet');
       return;
     }
     if (reason === 'backups') {
-      renderHero();
-      renderBackupsDrawer();
+      safeCall(renderHero, 'hero');
+      safeCall(renderBackupsDrawer, 'backups');
       return;
     }
     if (reason === 'studio') {
-      renderHero();
-      renderStudio();
+      safeCall(renderHero, 'hero');
+      safeCall(renderStudio, 'studio');
       return;
     }
-    renderHero();
-    renderControls();
-    renderFeed();
-    renderPeek();
-    renderBatchDock();
-    renderActionSheet();
-    renderBackupsDrawer();
-    renderStudio();
+    safeCall(renderHero, 'hero');
+    safeCall(renderControls, 'controls');
+    safeCall(renderFeed, 'feed');
+    safeCall(renderPeek, 'peek');
+    safeCall(renderBatchDock, 'batch');
+    safeCall(renderActionSheet, 'sheet');
+    safeCall(renderBackupsDrawer, 'backups');
+    safeCall(renderStudio, 'studio');
   }
 
   async function refreshChats({ force = false } = {}) {
@@ -1365,9 +1369,9 @@ LM.renderer = (() => {
       focusedIndex: -1,
     }, 'open');
 
-    host.requestAnimationFrame(() => {
-      rootEl?.classList.add('is-open');
-    });
+    // Force layout reflow and reliably activate visibility (avoids mobile WebView rAF throttling)
+    void rootEl.offsetWidth;
+    rootEl.classList.add('is-open');
 
     void refreshChats({ force: false });
   }

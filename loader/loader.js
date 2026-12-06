@@ -1,14 +1,10 @@
 // ST LogManager — Tavern Helper Remote Auto-Update & Real-Time Hot-Reload Loader
-// Install once in 酒馆助手 (全局脚本); updates automatically from GitHub without reinstalling.
+// Install once in 酒馆助手 (全局脚本); uses SHA-pinned CDN mirrors + offline cache for instant boot.
 (async function () {
   'use strict';
 
   const REPO = 'cone97218-alt/logmanager';
   const BRANCH = 'main';
-  const BASES = [
-    `https://raw.githubusercontent.com/${REPO}/${BRANCH}`,
-    `https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}`,
-  ];
   const CACHE_CODE_KEY = 'st-lm:remote-bundle-cache';
   const CACHE_HASH_KEY = 'st-lm:remote-bundle-hash';
 
@@ -22,22 +18,44 @@
     fn();
   }
 
-  async function fetchFirstOk(subPath) {
-    const bust = `t=${Date.now()}`;
-    let lastErr;
-    for (const base of BASES) {
-      try {
-        const res = await host.fetch(`${base}/${subPath}?${bust}`, { cache: 'no-store' });
-        if (res.ok) return res;
-        lastErr = new Error(`HTTP ${res.status}`);
-      } catch (err) {
-        lastErr = err;
-      }
+  async function fetchWithTimeout(url, ms = 8000) {
+    const ctrl = new host.AbortController();
+    const timer = host.setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await host.fetch(url, { cache: 'no-store', signal: ctrl.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } finally {
+      host.clearTimeout(timer);
     }
-    throw lastErr || new Error('Remote fetch failed');
   }
 
-  // 1. Instant boot from local cache if available (0ms startup latency, offline-safe)
+  async function resolveRef() {
+    try {
+      const res = await fetchWithTimeout(`https://api.github.com/repos/${REPO}/commits/${BRANCH}?t=${Date.now()}`, 4500);
+      const data = await res.json();
+      if (data?.sha && /^[0-9a-f]{7,40}$/i.test(data.sha)) return data.sha;
+    } catch {}
+    return BRANCH;
+  }
+
+  async function fetchFastest(subPath, ref) {
+    const bust = `t=${Date.now()}`;
+    const urls = [
+      `https://cdn.jsdelivr.net/gh/${REPO}@${ref}/${subPath}?${bust}`,
+      `https://fastly.jsdelivr.net/gh/${REPO}@${ref}/${subPath}?${bust}`,
+      `https://raw.githubusercontent.com/${REPO}/${ref}/${subPath}?${bust}`,
+    ];
+    if (typeof Promise.any === 'function') {
+      return Promise.any(urls.map((u) => fetchWithTimeout(u)));
+    }
+    for (const u of urls) {
+      try { return await fetchWithTimeout(u); } catch {}
+    }
+    throw new Error('All mirrors failed');
+  }
+
+  // 1. Instant boot from local cache (0ms latency, offline-safe)
   let bootedFromCache = false;
   let cachedHash = '';
   try {
@@ -51,24 +69,23 @@
     console.warn('[ST LogManager Loader] Cache boot skipped:', err);
   }
 
-  // 2. Background version check & seamless real-time hot-reload
+  // 2. Background version check & seamless hot-swap via fastest mirror
   try {
+    const ref = await resolveRef();
     let shouldDownload = !bootedFromCache;
     let remoteHash = '';
 
     try {
-      const verRes = await fetchFirstOk('dist/version.json');
+      const verRes = await fetchFastest('dist/version.json', ref);
       const ver = await verRes.json();
       remoteHash = ver?.buildHash || '';
-      if (remoteHash && remoteHash !== cachedHash) {
-        shouldDownload = true;
-      }
+      if (remoteHash && remoteHash !== cachedHash) shouldDownload = true;
     } catch {
       if (!bootedFromCache) shouldDownload = true;
     }
 
     if (shouldDownload) {
-      const res = await fetchFirstOk('dist/logmanager.bundle.js');
+      const res = await fetchFastest('dist/logmanager.bundle.js', ref);
       const code = await res.text();
       runBundle(code);
       try {

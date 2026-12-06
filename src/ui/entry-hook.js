@@ -27,7 +27,10 @@ LM.entryHook = (() => {
         else optionsMenu.style.display = 'none';
       }
 
-      void renderer.open();
+      void renderer.open().catch((err) => {
+        console.error('[ST LogManager] Failed to open:', err);
+        LM.env.toast('error', `打开聊天记录管理失败：${err?.message || err}`);
+      });
     }, { capture: true, signal });
 
     // Listen to ST chat lifecycle events to keep SWR cache & peek cache fresh
