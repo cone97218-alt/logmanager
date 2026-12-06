@@ -5,6 +5,8 @@ LM.themes.picaComic = {
   name: 'Pica Comic',
   description: '仿哔咔漫画站 · 粉白二次元本子库 · 竖版封面与页数标签',
   icon: 'fa-solid fa-heart',
+  category: 'app',
+  swatch: ['#f27aa9', '#e85c93'],
   timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="pica-comic"] {
@@ -409,7 +411,7 @@ LM.themes.picaComic = {
         </div>
       `;
     },
-    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
       const ctx = state.ctx;
       const classes = [
         isCurrent ? 'is-current' : '',
@@ -433,7 +435,7 @@ LM.themes.picaComic = {
         <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
           <div class="lm-pica-card">
             <div class="lm-pica-cover">
-              ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+              ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
               ${isCurrent ? '<span class="lm-pica-ribbon">连载中</span>' : (item.messageCount >= 50 ? '<span class="lm-pica-ribbon">完结</span>' : '')}
               <span class="lm-pica-pages">${item.messageCount}P</span>
             </div>

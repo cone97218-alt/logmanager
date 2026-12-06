@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.6.2+429b492158
- * Built: 2026-12-06T17:40:30.095Z
+ * ST LogManager v1.7.0+df4deaad4d
+ * Built: 2026-12-06T19:09:34.326Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.6.2",
-    BUILD_HASH: "429b492158",
-    BUILD_TIME: "2026-12-06T17:40:30.095Z",
+    VERSION: "1.7.0",
+    BUILD_HASH: "df4deaad4d",
+    BUILD_TIME: "2026-12-06T19:09:34.326Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -193,6 +193,214 @@
     };
   })();
 
+  // === MODULE: core/covers.js ===
+  // High-performance per-chat custom cover storage: IndexedDB + Canvas WebP compression + In-Memory ObjectURL cache
+  LM.covers = (() => {
+    const { host, doc } = LM.env;
+    const DB_NAME = 'st-logmanager-covers-v1';
+    const STORE_NAME = 'covers';
+    const MAX_DIM = 480;
+    const QUALITY = 0.82;
+
+    let dbPromise = null;
+    const urlCache = new Map(); // key: `${entityKey}::${fileName}` -> string (ObjectURL or remote URL)
+    const loadedEntities = new Set();
+
+    function makeKey(entityKey, fileName) {
+      return `${entityKey || ''}::${fileName || ''}`;
+    }
+
+    function openDb() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        try {
+          const req = host.indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (err) {
+          reject(err);
+        }
+      });
+      return dbPromise;
+    }
+
+    async function compressImageFile(file) {
+      const imgUrl = host.URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new host.Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('图片解码失败'));
+          el.src = imgUrl;
+        });
+
+        const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+
+        const canvas = doc.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const blob = await new Promise((resolve) => {
+          canvas.toBlob((b) => {
+            if (b) return resolve(b);
+            canvas.toBlob((b2) => resolve(b2), 'image/jpeg', QUALITY);
+          }, 'image/webp', QUALITY);
+        });
+        if (!blob) throw new Error('图片压缩失败');
+        return blob;
+      } finally {
+        host.URL.revokeObjectURL(imgUrl);
+      }
+    }
+
+    async function preloadForEntity(entityKey) {
+      if (!entityKey || loadedEntities.has(entityKey)) return;
+      loadedEntities.add(entityKey);
+      try {
+        const db = await openDb();
+        const prefix = `${entityKey}::`;
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.openCursor();
+          req.onsuccess = () => {
+            const cursor = req.result;
+            if (!cursor) { resolve(); return; }
+            const rec = cursor.value;
+            if (rec?.key?.startsWith(prefix) && !urlCache.has(rec.key)) {
+              if (rec.kind === 'blob' && rec.blob) {
+                urlCache.set(rec.key, host.URL.createObjectURL(rec.blob));
+              } else if (rec.kind === 'url' && rec.url) {
+                urlCache.set(rec.key, rec.url);
+              }
+            }
+            cursor.continue();
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        loadedEntities.delete(entityKey);
+        console.warn('[LogManager:covers] preload warning:', err);
+      }
+    }
+
+    function get(entityKey, fileName) {
+      return urlCache.get(makeKey(entityKey, fileName)) || '';
+    }
+
+    function setCacheUrl(key, nextUrl) {
+      const prev = urlCache.get(key);
+      if (prev && prev.startsWith('blob:')) {
+        try { host.URL.revokeObjectURL(prev); } catch {}
+      }
+      if (nextUrl) urlCache.set(key, nextUrl);
+      else urlCache.delete(key);
+    }
+
+    async function setFromFile(entityKey, fileName, file) {
+      const blob = await compressImageFile(file);
+      const key = makeKey(entityKey, fileName);
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ key, kind: 'blob', blob, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      const objUrl = host.URL.createObjectURL(blob);
+      setCacheUrl(key, objUrl);
+      return objUrl;
+    }
+
+    async function setFromUrl(entityKey, fileName, url) {
+      const clean = String(url || '').trim();
+      if (!clean) return remove(entityKey, fileName);
+      const key = makeKey(entityKey, fileName);
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ key, kind: 'url', url: clean, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      setCacheUrl(key, clean);
+      return clean;
+    }
+
+    async function remove(entityKey, fileName) {
+      const key = makeKey(entityKey, fileName);
+      setCacheUrl(key, '');
+      try {
+        const db = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    async function rename(entityKey, oldFileName, newFileName) {
+      const oldKey = makeKey(entityKey, oldFileName);
+      const newKey = makeKey(entityKey, newFileName);
+      if (oldKey === newKey) return;
+      try {
+        const db = await openDb();
+        const rec = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(oldKey);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        if (!rec) return;
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const st = tx.objectStore(STORE_NAME);
+          st.put({ ...rec, key: newKey, updatedAt: Date.now() });
+          st.delete(oldKey);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        const existingUrl = urlCache.get(oldKey);
+        if (existingUrl) {
+          urlCache.delete(oldKey);
+          urlCache.set(newKey, existingUrl);
+        }
+      } catch {}
+    }
+
+    function destroy() {
+      for (const url of urlCache.values()) {
+        if (url && url.startsWith('blob:')) {
+          try { host.URL.revokeObjectURL(url); } catch {}
+        }
+      }
+      urlCache.clear();
+      loadedEntities.clear();
+    }
+
+    return {
+      preloadForEntity,
+      get,
+      setFromFile,
+      setFromUrl,
+      remove,
+      rename,
+      destroy,
+    };
+  })();
+
   // === MODULE: ui/icons.js ===
   // Curated Font Awesome 6 Free icon registry — sleek fa-regular outlines & refined geometric solids, ZERO emojis
   LM.icons = (() => {
@@ -244,6 +452,7 @@
       bookmark: 'fa-regular fa-bookmark',
       bookmarkSolid: 'fa-solid fa-bookmark',
       rename: 'fa-solid fa-pen-nib',
+      cover: 'fa-regular fa-image',
       exportJsonl: 'fa-regular fa-file-code',
       exportTxt: 'fa-regular fa-file-lines',
       restore: 'fa-solid fa-rotate-left',
@@ -2279,52 +2488,127 @@
     margin-bottom: 8px;
   }
 
-  #st-lm-root .lm-theme-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+  #st-lm-root .lm-theme-cats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
   }
 
-  #st-lm-root .lm-theme-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 16px;
+  #st-lm-root .lm-theme-cat {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
     border: 1px solid var(--lm-line);
     background: var(--lm-recessed);
-    color: var(--lm-ink);
+    color: var(--lm-muted);
+    font-size: 11px;
+    font-weight: 600;
     cursor: pointer;
-    text-align: left;
-    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
 
-  #st-lm-root .lm-theme-card:hover {
-    border-color: var(--lm-line-strong);
-    transform: translateY(-1px);
-  }
-
-  #st-lm-root .lm-theme-card.is-active {
-    border-color: var(--lm-ink);
-    background: color-mix(in srgb, var(--lm-ink) 7%, var(--lm-recessed));
-  }
-
-  #st-lm-root .lm-theme-card.is-active .lm-icon-medallion {
+  #st-lm-root .lm-theme-cat.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
 
-  #st-lm-root .lm-theme-card-name {
-    font-size: 13px;
-    font-weight: 600;
+  #st-lm-root .lm-theme-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
 
-  #st-lm-root .lm-theme-card-desc {
+  #st-lm-root .lm-theme-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+    color: var(--lm-ink);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  #st-lm-root .lm-theme-row:hover {
+    border-color: var(--lm-line-strong);
+    background: var(--lm-card-hover);
+  }
+
+  #st-lm-root .lm-theme-row.is-active {
+    border-color: var(--lm-ink);
+    background: color-mix(in srgb, var(--lm-ink) 7%, var(--lm-recessed));
+  }
+
+  #st-lm-root .lm-theme-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    border: 1px solid var(--lm-line);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  #st-lm-root .lm-theme-row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  #st-lm-root .lm-theme-row-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-theme-row-desc {
     font-size: 10.5px;
     color: var(--lm-muted);
-    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-theme-row-check {
+    width: 18px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--lm-ink);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-sheet-cover-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root .lm-sheet-cover-preview {
+    width: 34px;
+    height: 44px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid var(--lm-line);
+    flex-shrink: 0;
+    background: var(--lm-card);
   }
 
   #st-lm-root .lm-patch-list,
@@ -2668,6 +2952,8 @@
         name: themeDef.name || themeDef.id,
         description: themeDef.description || '',
         icon: themeDef.icon || 'fa-solid fa-swatchbook',
+        category: themeDef.category || 'app', // 'editorial' | 'app'
+        swatch: Array.isArray(themeDef.swatch) ? themeDef.swatch : ['#18181b', '#71717a'],
         timelineVariant: themeDef.timelineVariant || 'pulse',
         supportsGrid: themeDef.supportsGrid !== false,
         css: themeDef.css || '',
@@ -2832,6 +3118,8 @@
     name: 'Veil Atelier',
     description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
     icon: 'fa-regular fa-compass',
+    category: 'editorial',
+    swatch: ['#27272a', '#a1a1aa'],
     css: `
   #st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="dark"] {
     --lm-ink: #f1f0ee;
@@ -3144,6 +3432,8 @@
     name: 'Ins-Lux',
     description: '高定流光头像 · 单行极简顶栏 · 极简黑白 / 流光双韵切换',
     icon: 'fa-regular fa-gem',
+    category: 'editorial',
+    swatch: ['#fa7e1e', '#d62976'],
     css: `
   #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
     --lm-ink: #f4f4f6;
@@ -3541,6 +3831,8 @@
     name: 'X Timeline',
     description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
     icon: 'fa-solid fa-hashtag',
+    category: 'app',
+    swatch: ['#0f1419', '#1d9bf0'],
     timelineVariant: 'tabs',
     supportsGrid: false,
     css: `
@@ -4064,7 +4356,7 @@
           </div>
         `;
       },
-      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
         const ctx = state.ctx;
         const classes = [
           isCurrent ? 'is-current' : '',
@@ -4083,7 +4375,7 @@
             <div class="lm-x-tweet">
               <div class="lm-x-tweet-left">
                 <div class="lm-x-tweet-ava">
-                  ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : icons.render('character')}
+                  ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : icons.render('character')}
                 </div>
                 ${(isCurrent || isPinned) ? '<span class="lm-x-thread-line"></span>' : ''}
               </div>
@@ -4123,6 +4415,8 @@
     name: 'ChatHub',
     description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
     icon: 'fa-solid fa-play',
+    category: 'app',
+    swatch: ['#111111', '#ff9000'],
     timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="ph-hub"] {
@@ -4616,7 +4910,7 @@
           ${buckets.length > 1 ? timelineHtml : ''}
         `;
       },
-      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
         const ctx = state.ctx;
         const classes = [
           isCurrent ? 'is-current' : '',
@@ -4635,7 +4929,7 @@
           <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
             <div class="lm-ph-card-inner">
               <div class="lm-ph-thumb">
-                ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+                ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
                 ${isCurrent ? '<span class="lm-ph-hd">LIVE</span>' : (item.messageCount >= 50 ? '<span class="lm-ph-hd">4K</span>' : '')}
                 <span class="lm-ph-duration">${item.messageCount} MSG</span>
                 <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>
@@ -4676,6 +4970,8 @@
     name: 'Paper Journal',
     description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
     icon: 'fa-solid fa-book-open',
+    category: 'editorial',
+    swatch: ['#9e3a32', '#d4b483'],
     timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="paper-journal"] {
@@ -4897,6 +5193,8 @@
     name: 'Pica Comic',
     description: '仿哔咔漫画站 · 粉白二次元本子库 · 竖版封面与页数标签',
     icon: 'fa-solid fa-heart',
+    category: 'app',
+    swatch: ['#f27aa9', '#e85c93'],
     timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="pica-comic"] {
@@ -5301,7 +5599,7 @@
           </div>
         `;
       },
-      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
         const ctx = state.ctx;
         const classes = [
           isCurrent ? 'is-current' : '',
@@ -5325,7 +5623,7 @@
           <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
             <div class="lm-pica-card">
               <div class="lm-pica-cover">
-                ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+                ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
                 ${isCurrent ? '<span class="lm-pica-ribbon">连载中</span>' : (item.messageCount >= 50 ? '<span class="lm-pica-ribbon">完结</span>' : '')}
                 <span class="lm-pica-pages">${item.messageCount}P</span>
               </div>
@@ -5363,6 +5661,8 @@
     name: 'Nature',
     description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
     icon: 'fa-solid fa-graduation-cap',
+    category: 'app',
+    swatch: ['#1a1a1a', '#c41230'],
     timelineVariant: 'tabs',
     supportsGrid: false,
     css: `
@@ -5865,6 +6165,8 @@
     name: 'AO3 Archive',
     description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
     icon: 'fa-solid fa-feather-pointed',
+    category: 'app',
+    swatch: ['#990000', '#5a0000'],
     timelineVariant: 'tabs',
     supportsGrid: false,
     css: `
@@ -6347,6 +6649,597 @@
     },
   };
 
+  // === MODULE: themes/jjwxc.js ===
+  // Flagship Theme: 晋江文学城 (JJWXC) — Author Column (List) + 3-Col Bookshelf (Grid) + Iconic Red Plum-Blossom Timeline
+  LM.themes = LM.themes || {};
+  LM.themes.jjwxc = {
+    id: 'jjwxc',
+    name: '晋江文学城',
+    description: '仿晋江文学城 · 作者专栏 + 3列书架 + 标志性小红花时间轴',
+    icon: 'fa-solid fa-book-bookmark',
+    category: 'app',
+    swatch: ['#269f7d', '#e55656'],
+    css: `
+  #st-lm-root[data-lm-theme="jjwxc"] {
+    --lm-jj-green: #269f7d;
+    --lm-jj-green-deep: #1b8869;
+    --lm-jj-flower: #e55656;
+    --lm-jj-orange: #f27c38;
+    --lm-jj-update: #5eb95e;
+    --lm-jj-pink: #e46f96;
+    --lm-radius-shell: 20px;
+    --lm-radius-card: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="light"] {
+    --lm-ink: #222625;
+    --lm-muted: #66706d;
+    --lm-faint: #949e9b;
+    --lm-accent: #269f7d;
+    --lm-bg: #f6f8f7;
+    --lm-glass: #ffffff;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #ffffff;
+    --lm-card-hover: #f3fbf8;
+    --lm-recessed: #edf4f1;
+    --lm-pill: rgba(38, 159, 125, 0.09);
+    --lm-pill-hover: rgba(38, 159, 125, 0.16);
+    --lm-line: #e4ece9;
+    --lm-line-strong: rgba(38, 159, 125, 0.35);
+    --lm-solid: #269f7d;
+    --lm-solid-ink: #ffffff;
+    --lm-jj-sky: linear-gradient(180deg, rgba(38, 159, 125, 0.14) 0%, rgba(255, 255, 255, 0) 100%);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] {
+    --lm-ink: #e5efec;
+    --lm-muted: #98aca6;
+    --lm-faint: #6c7f7a;
+    --lm-accent: #36b893;
+    --lm-jj-green: #1e7c61;
+    --lm-jj-green-deep: #36b893;
+    --lm-jj-flower: #f06a6a;
+    --lm-bg: #101715;
+    --lm-glass: #16201d;
+    --lm-drawer-bg: #141d1a;
+    --lm-card: #182320;
+    --lm-card-solid: #101715;
+    --lm-card-hover: #1e2c28;
+    --lm-recessed: #1c2824;
+    --lm-pill: rgba(54, 184, 147, 0.12);
+    --lm-pill-hover: rgba(54, 184, 147, 0.22);
+    --lm-line: #253430;
+    --lm-line-strong: rgba(54, 184, 147, 0.42);
+    --lm-solid: #36b893;
+    --lm-solid-ink: #0c1512;
+    --lm-jj-sky: linear-gradient(180deg, rgba(54, 184, 147, 0.16) 0%, rgba(16, 23, 21, 0) 100%);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="shell"] {
+    background: var(--lm-bg);
+    border: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="hero"] {
+    padding: 0;
+    background: var(--lm-card);
+    border-bottom: 1px solid var(--lm-line);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  /* Signature JJWXC Emerald Top Bar — strict single-row no-overlap */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--lm-jj-green);
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar [data-lm-part="toolbar"] {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.3);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar .lm-icon-btn {
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar .lm-icon-btn.is-active {
+    background: #ffffff;
+    color: #1b8869;
+    border-color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-top-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-top-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-v {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #f59e0b;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  /* Author Column Strip */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author {
+    padding: 10px 14px 8px;
+    background: var(--lm-jj-sky);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ava {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid var(--lm-card);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    flex-shrink: 0;
+    background: var(--lm-recessed);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ava img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-stat-line {
+    font-size: 11.5px;
+    color: var(--lm-muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-stat-line strong {
+    color: var(--lm-jj-green-deep);
+    font-weight: 700;
+  }
+
+  /* Iconic JJWXC Red Plum-Blossom ("小红花") Update Calendar Timeline */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flowers {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flowers::-webkit-scrollbar {
+    display: none;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--lm-jj-flower);
+    transition: transform 0.16s var(--lm-ease);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn:hover {
+    transform: scale(1.1);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn svg {
+    width: 32px;
+    height: 32px;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn .lm-jj-f-path {
+    fill: color-mix(in srgb, var(--lm-jj-flower) 10%, transparent);
+    stroke: var(--lm-jj-flower);
+    stroke-width: 1.8;
+    transition: fill 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-f-path {
+    fill: var(--lm-jj-flower);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-num {
+    position: absolute;
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--lm-jj-flower);
+    line-height: 1;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-num {
+    color: #ffffff;
+  }
+
+  /* Native JJWXC Bookshelf Utility Bar */
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="controls"] {
+    padding: 7px 14px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    background: var(--lm-card);
+    border-bottom: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-search {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border-radius: 999px;
+  }
+
+  /* List Mode = Author Column Works */
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--lm-card);
+    border: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-list-card {
+    display: flex;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-cover {
+    position: relative;
+    width: 64px;
+    height: 86px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* Authentic Diagonal Corner Ribbon (完结 / 有更新) */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon {
+    position: absolute;
+    top: 7px;
+    right: -18px;
+    width: 64px;
+    padding: 1.5px 0;
+    text-align: center;
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #ffffff;
+    transform: rotate(45deg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon.is-done {
+    background: var(--lm-jj-orange);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon.is-new {
+    background: var(--lm-jj-update);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--lm-jj-green-deep);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    font-size: 10px;
+    color: var(--lm-jj-pink);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-tag-chip {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--lm-jj-pink) 11%, transparent);
+  }
+
+  /* Grid Mode = Authentic 3-Column JJWXC Bookshelf! */
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 9px;
+  }
+
+  @media (min-width: 721px) {
+    #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid {
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    }
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid [data-lm-part="card"] {
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    gap: 5px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.18);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-more {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.56);
+    color: #ffffff;
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--lm-ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-all;
+  }
+
+  /* JJWXC 4-Tab Bottom Navigation Bar */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-bottombar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--lm-line);
+    background: var(--lm-card);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: var(--lm-faint);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab i {
+    font-size: 15px;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab.is-active {
+    color: var(--lm-jj-green-deep);
+  }
+  `,
+    slots: {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const flowerSvg = '<svg viewBox="0 0 36 36" aria-hidden="true"><path class="lm-jj-f-path" d="M18 4.2c2.8 0 4.8 2.1 5 4.7 2.5-.6 5.2.8 6 3.3.9 2.6-.3 5.3-2.5 6.5 1.8 1.9 1.9 4.9.1 7-1.7 2-4.6 2.4-6.9 1.1-.8 2.4-3.1 4.1-5.7 3.9-2.5-.1-4.6-1.8-5.3-4.1-2.3 1.2-5.1.8-6.8-1.2-1.7-2-1.6-5 .2-6.9-2.2-1.2-3.4-3.9-2.5-6.5.9-2.5 3.5-3.9 6-3.3.3-2.5 2.4-4.5 5.1-4.5Z"/></svg>';
+        const items = buckets.slice().reverse().map((b) => {
+          const dayNum = b.label.split('.').pop() || b.label;
+          const active = activeKey === b.key;
+          return `
+            <button type="button" class="lm-jj-flower-btn ${active ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 本 (${b.messages} 条)">
+              ${flowerSvg}
+              <span class="lm-jj-flower-num">${escapeHtml(dayNum)}</span>
+            </button>
+          `;
+        }).join('');
+        return `<div class="lm-jj-flowers" aria-label="小红花更新日历">${items}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        return `
+          <div class="lm-jj-topbar">
+            <div class="lm-jj-top-title">
+              <span class="lm-jj-top-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-jj-v" title="签约专栏">V</span>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-jj-author">
+            <div class="lm-jj-author-row">
+              <div class="lm-jj-ava">${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}</div>
+              <div class="lm-jj-author-meta">
+                <div class="lm-jj-stat-line">
+                  <span>共 <strong>${stats.totalChats}</strong> 本作品</span>
+                  <span>累计 <strong>${formatCompactNumber(stats.totalMessages)}</strong> 章/条</span>
+                  <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
+                </div>
+                ${buckets.length > 1 ? timelineHtml : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+      renderControls({ state: s, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-search-box lm-jj-search">
+            <span class="lm-search-icon" style="color:var(--lm-jj-green-deep)">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
+            <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部正文…' : '搜索书名 / 简介…'}" autocomplete="off" spellcheck="false">
+            ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search">${icons.render('clear')}</button>` : ''}
+            <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
+          </div>
+          <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '切换作者专栏列表' : '切换 3 列晋江书架'}">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
+        `;
+      },
+      renderChrome({ state: s, stats, icons }) {
+        return `
+          <nav class="lm-jj-bottombar" aria-label="晋江底栏">
+            <button type="button" class="lm-jj-btab ${s.filter === 'all' && !s.backupsOpen ? 'is-active' : ''}" data-action="filter" data-filter="all">${icons.render('filterAll')}<span>书架 (${stats.totalChats})</span></button>
+            <button type="button" class="lm-jj-btab ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">${icons.render('filterPinned')}<span>收藏 (${stats.pinnedCount})</span></button>
+            <button type="button" class="lm-jj-btab ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">${icons.render('filterLong')}<span>长篇 (${stats.longCount})</span></button>
+            <button type="button" class="lm-jj-btab ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups">${icons.render('backups')}<span>备份</span></button>
+          </nav>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const ribbonHtml = isCurrent
+          ? '<span class="lm-jj-ribbon is-new">有更新</span>'
+          : (item.messageCount >= 50 ? '<span class="lm-jj-ribbon is-done">完结</span>' : '');
+
+        // 3-Column Bookshelf Grid Mode (Screenshot 1!)
+        if (state.layout === 'grid' && !isEditing) {
+          return `
+            <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+              <div class="lm-jj-shelf-cover">
+                ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
+                ${ribbonHtml}
+                ${state.batchMode ? `<span class="lm-card-check" style="position:absolute;left:5px;top:5px;background:var(--lm-card)">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                <button type="button" class="lm-jj-shelf-more" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>
+              </div>
+              <div class="lm-jj-shelf-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</div>
+            </article>
+          `;
+        }
+
+        // Author Column List Mode (Screenshot 3!)
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-jj-list-card">
+              <div class="lm-jj-cover">
+                ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
+                ${ribbonHtml}
+              </div>
+              <div class="lm-jj-info">
+                <div class="lm-card-top">
+                  <div class="lm-card-title-wrap">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
+                </div>
+                ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+                <div class="lm-jj-tags">
+                  ${isCurrent ? '<span class="lm-jj-tag-chip">连载中</span>' : ''}
+                  ${isPinned ? '<span class="lm-jj-tag-chip">已收藏</span>' : ''}
+                  <span class="lm-jj-tag-chip">${item.messageCount} 章/条</span>
+                  <span class="lm-jj-tag-chip">${escapeHtml(item.fileSizeStr)}</span>
+                  <span style="margin-left:auto;font-family:var(--lm-mono);font-size:10px;color:var(--lm-faint)">${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      },
+    },
+  };
+
   // === MODULE: ui/renderer.js ===
   // High-performance, mobile-first, icon-first UI Renderer & Interaction Controller
   LM.renderer = (() => {
@@ -6386,6 +7279,9 @@
 
     let rootEl = null;
     let fileInputEl = null;
+    let coverInputEl = null;
+    let coverTargetFile = null;
+    let studioCat = 'all';
     let uiAbort = null;
     let fetchAbort = null;
     let deepAbort = null;
@@ -6450,10 +7346,12 @@
             <span>松开以导入聊天文件</span>
           </div>
           <input type="file" id="st-lm-file-input" accept=".json,.jsonl" multiple style="display:none">
+          <input type="file" id="st-lm-cover-input" accept="image/*" style="display:none">
         </div>
       `;
       doc.body.appendChild(rootEl);
       fileInputEl = rootEl.querySelector('#st-lm-file-input');
+      coverInputEl = rootEl.querySelector('#st-lm-cover-input');
 
       bindEvents(signal);
       return rootEl;
@@ -6666,9 +7564,12 @@
       const isPeeking = s.peekFile === item.fileName;
 
       const activeTheme = themeEngine.getActiveTheme();
+      const customCover = LM.covers.get(s.ctx.key, item.fileName);
+      const coverUrl = customCover || s.ctx.avatarUrl || '';
       if (typeof activeTheme?.slots?.renderCard === 'function') {
         return activeTheme.slots.renderCard({
           item, idx, isCurrent, isPinned, isSelected, isEditing, isConfirmDel, isFocused, isPeeking,
+          coverUrl, hasCustomCover: Boolean(customCover),
           state: s, escapeHtml, formatCompactDate, icons,
         });
       }
@@ -6700,6 +7601,7 @@
           : `
             <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
             <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
+            <button type="button" class="lm-icon-btn ${customCover ? 'is-active' : ''}" data-action="set-cover-file" data-file="${escapeHtml(item.fileName)}" title="设置此档专属封面图">${icons.render('cover')}</button>
             <button type="button" class="lm-icon-btn" data-action="rename" data-file="${escapeHtml(item.fileName)}" title="原地重命名">${icons.render('rename')}</button>
             <button type="button" class="lm-icon-btn" data-action="export-jsonl" data-file="${escapeHtml(item.fileName)}" title="导出 JSONL">${icons.render('exportJsonl')}</button>
             <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
@@ -6830,6 +7732,8 @@
         return;
       }
       const isPinned = store.isPinned(file);
+      const customCover = LM.covers.get(store.state.ctx.key, file);
+      const coverSrc = customCover || store.state.ctx.avatarUrl || '';
       const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
 
       slot.innerHTML = `
@@ -6842,6 +7746,16 @@
               <div class="lm-sheet-sub">${escapeHtml(metaText)}</div>
             </div>
             <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
+          </div>
+          <div class="lm-sheet-cover-row">
+            ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
+            <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
+              <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
+              <div style="font-size:10px;opacity:0.75">本地压缩存储 · 秒级加载</div>
+            </div>
+            <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
+            <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
+            ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
           </div>
           <div class="lm-sheet-grid">
             <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
@@ -7080,15 +7994,33 @@
 
       const activeTheme = themeEngine.getActiveTheme();
       const allThemes = themeEngine.listThemes();
+      const filteredThemes = studioCat === 'all'
+        ? allThemes
+        : allThemes.filter((t) => t.category === studioCat);
       const patches = themeEngine.listPatches();
 
-      const themesHtml = allThemes.map((t) => `
-        <button type="button" class="lm-theme-card ${activeTheme?.id === t.id ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
-          <span class="lm-icon-medallion"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
-          <span class="lm-theme-card-name">${escapeHtml(t.name)}</span>
-          <span class="lm-theme-card-desc">${escapeHtml(t.description)}</span>
-        </button>
-      `).join('');
+      const catsHtml = `
+        <div class="lm-theme-cats">
+          <button type="button" class="lm-theme-cat ${studioCat === 'all' ? 'is-active' : ''}" data-action="studio-cat" data-cat="all">全部 (${allThemes.length})</button>
+          <button type="button" class="lm-theme-cat ${studioCat === 'editorial' ? 'is-active' : ''}" data-action="studio-cat" data-cat="editorial">高定</button>
+          <button type="button" class="lm-theme-cat ${studioCat === 'app' ? 'is-active' : ''}" data-action="studio-cat" data-cat="app">仿 APP</button>
+        </div>
+      `;
+
+      const themesHtml = filteredThemes.map((t) => {
+        const [c1, c2] = t.swatch || ['#18181b', '#71717a'];
+        const isAct = activeTheme?.id === t.id;
+        return `
+          <button type="button" class="lm-theme-row ${isAct ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
+            <span class="lm-theme-swatch" style="background:linear-gradient(135deg, ${escapeHtml(c1)}, ${escapeHtml(c2)})"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
+            <span class="lm-theme-row-info">
+              <span class="lm-theme-row-name">${escapeHtml(t.name)}</span>
+              <span class="lm-theme-row-desc">${escapeHtml(t.description)}</span>
+            </span>
+            <span class="lm-theme-row-check">${isAct ? icons.render('check') : ''}</span>
+          </button>
+        `;
+      }).join('');
 
       const patchesHtml = patches.length
         ? patches.map((p) => `
@@ -7103,12 +8035,13 @@
         `).join('')
         : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
 
-      // Mount outer drawer ONCE so switching themes or toggling patches NEVER replays slide-in animation (zero flicker!)
       const existingAside = slot.querySelector('[data-lm-part="studio"]');
       if (existingAside) {
-        const themeGrid = existingAside.querySelector('.lm-theme-grid');
+        const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
+        const themeList = existingAside.querySelector('.lm-theme-list');
         const patchList = existingAside.querySelector('.lm-patch-list');
-        if (themeGrid) themeGrid.innerHTML = themesHtml;
+        if (catsWrap) catsWrap.innerHTML = catsHtml;
+        if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
         return;
       }
@@ -7125,8 +8058,9 @@
           </div>
           <div class="lm-studio-body">
             <div>
-              <div class="lm-studio-section-title">Themes · 内置与扩展主题</div>
-              <div class="lm-theme-grid">${themesHtml}</div>
+              <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
+              <div class="lm-theme-cats-wrap">${catsHtml}</div>
+              <div class="lm-theme-list">${themesHtml}</div>
             </div>
 
             <div>
@@ -7305,6 +8239,7 @@
         if (!res.ok) return;
         const finalName = res.fileName;
         store.renamePin(oldFileName, finalName);
+        void LM.covers.rename(s.ctx.key, oldFileName, finalName);
         const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
         const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
         store.setCached(nextCtx.key, nextItems);
@@ -7330,6 +8265,7 @@
       try {
         await bridge.deleteChat(s.ctx, fileName);
         store.removePin(fileName);
+        void LM.covers.remove(s.ctx.key, fileName);
         const nextItems = s.items.filter((it) => it.fileName !== fileName);
         const nextSelected = new Set(s.selectedFiles);
         nextSelected.delete(fileName);
@@ -7665,6 +8601,34 @@
               themeEngine.setTheme(btn.dataset.theme);
               store.update({ insTab: 'feed' }, 'theme');
               break;
+            case 'studio-cat':
+              studioCat = btn.dataset.cat || 'all';
+              renderStudio();
+              break;
+            case 'set-cover-file':
+              coverTargetFile = file;
+              coverInputEl?.click();
+              break;
+            case 'set-cover-url': {
+              const existing = LM.covers.get(s.ctx.key, file);
+              const url = host.prompt('请输入封面图片链接（留空恢复默认头像）：', existing.startsWith('http') ? existing : '');
+              if (url === null) break;
+              try {
+                await LM.covers.setFromUrl(s.ctx.key, file, url);
+                toast('success', url.trim() ? '已更新专属封面' : '已恢复默认封面');
+                renderFeed();
+                renderActionSheet();
+              } catch (err) {
+                toast('error', `设置封面失败：${err.message}`);
+              }
+              break;
+            }
+            case 'reset-cover':
+              await LM.covers.remove(s.ctx.key, file);
+              toast('success', '已恢复默认角色封面');
+              renderFeed();
+              renderActionSheet();
+              break;
             case 'patch-toggle':
               await themeEngine.togglePatch(btn.dataset.patchId);
               renderStudio();
@@ -7769,6 +8733,23 @@
         fileInputEl.value = '';
       }, { signal });
 
+      coverInputEl.addEventListener('change', async (e) => {
+        const imgFile = e.target.files?.[0];
+        coverInputEl.value = '';
+        if (!imgFile || !coverTargetFile) return;
+        const target = coverTargetFile;
+        coverTargetFile = null;
+        try {
+          await LM.covers.setFromFile(store.state.ctx.key, target, imgFile);
+          toast('success', '已设置专属封面（WebP 压缩存储）');
+          renderFeed();
+          renderActionSheet();
+        } catch (err) {
+          console.error('[LogManager:cover]', err);
+          toast('error', `设置封面失败：${err.message}`);
+        }
+      }, { signal });
+
       rootEl.addEventListener('dragenter', (e) => {
         e.preventDefault();
         dragDepth++;
@@ -7871,6 +8852,9 @@
       void rootEl.offsetWidth;
       rootEl.classList.add('is-open');
 
+      void LM.covers.preloadForEntity(ctx.key).then(() => {
+        if (store.state.open) renderFeed();
+      });
       void refreshChats({ force: false });
     }
 
@@ -8010,6 +8994,7 @@
     LM.themeEngine.registerTheme(LM.themes.picaComic);
     LM.themeEngine.registerTheme(LM.themes.natureJournal);
     LM.themeEngine.registerTheme(LM.themes.ao3Archive);
+    LM.themeEngine.registerTheme(LM.themes.jjwxc);
     LM.themeEngine.applyActiveTheme();
     LM.entryHook.mount();
 
@@ -8019,6 +9004,7 @@
       stopped = true;
       LM.entryHook.unmount();
       LM.renderer.destroy();
+      LM.covers.destroy();
       LM.themeEngine.destroy();
       if (host[RUNTIME_KEY] === cleanup) delete host[RUNTIME_KEY];
       if (host.STLogManager?._cleanup === cleanup) delete host.STLogManager;

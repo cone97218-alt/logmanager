@@ -5,6 +5,8 @@ LM.themes.veilAtelier = {
   name: 'Veil Atelier',
   description: '画报立绘渐隐舞台 · 衬线与等宽混排 · 交互式时间脉搏',
   icon: 'fa-regular fa-compass',
+  category: 'editorial',
+  swatch: ['#27272a', '#a1a1aa'],
   css: `
 #st-lm-root[data-lm-theme="veil-atelier"][data-lm-mode="dark"] {
   --lm-ink: #f1f0ee;

@@ -5,6 +5,8 @@ LM.themes.phHub = {
   name: 'ChatHub',
   description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
   icon: 'fa-solid fa-play',
+  category: 'app',
+  swatch: ['#111111', '#ff9000'],
   timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="ph-hub"] {
@@ -498,7 +500,7 @@ LM.themes.phHub = {
         ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
-    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
       const ctx = state.ctx;
       const classes = [
         isCurrent ? 'is-current' : '',
@@ -517,7 +519,7 @@ LM.themes.phHub = {
         <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
           <div class="lm-ph-card-inner">
             <div class="lm-ph-thumb">
-              ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+              ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : ''}
               ${isCurrent ? '<span class="lm-ph-hd">LIVE</span>' : (item.messageCount >= 50 ? '<span class="lm-ph-hd">4K</span>' : '')}
               <span class="lm-ph-duration">${item.messageCount} MSG</span>
               <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>

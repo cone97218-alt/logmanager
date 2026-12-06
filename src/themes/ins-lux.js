@@ -5,6 +5,8 @@ LM.themes.insLux = {
   name: 'Ins-Lux',
   description: '高定流光头像 · 单行极简顶栏 · 极简黑白 / 流光双韵切换',
   icon: 'fa-regular fa-gem',
+  category: 'editorial',
+  swatch: ['#fa7e1e', '#d62976'],
   css: `
 #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
   --lm-ink: #f4f4f6;

@@ -5,6 +5,8 @@ LM.themes.xTimeline = {
   name: 'X Timeline',
   description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
   icon: 'fa-solid fa-hashtag',
+  category: 'app',
+  swatch: ['#0f1419', '#1d9bf0'],
   timelineVariant: 'tabs',
   supportsGrid: false,
   css: `
@@ -528,7 +530,7 @@ LM.themes.xTimeline = {
         </div>
       `;
     },
-    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, coverUrl, state, escapeHtml, formatCompactDate, icons }) {
       const ctx = state.ctx;
       const classes = [
         isCurrent ? 'is-current' : '',
@@ -547,7 +549,7 @@ LM.themes.xTimeline = {
           <div class="lm-x-tweet">
             <div class="lm-x-tweet-left">
               <div class="lm-x-tweet-ava">
-                ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : icons.render('character')}
+                ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="">` : icons.render('character')}
               </div>
               ${(isCurrent || isPinned) ? '<span class="lm-x-thread-line"></span>' : ''}
             </div>

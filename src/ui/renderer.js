@@ -36,6 +36,9 @@ LM.renderer = (() => {
 
   let rootEl = null;
   let fileInputEl = null;
+  let coverInputEl = null;
+  let coverTargetFile = null;
+  let studioCat = 'all';
   let uiAbort = null;
   let fetchAbort = null;
   let deepAbort = null;
@@ -100,10 +103,12 @@ LM.renderer = (() => {
           <span>松开以导入聊天文件</span>
         </div>
         <input type="file" id="st-lm-file-input" accept=".json,.jsonl" multiple style="display:none">
+        <input type="file" id="st-lm-cover-input" accept="image/*" style="display:none">
       </div>
     `;
     doc.body.appendChild(rootEl);
     fileInputEl = rootEl.querySelector('#st-lm-file-input');
+    coverInputEl = rootEl.querySelector('#st-lm-cover-input');
 
     bindEvents(signal);
     return rootEl;
@@ -316,9 +321,12 @@ LM.renderer = (() => {
     const isPeeking = s.peekFile === item.fileName;
 
     const activeTheme = themeEngine.getActiveTheme();
+    const customCover = LM.covers.get(s.ctx.key, item.fileName);
+    const coverUrl = customCover || s.ctx.avatarUrl || '';
     if (typeof activeTheme?.slots?.renderCard === 'function') {
       return activeTheme.slots.renderCard({
         item, idx, isCurrent, isPinned, isSelected, isEditing, isConfirmDel, isFocused, isPeeking,
+        coverUrl, hasCustomCover: Boolean(customCover),
         state: s, escapeHtml, formatCompactDate, icons,
       });
     }
@@ -350,6 +358,7 @@ LM.renderer = (() => {
         : `
           <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
           <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
+          <button type="button" class="lm-icon-btn ${customCover ? 'is-active' : ''}" data-action="set-cover-file" data-file="${escapeHtml(item.fileName)}" title="设置此档专属封面图">${icons.render('cover')}</button>
           <button type="button" class="lm-icon-btn" data-action="rename" data-file="${escapeHtml(item.fileName)}" title="原地重命名">${icons.render('rename')}</button>
           <button type="button" class="lm-icon-btn" data-action="export-jsonl" data-file="${escapeHtml(item.fileName)}" title="导出 JSONL">${icons.render('exportJsonl')}</button>
           <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
@@ -480,6 +489,8 @@ LM.renderer = (() => {
       return;
     }
     const isPinned = store.isPinned(file);
+    const customCover = LM.covers.get(store.state.ctx.key, file);
+    const coverSrc = customCover || store.state.ctx.avatarUrl || '';
     const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
 
     slot.innerHTML = `
@@ -492,6 +503,16 @@ LM.renderer = (() => {
             <div class="lm-sheet-sub">${escapeHtml(metaText)}</div>
           </div>
           <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
+        </div>
+        <div class="lm-sheet-cover-row">
+          ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
+          <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
+            <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
+            <div style="font-size:10px;opacity:0.75">本地压缩存储 · 秒级加载</div>
+          </div>
+          <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
+          <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
+          ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
         </div>
         <div class="lm-sheet-grid">
           <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
@@ -730,15 +751,33 @@ LM.renderer = (() => {
 
     const activeTheme = themeEngine.getActiveTheme();
     const allThemes = themeEngine.listThemes();
+    const filteredThemes = studioCat === 'all'
+      ? allThemes
+      : allThemes.filter((t) => t.category === studioCat);
     const patches = themeEngine.listPatches();
 
-    const themesHtml = allThemes.map((t) => `
-      <button type="button" class="lm-theme-card ${activeTheme?.id === t.id ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
-        <span class="lm-icon-medallion"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
-        <span class="lm-theme-card-name">${escapeHtml(t.name)}</span>
-        <span class="lm-theme-card-desc">${escapeHtml(t.description)}</span>
-      </button>
-    `).join('');
+    const catsHtml = `
+      <div class="lm-theme-cats">
+        <button type="button" class="lm-theme-cat ${studioCat === 'all' ? 'is-active' : ''}" data-action="studio-cat" data-cat="all">全部 (${allThemes.length})</button>
+        <button type="button" class="lm-theme-cat ${studioCat === 'editorial' ? 'is-active' : ''}" data-action="studio-cat" data-cat="editorial">高定</button>
+        <button type="button" class="lm-theme-cat ${studioCat === 'app' ? 'is-active' : ''}" data-action="studio-cat" data-cat="app">仿 APP</button>
+      </div>
+    `;
+
+    const themesHtml = filteredThemes.map((t) => {
+      const [c1, c2] = t.swatch || ['#18181b', '#71717a'];
+      const isAct = activeTheme?.id === t.id;
+      return `
+        <button type="button" class="lm-theme-row ${isAct ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
+          <span class="lm-theme-swatch" style="background:linear-gradient(135deg, ${escapeHtml(c1)}, ${escapeHtml(c2)})"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
+          <span class="lm-theme-row-info">
+            <span class="lm-theme-row-name">${escapeHtml(t.name)}</span>
+            <span class="lm-theme-row-desc">${escapeHtml(t.description)}</span>
+          </span>
+          <span class="lm-theme-row-check">${isAct ? icons.render('check') : ''}</span>
+        </button>
+      `;
+    }).join('');
 
     const patchesHtml = patches.length
       ? patches.map((p) => `
@@ -753,12 +792,13 @@ LM.renderer = (() => {
       `).join('')
       : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
 
-    // Mount outer drawer ONCE so switching themes or toggling patches NEVER replays slide-in animation (zero flicker!)
     const existingAside = slot.querySelector('[data-lm-part="studio"]');
     if (existingAside) {
-      const themeGrid = existingAside.querySelector('.lm-theme-grid');
+      const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
+      const themeList = existingAside.querySelector('.lm-theme-list');
       const patchList = existingAside.querySelector('.lm-patch-list');
-      if (themeGrid) themeGrid.innerHTML = themesHtml;
+      if (catsWrap) catsWrap.innerHTML = catsHtml;
+      if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
       return;
     }
@@ -775,8 +815,9 @@ LM.renderer = (() => {
         </div>
         <div class="lm-studio-body">
           <div>
-            <div class="lm-studio-section-title">Themes · 内置与扩展主题</div>
-            <div class="lm-theme-grid">${themesHtml}</div>
+            <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
+            <div class="lm-theme-cats-wrap">${catsHtml}</div>
+            <div class="lm-theme-list">${themesHtml}</div>
           </div>
 
           <div>
@@ -955,6 +996,7 @@ LM.renderer = (() => {
       if (!res.ok) return;
       const finalName = res.fileName;
       store.renamePin(oldFileName, finalName);
+      void LM.covers.rename(s.ctx.key, oldFileName, finalName);
       const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
       const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
       store.setCached(nextCtx.key, nextItems);
@@ -980,6 +1022,7 @@ LM.renderer = (() => {
     try {
       await bridge.deleteChat(s.ctx, fileName);
       store.removePin(fileName);
+      void LM.covers.remove(s.ctx.key, fileName);
       const nextItems = s.items.filter((it) => it.fileName !== fileName);
       const nextSelected = new Set(s.selectedFiles);
       nextSelected.delete(fileName);
@@ -1315,6 +1358,34 @@ LM.renderer = (() => {
             themeEngine.setTheme(btn.dataset.theme);
             store.update({ insTab: 'feed' }, 'theme');
             break;
+          case 'studio-cat':
+            studioCat = btn.dataset.cat || 'all';
+            renderStudio();
+            break;
+          case 'set-cover-file':
+            coverTargetFile = file;
+            coverInputEl?.click();
+            break;
+          case 'set-cover-url': {
+            const existing = LM.covers.get(s.ctx.key, file);
+            const url = host.prompt('请输入封面图片链接（留空恢复默认头像）：', existing.startsWith('http') ? existing : '');
+            if (url === null) break;
+            try {
+              await LM.covers.setFromUrl(s.ctx.key, file, url);
+              toast('success', url.trim() ? '已更新专属封面' : '已恢复默认封面');
+              renderFeed();
+              renderActionSheet();
+            } catch (err) {
+              toast('error', `设置封面失败：${err.message}`);
+            }
+            break;
+          }
+          case 'reset-cover':
+            await LM.covers.remove(s.ctx.key, file);
+            toast('success', '已恢复默认角色封面');
+            renderFeed();
+            renderActionSheet();
+            break;
           case 'patch-toggle':
             await themeEngine.togglePatch(btn.dataset.patchId);
             renderStudio();
@@ -1419,6 +1490,23 @@ LM.renderer = (() => {
       fileInputEl.value = '';
     }, { signal });
 
+    coverInputEl.addEventListener('change', async (e) => {
+      const imgFile = e.target.files?.[0];
+      coverInputEl.value = '';
+      if (!imgFile || !coverTargetFile) return;
+      const target = coverTargetFile;
+      coverTargetFile = null;
+      try {
+        await LM.covers.setFromFile(store.state.ctx.key, target, imgFile);
+        toast('success', '已设置专属封面（WebP 压缩存储）');
+        renderFeed();
+        renderActionSheet();
+      } catch (err) {
+        console.error('[LogManager:cover]', err);
+        toast('error', `设置封面失败：${err.message}`);
+      }
+    }, { signal });
+
     rootEl.addEventListener('dragenter', (e) => {
       e.preventDefault();
       dragDepth++;
@@ -1521,6 +1609,9 @@ LM.renderer = (() => {
     void rootEl.offsetWidth;
     rootEl.classList.add('is-open');
 
+    void LM.covers.preloadForEntity(ctx.key).then(() => {
+      if (store.state.open) renderFeed();
+    });
     void refreshChats({ force: false });
   }
 

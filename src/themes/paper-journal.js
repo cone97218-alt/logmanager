@@ -5,6 +5,8 @@ LM.themes.paperJournal = {
   name: 'Paper Journal',
   description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
   icon: 'fa-solid fa-book-open',
+  category: 'editorial',
+  swatch: ['#9e3a32', '#d4b483'],
   timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="paper-journal"] {

@@ -48,6 +48,7 @@ LM.icons = (() => {
     bookmark: 'fa-regular fa-bookmark',
     bookmarkSolid: 'fa-solid fa-bookmark',
     rename: 'fa-solid fa-pen-nib',
+    cover: 'fa-regular fa-image',
     exportJsonl: 'fa-regular fa-file-code',
     exportTxt: 'fa-regular fa-file-lines',
     restore: 'fa-solid fa-rotate-left',

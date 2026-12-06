@@ -5,6 +5,8 @@ LM.themes.ao3Archive = {
   name: 'AO3 Archive',
   description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
   icon: 'fa-solid fa-feather-pointed',
+  category: 'app',
+  swatch: ['#990000', '#5a0000'],
   timelineVariant: 'tabs',
   supportsGrid: false,
   css: `

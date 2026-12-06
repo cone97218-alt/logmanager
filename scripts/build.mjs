@@ -17,6 +17,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8
  */
 const MODULE_ORDER = [
   'core/env.js',
+  'core/covers.js',
   'ui/icons.js',
   'core/st-bridge.js',
   'core/store.js',
@@ -31,6 +32,7 @@ const MODULE_ORDER = [
   'themes/pica-comic.js',
   'themes/nature-journal.js',
   'themes/ao3-archive.js',
+  'themes/jjwxc.js',
   'ui/renderer.js',
   'ui/entry-hook.js',
   'index.js',

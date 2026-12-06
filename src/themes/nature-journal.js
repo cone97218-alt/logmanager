@@ -5,6 +5,8 @@ LM.themes.natureJournal = {
   name: 'Nature',
   description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
   icon: 'fa-solid fa-graduation-cap',
+  category: 'app',
+  swatch: ['#1a1a1a', '#c41230'],
   timelineVariant: 'tabs',
   supportsGrid: false,
   css: `

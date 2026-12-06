@@ -16,6 +16,7 @@
   LM.themeEngine.registerTheme(LM.themes.picaComic);
   LM.themeEngine.registerTheme(LM.themes.natureJournal);
   LM.themeEngine.registerTheme(LM.themes.ao3Archive);
+  LM.themeEngine.registerTheme(LM.themes.jjwxc);
   LM.themeEngine.applyActiveTheme();
   LM.entryHook.mount();
 
@@ -25,6 +26,7 @@
     stopped = true;
     LM.entryHook.unmount();
     LM.renderer.destroy();
+    LM.covers.destroy();
     LM.themeEngine.destroy();
     if (host[RUNTIME_KEY] === cleanup) delete host[RUNTIME_KEY];
     if (host.STLogManager?._cleanup === cleanup) delete host.STLogManager;

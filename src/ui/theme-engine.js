@@ -60,6 +60,8 @@ LM.themeEngine = (() => {
       name: themeDef.name || themeDef.id,
       description: themeDef.description || '',
       icon: themeDef.icon || 'fa-solid fa-swatchbook',
+      category: themeDef.category || 'app', // 'editorial' | 'app'
+      swatch: Array.isArray(themeDef.swatch) ? themeDef.swatch : ['#18181b', '#71717a'],
       timelineVariant: themeDef.timelineVariant || 'pulse',
       supportsGrid: themeDef.supportsGrid !== false,
       css: themeDef.css || '',
