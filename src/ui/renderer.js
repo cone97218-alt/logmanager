@@ -445,7 +445,22 @@ LM.renderer = (() => {
       return;
     }
 
-    feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+    if (activeTheme?.groupByMonth && s.layout !== 'grid' && s.sort === 'recent') {
+      let lastMonth = '';
+      const htmlParts = [];
+      visible.forEach((item, idx) => {
+        const dayKey = LM.env.formatDayKey(item.timestamp);
+        const monthKey = dayKey ? dayKey.slice(0, 7).replace('-', ' · ') : '未归档';
+        if (monthKey !== lastMonth) {
+          lastMonth = monthKey;
+          htmlParts.push(`<div class="lm-month-divider"><span>${escapeHtml(monthKey)}</span></div>`);
+        }
+        htmlParts.push(renderCardHtml(item, idx, s));
+      });
+      feedEl.innerHTML = htmlParts.join('');
+    } else {
+      feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+    }
 
     if (s.editingFile) {
       const input = feedEl.querySelector('.lm-inline-input');

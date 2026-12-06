@@ -81,28 +81,40 @@ LM.themes.natureJournal = {
   border-radius: 2px;
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="timeline"].is-tabs {
-  gap: 10px;
-  border-top: 1px solid var(--lm-line);
-  padding-top: 6px;
+/* Inline Academic Citation-Style Mini Histogram */
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-spark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 20px;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--lm-line-strong);
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab {
-  height: 24px;
-  padding: 0 2px;
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar {
+  width: 6px;
+  height: 100%;
+  padding: 0;
   border: none;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
-  font-family: var(--lm-serif);
-  font-size: 12px;
-  color: var(--lm-muted);
+  display: inline-flex;
+  align-items: flex-end;
+  cursor: pointer;
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab.is-active {
-  background: transparent;
-  color: var(--lm-ink);
-  border-bottom-color: var(--lm-accent);
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar > span {
+  display: block;
+  width: 100%;
+  background: color-mix(in srgb, var(--lm-ink) 32%, transparent);
+  transition: background-color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar:hover > span {
+  background: var(--lm-nat-link);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar.is-active > span {
+  background: var(--lm-accent);
 }
 
 #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
@@ -258,8 +270,15 @@ LM.themes.natureJournal = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       const year = new Date().getFullYear();
+      const sparkHtml = buckets.length > 1
+        ? `<div class="lm-nat-spark" aria-label="发表分布">${buckets.map((b) => {
+          const pct = Math.max(20, Math.round(b.ratio * 100));
+          const isAct = state.timelineBucket === b.key;
+          return `<button type="button" class="lm-nat-bar ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} articles"><span style="height:${pct}%"></span></button>`;
+        }).join('')}</div>`
+        : '';
       return `
         <div class="lm-nat-strip">
           <span>NATURE PORTFOLIO · ARCHIVE</span>
@@ -274,10 +293,9 @@ LM.themes.natureJournal = {
             ${toolbarHtml}
           </div>
           <div class="lm-nat-metrics">
-            <span>Articles: ${stats.totalChats} · Citations (msg): ${formatCompactNumber(stats.totalMessages)}</span>
-            <span>Dataset: ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            <span>Articles: ${stats.totalChats} · Citations: ${formatCompactNumber(stats.totalMessages)} · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            ${sparkHtml}
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },

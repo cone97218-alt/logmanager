@@ -301,7 +301,7 @@ LM.themes.ao3Archive = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-ao3-bar">
           <div class="lm-ao3-brand">
@@ -313,9 +313,8 @@ LM.themes.ao3Archive = {
         <div class="lm-ao3-heading">
           <div class="lm-ao3-heading-row">
             <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
-            <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            <span style="font-size:11px;color:var(--lm-faint)">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },

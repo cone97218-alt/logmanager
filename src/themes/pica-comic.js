@@ -66,14 +66,35 @@ LM.themes.picaComic = {
   flex-shrink: 0;
 }
 
-#st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab {
-  border-radius: 6px;
-  border-color: rgba(237, 108, 158, 0.26);
-  background: rgba(237, 108, 158, 0.08);
-  color: var(--lm-accent);
+/* Hide redundant pill filter chips — Pica uses native Manga Category Strip */
+#st-lm-root[data-lm-theme="pica-comic"] .lm-filter-chips {
+  display: none;
 }
 
-#st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab.is-active {
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat {
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(237, 108, 158, 0.24);
+  background: rgba(237, 108, 158, 0.08);
+  color: var(--lm-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat.is-active {
   background: var(--lm-solid);
   color: var(--lm-solid-ink);
   border-color: var(--lm-solid);
@@ -275,7 +296,7 @@ LM.themes.picaComic = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-pica-topbar">
           <div class="lm-pica-brand">
@@ -289,7 +310,11 @@ LM.themes.picaComic = {
             <span>共收录 <strong>${stats.totalChats}</strong> 本 · <strong>${formatCompactNumber(stats.totalMessages)}P</strong></span>
             <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
+          <div class="lm-pica-cats">
+            <button type="button" class="lm-pica-cat ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">全部本子 (${stats.totalChats})</button>
+            <button type="button" class="lm-pica-cat ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">收藏 (${stats.pinnedCount})</button>
+            <button type="button" class="lm-pica-cat ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">长篇 (${stats.longCount})</button>
+          </div>
         </div>
       `;
     },

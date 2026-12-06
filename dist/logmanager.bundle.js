@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.5.0+a6a7b08225
- * Built: 2026-12-06T16:56:21.519Z
+ * ST LogManager v1.6.0+4373cb755a
+ * Built: 2026-12-06T17:05:46.150Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.5.0",
-    BUILD_HASH: "a6a7b08225",
-    BUILD_TIME: "2026-12-06T16:56:21.519Z",
+    VERSION: "1.6.0",
+    BUILD_HASH: "4373cb755a",
+    BUILD_TIME: "2026-12-06T17:05:46.150Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2669,6 +2669,7 @@
         description: themeDef.description || '',
         icon: themeDef.icon || 'fa-solid fa-swatchbook',
         timelineVariant: themeDef.timelineVariant || 'pulse',
+        groupByMonth: Boolean(themeDef.groupByMonth),
         css: themeDef.css || '',
         slots: themeDef.slots || {},
       });
@@ -3588,36 +3589,61 @@
     background: var(--lm-bg);
   }
 
-  /* Twitter/X Underline Date Tabs */
-  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="timeline"].is-tabs {
-    gap: 2px;
-    margin: 4px -16px -12px;
-    padding: 0 12px;
+  /* Hide redundant pill filter chips in controls — X uses native Profile Tabs in Hero */
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-filter-chips {
+    display: none;
+  }
+
+  /* Authentic Twitter/X Profile Tabs (Posts / Pinned / Long) */
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 6px -16px -12px;
     border-top: 1px solid var(--lm-line);
   }
 
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab {
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 0;
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
+    position: relative;
+    height: 40px;
     border: none;
-    border-bottom: 3px solid transparent;
     background: transparent;
-    font-family: var(--lm-sans);
-    font-size: 12px;
-    font-weight: 600;
     color: var(--lm-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.16s ease, color 0.16s ease;
   }
 
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab:hover {
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
     background: var(--lm-pill);
     color: var(--lm-ink);
   }
 
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab.is-active {
-    background: transparent;
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
     color: var(--lm-ink);
-    border-bottom-color: var(--lm-x-blue);
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 52px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab-n {
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    opacity: 0.7;
   }
 
   #st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
@@ -3895,7 +3921,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
         const avaSrc = ctx.avatarUrl || '';
         const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -3920,7 +3946,11 @@
               <span class="lm-x-verified">${icons.render('verified')}</span>
               <span class="lm-x-handle">${escapeHtml(handle)}</span>
             </div>
-            ${buckets.length > 1 ? timelineHtml : ''}
+            <div class="lm-x-tabs" role="tablist">
+              <button type="button" class="lm-x-tab ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span class="lm-x-tab-n">${stats.totalChats}</span></button>
+              <button type="button" class="lm-x-tab ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span class="lm-x-tab-n">${stats.pinnedCount}</span></button>
+              <button type="button" class="lm-x-tab ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Articles <span class="lm-x-tab-n">${stats.longCount}</span></button>
+            </div>
           </div>
         `;
       },
@@ -4058,18 +4088,43 @@
     border-radius: 4px;
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab {
-    border-radius: 4px;
-    height: 26px;
-    background: var(--lm-recessed);
-    border: 1px solid var(--lm-line);
-    font-weight: 700;
+  /* Video-Player "Most Replayed" Orange Heat Scrubber Bar */
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 18px;
+    padding: 2px 0 0;
+    border-bottom: 2px solid rgba(255, 144, 0, 0.25);
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab.is-active {
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg {
+    flex: 1;
+    min-width: 8px;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: flex-end;
+    cursor: pointer;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg > span {
+    display: block;
+    width: 100%;
+    border-radius: 2px 2px 0 0;
+    background: color-mix(in srgb, #ff9000 34%, var(--lm-recessed));
+    transition: height 0.22s var(--lm-ease), background-color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg:hover > span {
+    background: rgba(255, 144, 0, 0.72);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg.is-active > span {
     background: #ff9000;
-    color: #000000;
-    border-color: #ff9000;
+    box-shadow: 0 0 8px rgba(255, 144, 0, 0.55);
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -4263,7 +4318,14 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+        const scrubberHtml = buckets.length > 1
+          ? `<div class="lm-ph-scrubber" aria-label="热度进度条">${buckets.map((b) => {
+            const pct = Math.max(22, Math.round(b.ratio * 100));
+            const isAct = state.timelineBucket === b.key;
+            return `<button type="button" class="lm-ph-seg ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条"><span style="height:${pct}%"></span></button>`;
+          }).join('')}</div>`
+          : '';
         return `
           <div class="lm-ph-top">
             <div class="lm-ph-brand">
@@ -4276,7 +4338,7 @@
             <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
             <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
+          ${scrubberHtml}
         `;
       },
       renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
@@ -4336,7 +4398,7 @@
     name: 'Paper Journal',
     description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
     icon: 'fa-solid fa-book-open',
-    timelineVariant: 'tabs',
+    groupByMonth: true,
     css: `
   #st-lm-root[data-lm-theme="paper-journal"] {
     --lm-radius-shell: 20px;
@@ -4392,7 +4454,7 @@
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-    padding: 14px 18px 0;
+    padding: 14px 18px 12px;
     border-bottom: 1px double var(--lm-line-strong);
     display: flex;
     flex-direction: column;
@@ -4400,24 +4462,25 @@
     flex-shrink: 0;
   }
 
-  /* Notebook Index Divider Tabs + Hairline Underline Search */
-  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="timeline"].is-tabs {
-    gap: 4px;
-    margin-top: 2px;
-  }
-
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab {
-    border-radius: 8px 8px 0 0;
-    border-bottom: none;
-    height: 27px;
+  /* In-Feed Diary Month Chapter Dividers */
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 2px 2px;
     font-family: var(--lm-serif);
-    font-size: 11px;
-    background: var(--lm-recessed);
+    font-style: italic;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--lm-accent);
   }
 
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab.is-active {
-    background: var(--lm-solid);
-    color: var(--lm-solid-ink);
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::before,
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--lm-line-strong) 0, var(--lm-line-strong) 3px, transparent 3px, transparent 7px);
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
@@ -4499,7 +4562,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-pj-top">
             <div class="lm-pj-title-block">
@@ -4512,7 +4575,6 @@
             <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
             <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
         `;
       },
     },
@@ -4587,14 +4649,35 @@
     flex-shrink: 0;
   }
 
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab {
-    border-radius: 6px;
-    border-color: rgba(237, 108, 158, 0.26);
-    background: rgba(237, 108, 158, 0.08);
-    color: var(--lm-accent);
+  /* Hide redundant pill filter chips — Pica uses native Manga Category Strip */
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-filter-chips {
+    display: none;
   }
 
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-tl-tab.is-active {
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat {
+    flex: 1;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(237, 108, 158, 0.24);
+    background: rgba(237, 108, 158, 0.08);
+    color: var(--lm-accent);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
@@ -4796,7 +4879,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-pica-topbar">
             <div class="lm-pica-brand">
@@ -4810,7 +4893,11 @@
               <span>共收录 <strong>${stats.totalChats}</strong> 本 · <strong>${formatCompactNumber(stats.totalMessages)}P</strong></span>
               <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
             </div>
-            ${buckets.length > 1 ? timelineHtml : ''}
+            <div class="lm-pica-cats">
+              <button type="button" class="lm-pica-cat ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">全部本子 (${stats.totalChats})</button>
+              <button type="button" class="lm-pica-cat ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">收藏 (${stats.pinnedCount})</button>
+              <button type="button" class="lm-pica-cat ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">长篇 (${stats.longCount})</button>
+            </div>
           </div>
         `;
       },
@@ -4952,28 +5039,40 @@
     border-radius: 2px;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="timeline"].is-tabs {
-    gap: 10px;
-    border-top: 1px solid var(--lm-line);
-    padding-top: 6px;
+  /* Inline Academic Citation-Style Mini Histogram */
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-spark {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 20px;
+    padding-bottom: 1px;
+    border-bottom: 1px solid var(--lm-line-strong);
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab {
-    height: 24px;
-    padding: 0 2px;
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar {
+    width: 6px;
+    height: 100%;
+    padding: 0;
     border: none;
-    border-radius: 0;
-    border-bottom: 2px solid transparent;
     background: transparent;
-    font-family: var(--lm-serif);
-    font-size: 12px;
-    color: var(--lm-muted);
+    display: inline-flex;
+    align-items: flex-end;
+    cursor: pointer;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-tl-tab.is-active {
-    background: transparent;
-    color: var(--lm-ink);
-    border-bottom-color: var(--lm-accent);
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar > span {
+    display: block;
+    width: 100%;
+    background: color-mix(in srgb, var(--lm-ink) 32%, transparent);
+    transition: background-color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar:hover > span {
+    background: var(--lm-nat-link);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar.is-active > span {
+    background: var(--lm-accent);
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
@@ -5129,8 +5228,15 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         const year = new Date().getFullYear();
+        const sparkHtml = buckets.length > 1
+          ? `<div class="lm-nat-spark" aria-label="发表分布">${buckets.map((b) => {
+            const pct = Math.max(20, Math.round(b.ratio * 100));
+            const isAct = state.timelineBucket === b.key;
+            return `<button type="button" class="lm-nat-bar ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} articles"><span style="height:${pct}%"></span></button>`;
+          }).join('')}</div>`
+          : '';
         return `
           <div class="lm-nat-strip">
             <span>NATURE PORTFOLIO · ARCHIVE</span>
@@ -5145,10 +5251,9 @@
               ${toolbarHtml}
             </div>
             <div class="lm-nat-metrics">
-              <span>Articles: ${stats.totalChats} · Citations (msg): ${formatCompactNumber(stats.totalMessages)}</span>
-              <span>Dataset: ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+              <span>Articles: ${stats.totalChats} · Citations: ${formatCompactNumber(stats.totalMessages)} · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+              ${sparkHtml}
             </div>
-            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -5500,7 +5605,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-ao3-bar">
             <div class="lm-ao3-brand">
@@ -5512,9 +5617,8 @@
           <div class="lm-ao3-heading">
             <div class="lm-ao3-heading-row">
               <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
-              <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+              <span style="font-size:11px;color:var(--lm-faint)">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
             </div>
-            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -6024,7 +6128,22 @@
         return;
       }
 
-      feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+      if (activeTheme?.groupByMonth && s.layout !== 'grid' && s.sort === 'recent') {
+        let lastMonth = '';
+        const htmlParts = [];
+        visible.forEach((item, idx) => {
+          const dayKey = LM.env.formatDayKey(item.timestamp);
+          const monthKey = dayKey ? dayKey.slice(0, 7).replace('-', ' · ') : '未归档';
+          if (monthKey !== lastMonth) {
+            lastMonth = monthKey;
+            htmlParts.push(`<div class="lm-month-divider"><span>${escapeHtml(monthKey)}</span></div>`);
+          }
+          htmlParts.push(renderCardHtml(item, idx, s));
+        });
+        feedEl.innerHTML = htmlParts.join('');
+      } else {
+        feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+      }
 
       if (s.editingFile) {
         const input = feedEl.querySelector('.lm-inline-input');

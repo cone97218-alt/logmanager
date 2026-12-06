@@ -5,7 +5,7 @@ LM.themes.paperJournal = {
   name: 'Paper Journal',
   description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
   icon: 'fa-solid fa-book-open',
-  timelineVariant: 'tabs',
+  groupByMonth: true,
   css: `
 #st-lm-root[data-lm-theme="paper-journal"] {
   --lm-radius-shell: 20px;
@@ -61,7 +61,7 @@ LM.themes.paperJournal = {
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-  padding: 14px 18px 0;
+  padding: 14px 18px 12px;
   border-bottom: 1px double var(--lm-line-strong);
   display: flex;
   flex-direction: column;
@@ -69,24 +69,25 @@ LM.themes.paperJournal = {
   flex-shrink: 0;
 }
 
-/* Notebook Index Divider Tabs + Hairline Underline Search */
-#st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="timeline"].is-tabs {
-  gap: 4px;
-  margin-top: 2px;
-}
-
-#st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab {
-  border-radius: 8px 8px 0 0;
-  border-bottom: none;
-  height: 27px;
+/* In-Feed Diary Month Chapter Dividers */
+#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 2px 2px;
   font-family: var(--lm-serif);
-  font-size: 11px;
-  background: var(--lm-recessed);
+  font-style: italic;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--lm-accent);
 }
 
-#st-lm-root[data-lm-theme="paper-journal"] .lm-tl-tab.is-active {
-  background: var(--lm-solid);
-  color: var(--lm-solid-ink);
+#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::before,
+#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--lm-line-strong) 0, var(--lm-line-strong) 3px, transparent 3px, transparent 7px);
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
@@ -168,7 +169,7 @@ LM.themes.paperJournal = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-pj-top">
           <div class="lm-pj-title-block">
@@ -181,7 +182,6 @@ LM.themes.paperJournal = {
           <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
           <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
-        ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
   },

@@ -80,18 +80,43 @@ LM.themes.phHub = {
   border-radius: 4px;
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab {
-  border-radius: 4px;
-  height: 26px;
-  background: var(--lm-recessed);
-  border: 1px solid var(--lm-line);
-  font-weight: 700;
+/* Video-Player "Most Replayed" Orange Heat Scrubber Bar */
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  padding: 2px 0 0;
+  border-bottom: 2px solid rgba(255, 144, 0, 0.25);
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-tl-tab.is-active {
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg {
+  flex: 1;
+  min-width: 8px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg > span {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, #ff9000 34%, var(--lm-recessed));
+  transition: height 0.22s var(--lm-ease), background-color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg:hover > span {
+  background: rgba(255, 144, 0, 0.72);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg.is-active > span {
   background: #ff9000;
-  color: #000000;
-  border-color: #ff9000;
+  box-shadow: 0 0 8px rgba(255, 144, 0, 0.55);
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -285,7 +310,14 @@ LM.themes.phHub = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+    renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      const scrubberHtml = buckets.length > 1
+        ? `<div class="lm-ph-scrubber" aria-label="热度进度条">${buckets.map((b) => {
+          const pct = Math.max(22, Math.round(b.ratio * 100));
+          const isAct = state.timelineBucket === b.key;
+          return `<button type="button" class="lm-ph-seg ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条"><span style="height:${pct}%"></span></button>`;
+        }).join('')}</div>`
+        : '';
       return `
         <div class="lm-ph-top">
           <div class="lm-ph-brand">
@@ -298,7 +330,7 @@ LM.themes.phHub = {
           <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
           <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
-        ${buckets.length > 1 ? timelineHtml : ''}
+        ${scrubberHtml}
       `;
     },
     renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {

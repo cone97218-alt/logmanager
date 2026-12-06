@@ -53,36 +53,61 @@ LM.themes.xTimeline = {
   background: var(--lm-bg);
 }
 
-/* Twitter/X Underline Date Tabs */
-#st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="timeline"].is-tabs {
-  gap: 2px;
-  margin: 4px -16px -12px;
-  padding: 0 12px;
+/* Hide redundant pill filter chips in controls — X uses native Profile Tabs in Hero */
+#st-lm-root[data-lm-theme="x-timeline"] .lm-filter-chips {
+  display: none;
+}
+
+/* Authentic Twitter/X Profile Tabs (Posts / Pinned / Long) */
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 6px -16px -12px;
   border-top: 1px solid var(--lm-line);
 }
 
-#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab {
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 0;
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
+  position: relative;
+  height: 40px;
   border: none;
-  border-bottom: 3px solid transparent;
   background: transparent;
-  font-family: var(--lm-sans);
-  font-size: 12px;
-  font-weight: 600;
   color: var(--lm-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab:hover {
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
   background: var(--lm-pill);
   color: var(--lm-ink);
 }
 
-#st-lm-root[data-lm-theme="x-timeline"] .lm-tl-tab.is-active {
-  background: transparent;
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
   color: var(--lm-ink);
-  border-bottom-color: var(--lm-x-blue);
+  font-weight: 700;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 52px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--lm-x-blue);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab-n {
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  opacity: 0.7;
 }
 
 #st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
@@ -360,7 +385,7 @@ LM.themes.xTimeline = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+    renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
       const avaSrc = ctx.avatarUrl || '';
       const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -385,7 +410,11 @@ LM.themes.xTimeline = {
             <span class="lm-x-verified">${icons.render('verified')}</span>
             <span class="lm-x-handle">${escapeHtml(handle)}</span>
           </div>
-          ${buckets.length > 1 ? timelineHtml : ''}
+          <div class="lm-x-tabs" role="tablist">
+            <button type="button" class="lm-x-tab ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span class="lm-x-tab-n">${stats.totalChats}</span></button>
+            <button type="button" class="lm-x-tab ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span class="lm-x-tab-n">${stats.pinnedCount}</span></button>
+            <button type="button" class="lm-x-tab ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Articles <span class="lm-x-tab-n">${stats.longCount}</span></button>
+          </div>
         </div>
       `;
     },
