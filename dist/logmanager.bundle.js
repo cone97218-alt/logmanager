@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.2.1+372f9fb92b
- * Built: 2026-12-06T15:27:22.487Z
+ * ST LogManager v1.3.0+ff7a2922bf
+ * Built: 2026-12-06T15:46:29.740Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.2.1",
-    BUILD_HASH: "372f9fb92b",
-    BUILD_TIME: "2026-12-06T15:27:22.487Z",
+    VERSION: "1.3.0",
+    BUILD_HASH: "ff7a2922bf",
+    BUILD_TIME: "2026-12-06T15:46:29.740Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1278,10 +1278,10 @@
 
   @supports (color: rgb(from #000 r g b / 1)) {
     #st-lm-root {
-      --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.96);
-      --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.95);
-      --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.88) 88%, var(--lm-ink) 3%);
-      --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.94) 84%, var(--lm-ink) 6%);
+      --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.99);
+      --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.97);
+      --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
+      --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.96) 84%, var(--lm-ink) 6%);
     }
   }
 
@@ -3246,6 +3246,942 @@
     },
   };
 
+  // === MODULE: themes/x-timeline.js ===
+  // Flagship Theme 3: X / Twitter Timeline — Authentic social profile banner + tweet-style archive feed
+  LM.themes = LM.themes || {};
+  LM.themes.xTimeline = {
+    id: 'x-timeline',
+    name: 'X Timeline',
+    description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
+    icon: 'fa-solid fa-hashtag',
+    css: `
+  #st-lm-root[data-lm-theme="x-timeline"] {
+    --lm-x-blue: #1d9bf0;
+    --lm-x-blue-soft: rgba(29, 155, 240, 0.14);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--lm-line);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-banner {
+    position: relative;
+    height: 82px;
+    background: linear-gradient(125deg, color-mix(in srgb, #1d9bf0 34%, var(--lm-recessed)), color-mix(in srgb, var(--lm-ink) 14%, var(--lm-recessed)));
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    opacity: 0.78;
+    filter: saturate(1.06);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-banner-tools {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    z-index: 2;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-profile {
+    position: relative;
+    padding: 0 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-ava-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-top: -28px;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-ava {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 3px solid var(--lm-card-solid);
+    background: var(--lm-recessed);
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-ava img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-name {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-verified {
+    color: var(--lm-x-blue);
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-handle {
+    font-size: 12px;
+    color: var(--lm-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-follow-stats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--lm-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-follow-stats strong {
+    color: var(--lm-ink);
+    font-weight: 700;
+    margin-right: 3px;
+  }
+
+  /* Tweet-Style Feed */
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="feed-scroll"] {
+    padding: 0 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="feed"]:not(.is-grid) {
+    gap: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid var(--lm-line);
+    background: transparent;
+    padding: 12px 16px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
+    background: color-mix(in srgb, var(--lm-ink) 3.5%, transparent);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="feed"].is-grid {
+    padding: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet {
+    display: flex;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-ava {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-ava img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-thread-line {
+    width: 2px;
+    flex: 1;
+    min-height: 12px;
+    border-radius: 99px;
+    background: var(--lm-x-blue);
+    opacity: 0.45;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-time {
+    font-size: 11px;
+    color: var(--lm-faint);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--lm-ink);
+    opacity: 0.86;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tweet-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 340px;
+    margin-top: 2px;
+    color: var(--lm-faint);
+    font-family: var(--lm-mono);
+    font-size: 11px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    background: transparent;
+    color: var(--lm-faint);
+    padding: 4px 6px;
+    margin-left: -6px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: color 0.16s ease, background-color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-action:hover,
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-action.is-active {
+    color: var(--lm-x-blue);
+    background: var(--lm-x-blue-soft);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="card"].is-pinned::before {
+    background: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-chip.is-active,
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-icon-btn.is-active {
+    background: var(--lm-x-blue);
+    border-color: var(--lm-x-blue);
+    color: #fff;
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+        const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
+        const avaSrc = ctx.avatarUrl || '';
+        const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
+        return `
+          <div class="lm-x-banner">
+            ${coverSrc ? `<img src="${escapeHtml(coverSrc)}" alt="">` : ''}
+            <div class="lm-x-banner-tools">${toolbarHtml}</div>
+          </div>
+          <div class="lm-x-profile">
+            <div class="lm-x-ava-row">
+              <div class="lm-x-ava">
+                ${avaSrc ? `<img src="${escapeHtml(avaSrc)}" alt="">` : icons.render(ctx.isGroup ? 'group' : 'character')}
+              </div>
+              <div class="lm-x-follow-stats">
+                <span><strong>${stats.totalChats}</strong>Posts</span>
+                <span><strong>${formatCompactNumber(stats.totalMessages)}</strong>Replies</span>
+                <span><strong>${escapeHtml(formatBytes(stats.totalBytes))}</strong></span>
+              </div>
+            </div>
+            <div class="lm-x-name-row">
+              <span class="lm-x-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-x-verified">${icons.render('verified')}</span>
+              <span class="lm-x-handle">${escapeHtml(handle)}</span>
+            </div>
+          </div>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+        const ctx = state.ctx;
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-x-tweet">
+              <div class="lm-x-tweet-left">
+                <div class="lm-x-tweet-ava">
+                  ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : icons.render('character')}
+                </div>
+                ${(isCurrent || isPinned) ? '<span class="lm-x-thread-line"></span>' : ''}
+              </div>
+              <div class="lm-x-tweet-body">
+                <div class="lm-x-tweet-head">
+                  <div class="lm-x-tweet-meta-row">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                    <span class="lm-x-tweet-time">· ${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
+                </div>
+                ${item.preview ? `<div class="lm-x-tweet-text">${escapeHtml(item.preview)}</div>` : ''}
+                <div class="lm-x-tweet-bar">
+                  <button type="button" class="lm-x-action" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="速览对话">${icons.render('messages')}<span>${item.messageCount}</span></button>
+                  <button type="button" class="lm-x-action ${isPinned ? 'is-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="置顶 / 书签">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</button>
+                  <button type="button" class="lm-x-action" data-action="rename" data-file="${escapeHtml(item.fileName)}" title="重命名">${icons.render('rename')}</button>
+                  <button type="button" class="lm-x-action" data-action="export-jsonl" data-file="${escapeHtml(item.fileName)}" title="导出 JSONL">${icons.render('import')}</button>
+                  <span style="font-size:10px;opacity:0.7">${escapeHtml(item.fileSizeStr)}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/ph-hub.js ===
+  // Flagship Theme 4: ChatHub (PH) — Iconic Pitch-Black & Amber-Orange Video Platform Aesthetic
+  LM.themes = LM.themes || {};
+  LM.themes.phHub = {
+    id: 'ph-hub',
+    name: 'ChatHub',
+    description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
+    icon: 'fa-solid fa-play',
+    css: `
+  #st-lm-root[data-lm-theme="ph-hub"] {
+    --lm-ink: #f5f5f5;
+    --lm-muted: #a3a3a3;
+    --lm-faint: #737373;
+    --lm-accent: #ff9000;
+    --lm-bg: #0b0b0b;
+    --lm-glass: #151515;
+    --lm-drawer-bg: #111111;
+    --lm-card: #161616;
+    --lm-card-solid: #0f0f0f;
+    --lm-card-hover: #1f1f1f;
+    --lm-recessed: #1c1c1c;
+    --lm-pill: rgba(255, 255, 255, 0.08);
+    --lm-pill-hover: rgba(255, 255, 255, 0.14);
+    --lm-line: rgba(255, 255, 255, 0.09);
+    --lm-line-strong: rgba(255, 144, 0, 0.36);
+    --lm-solid: #ff9000;
+    --lm-solid-ink: #000000;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="shell"] {
+    background: #0b0b0b;
+    border: 1px solid rgba(255, 144, 0, 0.25);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="hero"] {
+    padding: 12px 16px;
+    border-bottom: 2px solid #1f1f1f;
+    background: #000000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-word {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #ff9000;
+    color: #000000;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--lm-mono);
+    font-size: 11px;
+    color: #a3a3a3;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(255, 144, 0, 0.16);
+    color: #ff9000;
+    font-weight: 700;
+    font-size: 10px;
+  }
+
+  /* Video Card Style */
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"] {
+    padding: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #141414;
+    border: 1px solid #242424;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover {
+    border-color: rgba(255, 144, 0, 0.55);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"].is-pinned::before {
+    background: #ff9000;
+    z-index: 3;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
+    display: flex;
+    flex-direction: row;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-card-inner {
+    flex-direction: column;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+    position: relative;
+    width: 112px;
+    min-height: 82px;
+    flex-shrink: 0;
+    background: #050505;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-thumb {
+    width: 100%;
+    height: 92px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    opacity: 0.78;
+    transition: transform 0.35s var(--lm-ease), opacity 0.2s ease;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover .lm-ph-thumb img {
+    transform: scale(1.06);
+    opacity: 0.96;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-duration {
+    position: absolute;
+    right: 5px;
+    bottom: 6px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.86);
+    color: #fff;
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-hd {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #ff9000;
+    color: #000;
+    font-family: var(--lm-mono);
+    font-size: 8.5px;
+    font-weight: 900;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-progress > span {
+    display: block;
+    height: 100%;
+    background: #ff9000;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-info {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-channel {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #ff9000;
+  }
+
+  @media (max-width: 720px) {
+    #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+      width: 92px;
+    }
+    #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-word {
+      font-size: 16px;
+    }
+    #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-badge {
+      font-size: 13px;
+    }
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+        return `
+          <div class="lm-ph-top">
+            <div class="lm-ph-brand">
+              <span class="lm-ph-word" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-ph-badge">Hub</span>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-ph-subbar">
+            <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
+            <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+          </div>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+        const ctx = state.ctx;
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const pct = Math.min(100, Math.max(12, Math.round((item.messageCount / 120) * 100)));
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-ph-card-inner">
+              <div class="lm-ph-thumb">
+                ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+                ${isCurrent ? '<span class="lm-ph-hd">LIVE</span>' : (item.messageCount >= 50 ? '<span class="lm-ph-hd">4K</span>' : '')}
+                <span class="lm-ph-duration">${item.messageCount} MSG</span>
+                <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>
+              </div>
+              <div class="lm-ph-info">
+                <div class="lm-card-top">
+                  <div class="lm-card-title-wrap">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
+                </div>
+                ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+                <div class="lm-card-meta">
+                  <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
+                  <span>${escapeHtml(item.fileSizeStr)}</span>
+                  <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/cyber-deck.js ===
+  // Flagship Theme 5: Cyber Deck — Tactical Neural Archive HUD with neon cyan/crimson accents & indexed memory shards
+  LM.themes = LM.themes || {};
+  LM.themes.cyberDeck = {
+    id: 'cyber-deck',
+    name: 'Cyber Deck',
+    description: '赛博神经终端 · 荧光青/猩红 HUD · 记忆碎片编号索引',
+    icon: 'fa-solid fa-terminal',
+    css: `
+  #st-lm-root[data-lm-theme="cyber-deck"] {
+    --lm-ink: #e2f6ff;
+    --lm-muted: #7aa3b8;
+    --lm-faint: #4c6b7c;
+    --lm-accent: #00f0ff;
+    --lm-bg: #070b11;
+    --lm-glass: #0c131d;
+    --lm-drawer-bg: #090e16;
+    --lm-card: #0c131e;
+    --lm-card-solid: #080d14;
+    --lm-card-hover: #111c2b;
+    --lm-recessed: #0b111b;
+    --lm-pill: rgba(0, 240, 255, 0.08);
+    --lm-pill-hover: rgba(0, 240, 255, 0.16);
+    --lm-line: rgba(0, 240, 255, 0.16);
+    --lm-line-strong: rgba(0, 240, 255, 0.42);
+    --lm-solid: #00f0ff;
+    --lm-solid-ink: #041016;
+    --lm-radius-shell: 8px;
+    --lm-radius-card: 4px;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="shell"] {
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.025) 0px, rgba(0, 240, 255, 0.025) 1px, transparent 1px, transparent 3px),
+      #070b11;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    box-shadow: 0 0 36px rgba(0, 240, 255, 0.12), inset 0 0 24px rgba(0, 240, 255, 0.04);
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="hero"] {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.24);
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.08) 0%, transparent 55%, rgba(255, 42, 109, 0.07) 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-title-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-sys {
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    color: #00f0ff;
+    text-transform: uppercase;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-name {
+    font-family: var(--lm-mono);
+    font-size: 17px;
+    font-weight: 700;
+    color: #e2f6ff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: #7aa3b8;
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud strong {
+    color: #00f0ff;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud .lm-cy-warn {
+    color: #ff2a6d;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"] {
+    border-radius: 4px;
+    border-left: 3px solid rgba(0, 240, 255, 0.25);
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"].is-current {
+    border-left-color: #00f0ff;
+    box-shadow: inset 0 0 18px rgba(0, 240, 255, 0.08);
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"].is-pinned::before {
+    background: #ff2a6d;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-card-title {
+    font-family: var(--lm-mono);
+    font-size: 13px;
+  }
+
+  #st-lm-root[data-lm-theme="cyber-deck"] .lm-card-active-dot {
+    color: #00f0ff;
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        return `
+          <div class="lm-cy-top">
+            <div class="lm-cy-title-wrap">
+              <span class="lm-cy-sys">SYS://NEURAL_ARCHIVE // READY</span>
+              <span class="lm-cy-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-cy-hud">
+            <span>SHARDS: <strong>${String(stats.totalChats).padStart(2, '0')}</strong></span>
+            <span>PACKETS: <strong>${formatCompactNumber(stats.totalMessages)}</strong></span>
+            <span>MEM: <strong>${escapeHtml(formatBytes(stats.totalBytes))}</strong></span>
+            <span>PIN: <strong class="lm-cy-warn">${stats.pinnedCount}</strong></span>
+          </div>
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/paper-journal.js ===
+  // Flagship Theme 6: Paper Journal — Warm Cream Parchment, Espresso Serif Typography & Wax-Seal Crimson Accents
+  LM.themes = LM.themes || {};
+  LM.themes.paperJournal = {
+    id: 'paper-journal',
+    name: 'Paper Journal',
+    description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
+    icon: 'fa-solid fa-book-open',
+    css: `
+  #st-lm-root[data-lm-theme="paper-journal"] {
+    --lm-ink: #2c221b;
+    --lm-muted: #6c5b4c;
+    --lm-faint: #9b8876;
+    --lm-accent: #9e3a32;
+    --lm-bg: #f6f1e7;
+    --lm-glass: #fbf8f1;
+    --lm-drawer-bg: #f8f3e9;
+    --lm-card: #fcf9f2;
+    --lm-card-solid: #f6f1e7;
+    --lm-card-hover: #fffdf8;
+    --lm-recessed: #efe8da;
+    --lm-pill: rgba(44, 34, 27, 0.06);
+    --lm-pill-hover: rgba(44, 34, 27, 0.12);
+    --lm-line: rgba(44, 34, 27, 0.11);
+    --lm-line-strong: rgba(44, 34, 27, 0.24);
+    --lm-solid: #9e3a32;
+    --lm-solid-ink: #fdf9f3;
+    --lm-radius-shell: 22px;
+    --lm-radius-card: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="shell"] {
+    background:
+      radial-gradient(rgba(44, 34, 27, 0.055) 1px, transparent 0),
+      #f6f1e7;
+    background-size: 18px 18px;
+    border: 1px solid rgba(44, 34, 27, 0.18);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
+    padding: 14px 18px 12px;
+    border-bottom: 1px double rgba(44, 34, 27, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-title-block {
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-vol {
+    font-family: var(--lm-serif);
+    font-style: italic;
+    font-size: 11px;
+    color: #9e3a32;
+    letter-spacing: 0.04em;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-name {
+    font-family: var(--lm-serif);
+    font-size: 21px;
+    font-weight: 700;
+    color: #2c221b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-colophon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--lm-serif);
+    font-size: 11.5px;
+    color: #6c5b4c;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(44, 34, 27, 0.16);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="card"] {
+    box-shadow: 0 2px 8px -4px rgba(44, 34, 27, 0.14);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="card"].is-pinned::before {
+    background: #9e3a32;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-card-title {
+    font-family: var(--lm-serif);
+    font-size: 14px;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-card-preview {
+    font-family: var(--lm-serif);
+    font-style: italic;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-card-active-dot {
+    color: #9e3a32;
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        return `
+          <div class="lm-pj-top">
+            <div class="lm-pj-title-block">
+              <div class="lm-pj-vol">Chronicle · Vol. ${stats.totalChats}</div>
+              <div class="lm-pj-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</div>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-pj-colophon">
+            <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
+            <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
+          </div>
+        `;
+      },
+    },
+  };
+
   // === MODULE: ui/renderer.js ===
   // High-performance, mobile-first, icon-first UI Renderer & Interaction Controller
   LM.renderer = (() => {
@@ -3520,7 +4456,7 @@
       if (typeof activeTheme?.slots?.renderCard === 'function') {
         return activeTheme.slots.renderCard({
           item, idx, isCurrent, isPinned, isSelected, isEditing, isConfirmDel, isFocused, isPeeking,
-          escapeHtml, formatCompactDate, icons,
+          state: s, escapeHtml, formatCompactDate, icons,
         });
       }
 
@@ -4774,6 +5710,10 @@
     LM.themeEngine.initBase();
     LM.themeEngine.registerTheme(LM.themes.veilAtelier);
     LM.themeEngine.registerTheme(LM.themes.insLux);
+    LM.themeEngine.registerTheme(LM.themes.xTimeline);
+    LM.themeEngine.registerTheme(LM.themes.phHub);
+    LM.themeEngine.registerTheme(LM.themes.cyberDeck);
+    LM.themeEngine.registerTheme(LM.themes.paperJournal);
     LM.themeEngine.applyActiveTheme();
     LM.entryHook.mount();
 

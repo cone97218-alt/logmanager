@@ -1,0 +1,297 @@
+// Flagship Theme 4: ChatHub (PH) — Iconic Pitch-Black & Amber-Orange Video Platform Aesthetic
+LM.themes = LM.themes || {};
+LM.themes.phHub = {
+  id: 'ph-hub',
+  name: 'ChatHub',
+  description: '经典黑橙视频站风 · 缩略图进度条卡片 · 沉浸暗夜高对比',
+  icon: 'fa-solid fa-play',
+  css: `
+#st-lm-root[data-lm-theme="ph-hub"] {
+  --lm-ink: #f5f5f5;
+  --lm-muted: #a3a3a3;
+  --lm-faint: #737373;
+  --lm-accent: #ff9000;
+  --lm-bg: #0b0b0b;
+  --lm-glass: #151515;
+  --lm-drawer-bg: #111111;
+  --lm-card: #161616;
+  --lm-card-solid: #0f0f0f;
+  --lm-card-hover: #1f1f1f;
+  --lm-recessed: #1c1c1c;
+  --lm-pill: rgba(255, 255, 255, 0.08);
+  --lm-pill-hover: rgba(255, 255, 255, 0.14);
+  --lm-line: rgba(255, 255, 255, 0.09);
+  --lm-line-strong: rgba(255, 144, 0, 0.36);
+  --lm-solid: #ff9000;
+  --lm-solid-ink: #000000;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="shell"] {
+  background: #0b0b0b;
+  border: 1px solid rgba(255, 144, 0, 0.25);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="hero"] {
+  padding: 12px 16px;
+  border-bottom: 2px solid #1f1f1f;
+  background: #000000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-word {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #ff9000;
+  color: #000000;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--lm-mono);
+  font-size: 11px;
+  color: #a3a3a3;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 144, 0, 0.16);
+  color: #ff9000;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+/* Video Card Style */
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"] {
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #141414;
+  border: 1px solid #242424;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover {
+  border-color: rgba(255, 144, 0, 0.55);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"].is-pinned::before {
+  background: #ff9000;
+  z-index: 3;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-card-inner {
+  flex-direction: column;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+  position: relative;
+  width: 112px;
+  min-height: 82px;
+  flex-shrink: 0;
+  background: #050505;
+  overflow: hidden;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-thumb {
+  width: 100%;
+  height: 92px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  opacity: 0.78;
+  transition: transform 0.35s var(--lm-ease), opacity 0.2s ease;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="card"]:hover .lm-ph-thumb img {
+  transform: scale(1.06);
+  opacity: 0.96;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-duration {
+  position: absolute;
+  right: 5px;
+  bottom: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.86);
+  color: #fff;
+  font-family: var(--lm-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-hd {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #ff9000;
+  color: #000;
+  font-family: var(--lm-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-progress > span {
+  display: block;
+  height: 100%;
+  background: #ff9000;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-info {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ff9000;
+}
+
+@media (max-width: 720px) {
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+    width: 92px;
+  }
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-word {
+    font-size: 16px;
+  }
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-badge {
+    font-size: 13px;
+  }
+}
+`,
+  slots: {
+    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      return `
+        <div class="lm-ph-top">
+          <div class="lm-ph-brand">
+            <span class="lm-ph-word" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+            <span class="lm-ph-badge">Hub</span>
+          </div>
+          ${toolbarHtml}
+        </div>
+        <div class="lm-ph-subbar">
+          <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
+          <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+        </div>
+      `;
+    },
+    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+      const ctx = state.ctx;
+      const classes = [
+        isCurrent ? 'is-current' : '',
+        isPinned ? 'is-pinned' : '',
+        isSelected ? 'is-selected' : '',
+        isEditing ? 'is-editing' : '',
+        isFocused ? 'is-focused' : '',
+      ].filter(Boolean).join(' ');
+
+      const pct = Math.min(100, Math.max(12, Math.round((item.messageCount / 120) * 100)));
+      const titleHtml = isEditing
+        ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+        : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+      return `
+        <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+          <div class="lm-ph-card-inner">
+            <div class="lm-ph-thumb">
+              ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+              ${isCurrent ? '<span class="lm-ph-hd">LIVE</span>' : (item.messageCount >= 50 ? '<span class="lm-ph-hd">4K</span>' : '')}
+              <span class="lm-ph-duration">${item.messageCount} MSG</span>
+              <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>
+            </div>
+            <div class="lm-ph-info">
+              <div class="lm-card-top">
+                <div class="lm-card-title-wrap">
+                  ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                  ${titleHtml}
+                </div>
+                ${isEditing
+                  ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                  : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                }
+              </div>
+              ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+              <div class="lm-card-meta">
+                <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
+                <span>${escapeHtml(item.fileSizeStr)}</span>
+                <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    },
+  },
+};

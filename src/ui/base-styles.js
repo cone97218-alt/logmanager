@@ -55,10 +55,10 @@ LM.baseStyles = (() => {
 
 @supports (color: rgb(from #000 r g b / 1)) {
   #st-lm-root {
-    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.96);
-    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.95);
-    --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.88) 88%, var(--lm-ink) 3%);
-    --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.94) 84%, var(--lm-ink) 6%);
+    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.99);
+    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.97);
+    --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
+    --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.96) 84%, var(--lm-ink) 6%);
   }
 }
 

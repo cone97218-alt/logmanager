@@ -271,7 +271,7 @@ LM.renderer = (() => {
     if (typeof activeTheme?.slots?.renderCard === 'function') {
       return activeTheme.slots.renderCard({
         item, idx, isCurrent, isPinned, isSelected, isEditing, isConfirmDel, isFocused, isPeeking,
-        escapeHtml, formatCompactDate, icons,
+        state: s, escapeHtml, formatCompactDate, icons,
       });
     }
 
