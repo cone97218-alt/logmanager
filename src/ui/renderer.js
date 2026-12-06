@@ -75,7 +75,7 @@ LM.renderer = (() => {
         <div data-lm-part="studio-slot"></div>
         <div data-lm-part="dropzone">
           ${icons.render('uploadCloud')}
-          <span>松开以导入 .jsonl / .json 聊天记录</span>
+          <span>松开以导入聊天文件</span>
         </div>
         <input type="file" id="st-lm-file-input" accept=".json,.jsonl" multiple style="display:none">
       </div>
@@ -224,9 +224,9 @@ LM.renderer = (() => {
     el.innerHTML = `
       <div class="lm-search-box">
         <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
-        <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '全文检索所有聊天正文…' : '极速筛选文件名与预览…'}" autocomplete="off" spellcheck="false">
+        <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部聊天正文…' : '搜索聊天记录…'}" autocomplete="off" spellcheck="false">
         ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>` : ''}
-        <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：全文深度检索（点击切回极速本地过滤）' : '切换全文深度检索（搜索全部历史正文）'}" aria-label="切换全文深度检索">${icons.render('deepSearch')}</button>
+        <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：正文搜索（点击切回标题搜索）' : '切换为正文搜索'}" aria-label="切换正文搜索">${icons.render('deepSearch')}</button>
       </div>
 
       <div class="lm-controls-right">
@@ -538,7 +538,7 @@ LM.renderer = (() => {
           </div>
         </div>
         <div class="lm-studio-body">
-          <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="筛选备份文件名…">
+          <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="搜索备份…">
           <div class="lm-backup-list">${listHtml}</div>
         </div>
       </aside>
