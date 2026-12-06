@@ -553,7 +553,8 @@ LM.renderer = (() => {
     const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
     if (!slot) return;
     const s = store.state;
-    const shouldShow = Boolean(s.peekFile) || s.layout === 'split';
+    const isMobile = host.innerWidth <= 720;
+    const shouldShow = Boolean(s.peekFile) || (s.layout === 'split' && !isMobile);
     if (!shouldShow) {
       slot.innerHTML = '';
       return;
@@ -1050,13 +1051,17 @@ LM.renderer = (() => {
           }
           case 'layout': {
             const nextLayout = btn.dataset.layout;
+            const isMobile = host.innerWidth <= 720;
+            const nextPeek = nextLayout === 'split'
+              ? (isMobile ? null : (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null))
+              : s.peekFile;
             store.update({
               layout: nextLayout,
-              peekFile: nextLayout === 'split' ? (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null) : s.peekFile,
+              peekFile: nextPeek,
               peekIsBackup: false,
             }, 'layout');
-            if (nextLayout === 'split' && store.state.peekFile && !store.state.peekData) {
-              void openPeek(store.state.peekFile);
+            if (nextLayout === 'split' && !isMobile && nextPeek && !store.state.peekData) {
+              void openPeek(nextPeek);
             }
             break;
           }
@@ -1122,9 +1127,16 @@ LM.renderer = (() => {
           case 'peek':
             void openPeek(file);
             break;
-          case 'close-peek':
-            store.update({ peekFile: null, peekData: null, peekIsBackup: false, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
+          case 'close-peek': {
+            const isMobile = host.innerWidth <= 720;
+            store.update({
+              peekFile: null,
+              peekData: null,
+              peekIsBackup: false,
+              layout: (!isMobile && s.layout === 'split') ? 'list' : s.layout,
+            }, 'peek');
             break;
+          }
           case 'open-peeked':
             close();
             await bridge.openChat(s.ctx, file);
@@ -1207,9 +1219,16 @@ LM.renderer = (() => {
           return;
         }
 
-        if (s.layout === 'split' && s.peekFile !== fileName) {
-          void openPeek(fileName);
-          return;
+        if (s.layout === 'split') {
+          if (s.peekFile !== fileName) {
+            void openPeek(fileName);
+            return;
+          }
+          // In split/preview mode on mobile, tapping a card always opens preview (load via ↗ inside preview)
+          if (host.innerWidth <= 720) {
+            void openPeek(fileName);
+            return;
+          }
         }
 
         close();

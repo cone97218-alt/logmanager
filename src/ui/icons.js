@@ -2,7 +2,7 @@
 LM.icons = (() => {
   const MAP = {
     // Primary toolbar actions
-    newChat: 'fa-regular fa-pen-to-square',
+    newChat: 'fa-solid fa-plus',
     import: 'fa-solid fa-arrow-up-from-bracket',
     backups: 'fa-solid fa-clock-rotate-left',
     batch: 'fa-regular fa-square-check',

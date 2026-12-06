@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.2.0+88204b9a63
- * Built: 2026-12-06T15:20:41.801Z
+ * ST LogManager v1.2.1+372f9fb92b
+ * Built: 2026-12-06T15:27:22.487Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.2.0",
-    BUILD_HASH: "88204b9a63",
-    BUILD_TIME: "2026-12-06T15:20:41.801Z",
+    VERSION: "1.2.1",
+    BUILD_HASH: "372f9fb92b",
+    BUILD_TIME: "2026-12-06T15:27:22.487Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -198,7 +198,7 @@
   LM.icons = (() => {
     const MAP = {
       // Primary toolbar actions
-      newChat: 'fa-regular fa-pen-to-square',
+      newChat: 'fa-solid fa-plus',
       import: 'fa-solid fa-arrow-up-from-bracket',
       backups: 'fa-solid fa-clock-rotate-left',
       batch: 'fa-regular fa-square-check',
@@ -3802,7 +3802,8 @@
       const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
       if (!slot) return;
       const s = store.state;
-      const shouldShow = Boolean(s.peekFile) || s.layout === 'split';
+      const isMobile = host.innerWidth <= 720;
+      const shouldShow = Boolean(s.peekFile) || (s.layout === 'split' && !isMobile);
       if (!shouldShow) {
         slot.innerHTML = '';
         return;
@@ -4299,13 +4300,17 @@
             }
             case 'layout': {
               const nextLayout = btn.dataset.layout;
+              const isMobile = host.innerWidth <= 720;
+              const nextPeek = nextLayout === 'split'
+                ? (isMobile ? null : (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null))
+                : s.peekFile;
               store.update({
                 layout: nextLayout,
-                peekFile: nextLayout === 'split' ? (s.peekFile || s.ctx.currentChat || store.getVisibleItems()[0]?.fileName || null) : s.peekFile,
+                peekFile: nextPeek,
                 peekIsBackup: false,
               }, 'layout');
-              if (nextLayout === 'split' && store.state.peekFile && !store.state.peekData) {
-                void openPeek(store.state.peekFile);
+              if (nextLayout === 'split' && !isMobile && nextPeek && !store.state.peekData) {
+                void openPeek(nextPeek);
               }
               break;
             }
@@ -4371,9 +4376,16 @@
             case 'peek':
               void openPeek(file);
               break;
-            case 'close-peek':
-              store.update({ peekFile: null, peekData: null, peekIsBackup: false, layout: s.layout === 'split' ? 'list' : s.layout }, 'peek');
+            case 'close-peek': {
+              const isMobile = host.innerWidth <= 720;
+              store.update({
+                peekFile: null,
+                peekData: null,
+                peekIsBackup: false,
+                layout: (!isMobile && s.layout === 'split') ? 'list' : s.layout,
+              }, 'peek');
               break;
+            }
             case 'open-peeked':
               close();
               await bridge.openChat(s.ctx, file);
@@ -4456,9 +4468,16 @@
             return;
           }
 
-          if (s.layout === 'split' && s.peekFile !== fileName) {
-            void openPeek(fileName);
-            return;
+          if (s.layout === 'split') {
+            if (s.peekFile !== fileName) {
+              void openPeek(fileName);
+              return;
+            }
+            // In split/preview mode on mobile, tapping a card always opens preview (load via ↗ inside preview)
+            if (host.innerWidth <= 720) {
+              void openPeek(fileName);
+              return;
+            }
           }
 
           close();
