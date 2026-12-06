@@ -12,8 +12,10 @@
   LM.themeEngine.registerTheme(LM.themes.insLux);
   LM.themeEngine.registerTheme(LM.themes.xTimeline);
   LM.themeEngine.registerTheme(LM.themes.phHub);
-  LM.themeEngine.registerTheme(LM.themes.cyberDeck);
   LM.themeEngine.registerTheme(LM.themes.paperJournal);
+  LM.themeEngine.registerTheme(LM.themes.picaComic);
+  LM.themeEngine.registerTheme(LM.themes.natureJournal);
+  LM.themeEngine.registerTheme(LM.themes.ao3Archive);
   LM.themeEngine.applyActiveTheme();
   LM.entryHook.mount();
 

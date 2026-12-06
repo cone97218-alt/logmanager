@@ -1,0 +1,320 @@
+// Flagship Theme: AO3 Archive — Iconic Archive of Our Own Brick-Red Header + Work Blurb + 2x2 Rating Matrix
+LM.themes = LM.themes || {};
+LM.themes.ao3Archive = {
+  id: 'ao3-archive',
+  name: 'AO3 Archive',
+  description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
+  icon: 'fa-solid fa-feather-pointed',
+  css: `
+#st-lm-root[data-lm-theme="ao3-archive"] {
+  --lm-ink: #2a2a2a;
+  --lm-muted: #595959;
+  --lm-faint: #777777;
+  --lm-accent: #990000;
+  --lm-bg: #ffffff;
+  --lm-glass: #f6f6f6;
+  --lm-drawer-bg: #ffffff;
+  --lm-card: #ffffff;
+  --lm-card-solid: #ffffff;
+  --lm-card-hover: #fcfafa;
+  --lm-recessed: #f2f2f2;
+  --lm-pill: rgba(153, 0, 0, 0.08);
+  --lm-pill-hover: rgba(153, 0, 0, 0.14);
+  --lm-line: #d4d4d4;
+  --lm-line-strong: #990000;
+  --lm-solid: #990000;
+  --lm-solid-ink: #ffffff;
+  --lm-radius-shell: 6px;
+  --lm-radius-card: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="shell"] {
+  background: #ffffff;
+  border: 1px solid #cccccc;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="hero"] {
+  padding: 0;
+  border-bottom: 1px solid #cccccc;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #990000;
+  color: #ffffff;
+  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.18);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar [data-lm-part="toolbar"] {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar .lm-icon-btn {
+  color: #ffffff;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar .lm-icon-btn.is-active {
+  background: #ffffff;
+  color: #990000;
+  border-color: #ffffff;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-logo {
+  font-family: var(--lm-serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sub {
+  font-family: var(--lm-serif);
+  font-size: 11px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
+  padding: 9px 16px 10px;
+  background: #f4f4f4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--lm-serif);
+  font-size: 13px;
+  color: #2a2a2a;
+}
+
+/* AO3 Work Blurb Card */
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
+  padding: 12px 14px;
+  border-radius: 3px;
+  background: #ffffff;
+  border: 1px solid #cccccc;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"]:hover {
+  border-color: #990000;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Iconic AO3 2x2 Four-Square Rating / Category / Warning / Complete Matrix */
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, 16px);
+  grid-template-rows: repeat(2, 16px);
+  gap: 2px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-rating { background: #990000; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-cat { background: #2c6e9b; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-warn { background: #d17a17; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-done { background: #2f7d32; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-wip { background: #b54545; }
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
+  font-family: var(--lm-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #990000;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
+  font-size: 11.5px;
+  color: #595959;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #2a2a2a;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag {
+  border-bottom: 1px dotted #999999;
+  padding-bottom: 1px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
+  font-weight: 700;
+  background: #eeeeee;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border-bottom: none;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
+  font-family: var(--lm-serif);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #333333;
+  border-left: 2px solid #e0e0e0;
+  padding-left: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #595959;
+  padding-top: 4px;
+  border-top: 1px solid #eeeeee;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
+  display: inline;
+  color: #777777;
+  margin-right: 3px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
+  display: inline;
+  margin: 0;
+  font-weight: 600;
+  color: #2a2a2a;
+  font-variant-numeric: tabular-nums;
+}
+`,
+  slots: {
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      return `
+        <div class="lm-ao3-bar">
+          <div class="lm-ao3-brand">
+            <span class="lm-ao3-logo" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+            <span class="lm-ao3-sub">Archive of Our Own</span>
+          </div>
+          ${toolbarHtml}
+        </div>
+        <div class="lm-ao3-heading">
+          <div class="lm-ao3-heading-row">
+            <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
+            <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+          </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
+        </div>
+      `;
+    },
+    renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+      const ctx = state.ctx;
+      const classes = [
+        isCurrent ? 'is-current' : '',
+        isPinned ? 'is-pinned' : '',
+        isSelected ? 'is-selected' : '',
+        isEditing ? 'is-editing' : '',
+        isFocused ? 'is-focused' : '',
+      ].filter(Boolean).join(' ');
+
+      const titleHtml = isEditing
+        ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+        : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+      return `
+        <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+          <div class="lm-ao3-header">
+            <div class="lm-ao3-matrix" aria-hidden="true">
+              <span class="lm-ao3-sq is-rating">${item.messageCount >= 50 ? 'E' : 'T'}</span>
+              <span class="lm-ao3-sq is-cat"><i class="fa-solid fa-heart"></i></span>
+              <span class="lm-ao3-sq is-warn">${isPinned ? '!' : '—'}</span>
+              <span class="lm-ao3-sq ${isCurrent ? 'is-wip' : 'is-done'}"><i class="fa-solid ${isCurrent ? 'fa-pen' : 'fa-check'}"></i></span>
+            </div>
+            <div class="lm-ao3-title-col">
+              <div class="lm-card-top">
+                <div class="lm-card-title-wrap">
+                  ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                  ${titleHtml}
+                </div>
+                ${isEditing
+                  ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                  : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                }
+              </div>
+              <div class="lm-ao3-byline">by <strong>${escapeHtml(ctx.name)}</strong></div>
+            </div>
+          </div>
+
+          <div class="lm-ao3-tags">
+            ${isCurrent ? '<span class="lm-ao3-tag is-strong">Current Session</span>' : ''}
+            ${isPinned ? '<span class="lm-ao3-tag is-strong">Bookmarked</span>' : ''}
+            ${item.messageCount >= 50 ? '<span class="lm-ao3-tag">Longfic</span>' : '<span class="lm-ao3-tag">One-Shot</span>'}
+            <span class="lm-ao3-tag">${escapeHtml(item.fileSizeStr)}</span>
+          </div>
+
+          ${item.preview ? `<div class="lm-ao3-summary">${escapeHtml(item.preview)}</div>` : ''}
+
+          <dl class="lm-ao3-stats">
+            <span><dt>Msgs:</dt><dd>${item.messageCount}</dd></span>
+            <span><dt>Chapters:</dt><dd>${isCurrent ? '1/?' : '1/1'}</dd></span>
+            <span><dt>Updated:</dt><dd>${escapeHtml(formatCompactDate(item.timestamp))}</dd></span>
+          </dl>
+        </article>
+      `;
+    },
+  },
+};

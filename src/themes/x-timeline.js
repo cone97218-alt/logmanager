@@ -286,7 +286,7 @@ LM.themes.xTimeline = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
       const avaSrc = ctx.avatarUrl || '';
       const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -311,6 +311,7 @@ LM.themes.xTimeline = {
             <span class="lm-x-verified">${icons.render('verified')}</span>
             <span class="lm-x-handle">${escapeHtml(handle)}</span>
           </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },

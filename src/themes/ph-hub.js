@@ -232,7 +232,7 @@ LM.themes.phHub = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       return `
         <div class="lm-ph-top">
           <div class="lm-ph-brand">
@@ -245,6 +245,7 @@ LM.themes.phHub = {
           <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
           <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
+        ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
     renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {

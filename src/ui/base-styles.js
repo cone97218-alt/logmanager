@@ -238,6 +238,69 @@ LM.baseStyles = (() => {
   transform: rotate(180deg);
 }
 
+/* Universal Shared Compact Timeline Strip (themed via --lm-accent / --lm-solid across all themes) */
+#st-lm-root [data-lm-part="timeline"] {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--lm-recessed);
+  border: 1px solid var(--lm-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+#st-lm-root [data-lm-part="timeline"]::-webkit-scrollbar {
+  display: none;
+}
+
+#st-lm-root .lm-pulse-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 32px;
+  min-width: 18px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-pulse-bar {
+  width: 5px;
+  min-height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
+  transition: height 0.26s var(--lm-ease), background-color 0.16s ease, transform 0.16s ease;
+}
+
+#st-lm-root .lm-pulse-btn:hover .lm-pulse-bar {
+  background: color-mix(in srgb, var(--lm-accent) 72%, var(--lm-ink));
+  transform: scaleX(1.25);
+}
+
+#st-lm-root .lm-pulse-btn.is-active .lm-pulse-bar {
+  background: var(--lm-solid);
+  transform: scaleX(1.3);
+}
+
+#st-lm-root .lm-pulse-lbl {
+  font-family: var(--lm-mono);
+  font-size: 8.5px;
+  color: var(--lm-faint);
+  line-height: 1;
+}
+
+#st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
+  color: var(--lm-ink);
+  font-weight: 700;
+}
+
 /* Controls Row */
 #st-lm-root [data-lm-part="controls"] {
   display: flex;

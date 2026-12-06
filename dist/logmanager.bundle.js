@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.6+45568b1e51
- * Built: 2026-12-06T16:39:24.331Z
+ * ST LogManager v1.4.0+cd615d2f89
+ * Built: 2026-12-06T16:44:52.867Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.6",
-    BUILD_HASH: "45568b1e51",
-    BUILD_TIME: "2026-12-06T16:39:24.331Z",
+    VERSION: "1.4.0",
+    BUILD_HASH: "cd615d2f89",
+    BUILD_TIME: "2026-12-06T16:44:52.867Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1480,6 +1480,69 @@
 
   #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
     transform: rotate(180deg);
+  }
+
+  /* Universal Shared Compact Timeline Strip (themed via --lm-accent / --lm-solid across all themes) */
+  #st-lm-root [data-lm-part="timeline"] {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  #st-lm-root [data-lm-part="timeline"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  #st-lm-root .lm-pulse-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    height: 32px;
+    min-width: 18px;
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-pulse-bar {
+    width: 5px;
+    min-height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
+    transition: height 0.26s var(--lm-ease), background-color 0.16s ease, transform 0.16s ease;
+  }
+
+  #st-lm-root .lm-pulse-btn:hover .lm-pulse-bar {
+    background: color-mix(in srgb, var(--lm-accent) 72%, var(--lm-ink));
+    transform: scaleX(1.25);
+  }
+
+  #st-lm-root .lm-pulse-btn.is-active .lm-pulse-bar {
+    background: var(--lm-solid);
+    transform: scaleX(1.3);
+  }
+
+  #st-lm-root .lm-pulse-lbl {
+    font-family: var(--lm-mono);
+    font-size: 8.5px;
+    color: var(--lm-faint);
+    line-height: 1;
+  }
+
+  #st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
+    color: var(--lm-ink);
+    font-weight: 700;
   }
 
   /* Controls Row */
@@ -3628,7 +3691,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
         const avaSrc = ctx.avatarUrl || '';
         const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -3653,6 +3716,7 @@
               <span class="lm-x-verified">${icons.render('verified')}</span>
               <span class="lm-x-handle">${escapeHtml(handle)}</span>
             </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -3942,7 +4006,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         return `
           <div class="lm-ph-top">
             <div class="lm-ph-brand">
@@ -3955,6 +4019,7 @@
             <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
             <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         `;
       },
       renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
@@ -4001,150 +4066,6 @@
               </div>
             </div>
           </article>
-        `;
-      },
-    },
-  };
-
-  // === MODULE: themes/cyber-deck.js ===
-  // Flagship Theme 5: Cyber Deck — Tactical Neural Archive HUD with neon cyan/crimson accents & indexed memory shards
-  LM.themes = LM.themes || {};
-  LM.themes.cyberDeck = {
-    id: 'cyber-deck',
-    name: 'Cyber Deck',
-    description: '赛博神经终端 · 荧光青/猩红 HUD · 记忆碎片编号索引',
-    icon: 'fa-solid fa-terminal',
-    css: `
-  #st-lm-root[data-lm-theme="cyber-deck"] {
-    --lm-ink: #e2f6ff;
-    --lm-muted: #7aa3b8;
-    --lm-faint: #4c6b7c;
-    --lm-accent: #00f0ff;
-    --lm-bg: #070b11;
-    --lm-glass: #0c131d;
-    --lm-drawer-bg: #090e16;
-    --lm-card: #0c131e;
-    --lm-card-solid: #080d14;
-    --lm-card-hover: #111c2b;
-    --lm-recessed: #0b111b;
-    --lm-pill: rgba(0, 240, 255, 0.08);
-    --lm-pill-hover: rgba(0, 240, 255, 0.16);
-    --lm-line: rgba(0, 240, 255, 0.16);
-    --lm-line-strong: rgba(0, 240, 255, 0.42);
-    --lm-solid: #00f0ff;
-    --lm-solid-ink: #041016;
-    --lm-radius-shell: 8px;
-    --lm-radius-card: 4px;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="shell"] {
-    background:
-      repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.025) 0px, rgba(0, 240, 255, 0.025) 1px, transparent 1px, transparent 3px),
-      #070b11;
-    border: 1px solid rgba(0, 240, 255, 0.35);
-    box-shadow: 0 0 36px rgba(0, 240, 255, 0.12), inset 0 0 24px rgba(0, 240, 255, 0.04);
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="hero"] {
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(0, 240, 255, 0.24);
-    background: linear-gradient(90deg, rgba(0, 240, 255, 0.08) 0%, transparent 55%, rgba(255, 42, 109, 0.07) 100%);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-title-wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-sys {
-    font-family: var(--lm-mono);
-    font-size: 9.5px;
-    letter-spacing: 0.14em;
-    color: #00f0ff;
-    text-transform: uppercase;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-name {
-    font-family: var(--lm-mono);
-    font-size: 17px;
-    font-weight: 700;
-    color: #e2f6ff;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-family: var(--lm-mono);
-    font-size: 10.5px;
-    color: #7aa3b8;
-    flex-wrap: wrap;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud strong {
-    color: #00f0ff;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-cy-hud .lm-cy-warn {
-    color: #ff2a6d;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"] {
-    border-radius: 4px;
-    border-left: 3px solid rgba(0, 240, 255, 0.25);
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"].is-current {
-    border-left-color: #00f0ff;
-    box-shadow: inset 0 0 18px rgba(0, 240, 255, 0.08);
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] [data-lm-part="card"].is-pinned::before {
-    background: #ff2a6d;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-card-title {
-    font-family: var(--lm-mono);
-    font-size: 13px;
-  }
-
-  #st-lm-root[data-lm-theme="cyber-deck"] .lm-card-active-dot {
-    color: #00f0ff;
-  }
-  `,
-    slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
-        return `
-          <div class="lm-cy-top">
-            <div class="lm-cy-title-wrap">
-              <span class="lm-cy-sys">SYS://NEURAL_ARCHIVE // READY</span>
-              <span class="lm-cy-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
-            </div>
-            ${toolbarHtml}
-          </div>
-          <div class="lm-cy-hud">
-            <span>SHARDS: <strong>${String(stats.totalChats).padStart(2, '0')}</strong></span>
-            <span>PACKETS: <strong>${formatCompactNumber(stats.totalMessages)}</strong></span>
-            <span>MEM: <strong>${escapeHtml(formatBytes(stats.totalBytes))}</strong></span>
-            <span>PIN: <strong class="lm-cy-warn">${stats.pinnedCount}</strong></span>
-          </div>
         `;
       },
     },
@@ -4263,7 +4184,7 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-pj-top">
             <div class="lm-pj-title-block">
@@ -4276,6 +4197,909 @@
             <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
             <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/pica-comic.js ===
+  // Flagship Theme: Pica Comic — Iconic PicACG Pink & White Manga Reader Aesthetic
+  LM.themes = LM.themes || {};
+  LM.themes.picaComic = {
+    id: 'pica-comic',
+    name: 'Pica Comic',
+    description: '仿哔咔漫画站 · 粉白二次元本子库 · 竖版封面与页数标签',
+    icon: 'fa-solid fa-heart',
+    css: `
+  #st-lm-root[data-lm-theme="pica-comic"] {
+    --lm-ink: #262228;
+    --lm-muted: #6e6472;
+    --lm-faint: #9d92a3;
+    --lm-accent: #ed6c9e;
+    --lm-bg: #f6f4f7;
+    --lm-glass: #ffffff;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #f6f4f7;
+    --lm-card-hover: #fff8fb;
+    --lm-recessed: #f0ebf2;
+    --lm-pill: rgba(237, 108, 158, 0.1);
+    --lm-pill-hover: rgba(237, 108, 158, 0.18);
+    --lm-line: rgba(38, 34, 40, 0.08);
+    --lm-line-strong: rgba(237, 108, 158, 0.35);
+    --lm-solid: #ed6c9e;
+    --lm-solid-ink: #ffffff;
+    --lm-radius-shell: 22px;
+    --lm-radius-card: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="shell"] {
+    background: #f6f4f7;
+    border: 1px solid rgba(237, 108, 158, 0.25);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="hero"] {
+    padding: 0;
+    border-bottom: 1px solid var(--lm-line);
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #f27aa9 0%, #e85c93 100%);
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar [data-lm-part="toolbar"] {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.32);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar .lm-icon-btn {
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-topbar .lm-icon-btn.is-active {
+    background: #ffffff;
+    color: #e85c93;
+    border-color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-name {
+    font-size: 17px;
+    font-weight: 800;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-sub {
+    padding: 8px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #6e6472;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats strong {
+    color: #e85c93;
+    font-weight: 700;
+  }
+
+  /* Manga List Card */
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"] {
+    padding: 10px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid rgba(38, 34, 40, 0.07);
+    box-shadow: 0 2px 8px -4px rgba(232, 92, 147, 0.12);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="card"]:hover {
+    border-color: rgba(237, 108, 158, 0.45);
+    background: #fff9fc;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-card {
+    display: flex;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="feed"].is-grid .lm-pica-card {
+    flex-direction: column;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cover {
+    position: relative;
+    width: 72px;
+    height: 96px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #f0ebf2;
+    border: 1px solid rgba(237, 108, 158, 0.2);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="feed"].is-grid .lm-pica-cover {
+    width: 100%;
+    height: 116px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+    display: block;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-ribbon {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #e85c93;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-pages {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(38, 34, 40, 0.78);
+    color: #ffffff;
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-author {
+    font-size: 11px;
+    font-weight: 600;
+    color: #e85c93;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(237, 108, 158, 0.12);
+    color: #d44d82;
+    font-size: 9.5px;
+    font-weight: 600;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    color: #9d92a3;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-heart {
+    color: #ed6c9e;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        return `
+          <div class="lm-pica-topbar">
+            <div class="lm-pica-brand">
+              <span class="lm-pica-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-pica-pill">PicACG</span>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-pica-sub">
+            <div class="lm-pica-stats">
+              <span>共收录 <strong>${stats.totalChats}</strong> 本 · <strong>${formatCompactNumber(stats.totalMessages)}P</strong></span>
+              <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
+          </div>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+        const ctx = state.ctx;
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        const tags = [];
+        if (isCurrent) tags.push('正在看');
+        if (isPinned) tags.push('收藏置顶');
+        if (item.messageCount >= 50) tags.push('长篇');
+        tags.push(item.fileSizeStr);
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-pica-card">
+              <div class="lm-pica-cover">
+                ${ctx.avatarUrl ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">` : ''}
+                ${isCurrent ? '<span class="lm-pica-ribbon">连载中</span>' : (item.messageCount >= 50 ? '<span class="lm-pica-ribbon">完结</span>' : '')}
+                <span class="lm-pica-pages">${item.messageCount}P</span>
+              </div>
+              <div class="lm-pica-info">
+                <div class="lm-card-top">
+                  <div class="lm-card-title-wrap">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
+                </div>
+                <div class="lm-pica-author">${escapeHtml(ctx.name)}</div>
+                ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+                <div class="lm-pica-tags">${tags.map((t) => `<span class="lm-pica-tag">${escapeHtml(t)}</span>`).join('')}</div>
+                <div class="lm-pica-foot">
+                  <span class="lm-pica-heart"><i class="fa-fw fa-solid fa-heart" aria-hidden="true"></i>${item.messageCount}</span>
+                  <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/nature-journal.js ===
+  // Flagship Theme: Nature Journal — Iconic Academic Journal Aesthetic (Clean White, Serif Masthead, Crimson & Scholar Blue)
+  LM.themes = LM.themes || {};
+  LM.themes.natureJournal = {
+    id: 'nature-journal',
+    name: 'Nature',
+    description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
+    icon: 'fa-solid fa-graduation-cap',
+    css: `
+  #st-lm-root[data-lm-theme="nature-journal"] {
+    --lm-ink: #1a1a1a;
+    --lm-muted: #555555;
+    --lm-faint: #767676;
+    --lm-accent: #c41230;
+    --lm-bg: #ffffff;
+    --lm-glass: #f8f8f8;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #ffffff;
+    --lm-card-hover: #fafafa;
+    --lm-recessed: #f3f3f3;
+    --lm-pill: rgba(26, 26, 26, 0.06);
+    --lm-pill-hover: rgba(26, 26, 26, 0.12);
+    --lm-line: #e2e2e2;
+    --lm-line-strong: #1a1a1a;
+    --lm-solid: #1a1a1a;
+    --lm-solid-ink: #ffffff;
+    --lm-radius-shell: 6px;
+    --lm-radius-card: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="shell"] {
+    background: #ffffff;
+    border: 1px solid #d4d4d4;
+    border-top: 4px solid #c41230;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="hero"] {
+    padding: 0;
+    border-bottom: 2px solid #1a1a1a;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 18px;
+    background: #1a1a1a;
+    color: #e5e5e5;
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-main {
+    padding: 12px 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-masthead {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
+    font-family: var(--lm-serif);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: #1a1a1a;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-subject {
+    font-family: var(--lm-serif);
+    font-size: 14px;
+    color: #555555;
+    border-left: 1px solid #cccccc;
+    padding-left: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-metrics {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: #555555;
+    flex-wrap: wrap;
+  }
+
+  /* Academic Paper Feed */
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) {
+    gap: 0;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid #e2e2e2;
+    padding: 14px 4px;
+    background: transparent;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"]:hover {
+    background: #fafafa;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"].is-pinned::before {
+    background: #c41230;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--lm-sans);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #555555;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-red {
+    color: #c41230;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-kicker .is-open {
+    color: #006699;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-title {
+    font-family: var(--lm-serif);
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #1a1a1a;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="card"]:hover .lm-card-title {
+    color: #006699;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-card-preview {
+    font-family: var(--lm-sans);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #444444;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-cite {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: #666666;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-authors {
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+
+  @media (max-width: 720px) {
+    #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-main {
+      padding: 10px 12px;
+    }
+    #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
+      font-size: 21px;
+    }
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        const year = new Date().getFullYear();
+        return `
+          <div class="lm-nat-strip">
+            <span>NATURE PORTFOLIO · ARCHIVE</span>
+            <span>VOL. ${year} · ${stats.totalChats} ARTICLES</span>
+          </div>
+          <div class="lm-nat-main">
+            <div class="lm-nat-top">
+              <div class="lm-nat-masthead">
+                <span class="lm-nat-logo">nature</span>
+                <span class="lm-nat-subject" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              </div>
+              ${toolbarHtml}
+            </div>
+            <div class="lm-nat-metrics">
+              <span>Articles: ${stats.totalChats} · Citations (msg): ${formatCompactNumber(stats.totalMessages)}</span>
+              <span>Dataset: ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
+          </div>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+        const ctx = state.ctx;
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-nat-kicker">
+              <span class="${isPinned ? 'is-red' : ''}">${isPinned ? 'FEATURED ARTICLE' : 'ARTICLE'}</span>
+              ${isCurrent ? '<span class="is-open">· OPEN ACCESS</span>' : ''}
+              ${item.messageCount >= 50 ? '<span>· REVIEW</span>' : ''}
+            </div>
+            <div class="lm-card-top">
+              <div class="lm-card-title-wrap">
+                ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                ${titleHtml}
+              </div>
+              ${isEditing
+                ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+              }
+            </div>
+            ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+            <div class="lm-nat-cite">
+              <span class="lm-nat-authors">${escapeHtml(ctx.name)} et al.</span>
+              <span>Published ${escapeHtml(formatCompactDate(item.timestamp))}</span>
+              <span>· ${item.messageCount} msgs</span>
+              <span>· ${escapeHtml(item.fileSizeStr)}</span>
+            </div>
+          </article>
+        `;
+      },
+    },
+  };
+
+  // === MODULE: themes/ao3-archive.js ===
+  // Flagship Theme: AO3 Archive — Iconic Archive of Our Own Brick-Red Header + Work Blurb + 2x2 Rating Matrix
+  LM.themes = LM.themes || {};
+  LM.themes.ao3Archive = {
+    id: 'ao3-archive',
+    name: 'AO3 Archive',
+    description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
+    icon: 'fa-solid fa-feather-pointed',
+    css: `
+  #st-lm-root[data-lm-theme="ao3-archive"] {
+    --lm-ink: #2a2a2a;
+    --lm-muted: #595959;
+    --lm-faint: #777777;
+    --lm-accent: #990000;
+    --lm-bg: #ffffff;
+    --lm-glass: #f6f6f6;
+    --lm-drawer-bg: #ffffff;
+    --lm-card: #ffffff;
+    --lm-card-solid: #ffffff;
+    --lm-card-hover: #fcfafa;
+    --lm-recessed: #f2f2f2;
+    --lm-pill: rgba(153, 0, 0, 0.08);
+    --lm-pill-hover: rgba(153, 0, 0, 0.14);
+    --lm-line: #d4d4d4;
+    --lm-line-strong: #990000;
+    --lm-solid: #990000;
+    --lm-solid-ink: #ffffff;
+    --lm-radius-shell: 6px;
+    --lm-radius-card: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="shell"] {
+    background: #ffffff;
+    border: 1px solid #cccccc;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="hero"] {
+    padding: 0;
+    border-bottom: 1px solid #cccccc;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 10px 16px;
+    background: #990000;
+    color: #ffffff;
+    box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.18);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar [data-lm-part="toolbar"] {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar .lm-icon-btn {
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar .lm-icon-btn.is-active {
+    background: #ffffff;
+    color: #990000;
+    border-color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-logo {
+    font-family: var(--lm-serif);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sub {
+    font-family: var(--lm-serif);
+    font-size: 11px;
+    opacity: 0.85;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {
+    padding: 9px 16px 10px;
+    background: #f4f4f4;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--lm-serif);
+    font-size: 13px;
+    color: #2a2a2a;
+  }
+
+  /* AO3 Work Blurb Card */
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"] {
+    padding: 12px 14px;
+    border-radius: 3px;
+    background: #ffffff;
+    border: 1px solid #cccccc;
+    box-shadow: inset 0 1px 0 #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="card"]:hover {
+    border-color: #990000;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  /* Iconic AO3 2x2 Four-Square Rating / Category / Warning / Complete Matrix */
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-matrix {
+    display: grid;
+    grid-template-columns: repeat(2, 16px);
+    grid-template-rows: repeat(2, 16px);
+    gap: 2px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq {
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-rating { background: #990000; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-cat { background: #2c6e9b; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-warn { background: #d17a17; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-done { background: #2f7d32; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sq.is-wip { background: #b54545; }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-title-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-card-title {
+    font-family: var(--lm-serif);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #990000;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-byline {
+    font-size: 11.5px;
+    color: #595959;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: #2a2a2a;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag {
+    border-bottom: 1px dotted #999999;
+    padding-bottom: 1px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-tag.is-strong {
+    font-weight: 700;
+    background: #eeeeee;
+    padding: 1px 5px;
+    border-radius: 2px;
+    border-bottom: none;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-summary {
+    font-family: var(--lm-serif);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #333333;
+    border-left: 2px solid #e0e0e0;
+    padding-left: 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: #595959;
+    padding-top: 4px;
+    border-top: 1px solid #eeeeee;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dt {
+    display: inline;
+    color: #777777;
+    margin-right: 3px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-stats dd {
+    display: inline;
+    margin: 0;
+    font-weight: 600;
+    color: #2a2a2a;
+    font-variant-numeric: tabular-nums;
+  }
+  `,
+    slots: {
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+        return `
+          <div class="lm-ao3-bar">
+            <div class="lm-ao3-brand">
+              <span class="lm-ao3-logo" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+              <span class="lm-ao3-sub">Archive of Our Own</span>
+            </div>
+            ${toolbarHtml}
+          </div>
+          <div class="lm-ao3-heading">
+            <div class="lm-ao3-heading-row">
+              <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
+              <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
+          </div>
+        `;
+      },
+      renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
+        const ctx = state.ctx;
+        const classes = [
+          isCurrent ? 'is-current' : '',
+          isPinned ? 'is-pinned' : '',
+          isSelected ? 'is-selected' : '',
+          isEditing ? 'is-editing' : '',
+          isFocused ? 'is-focused' : '',
+        ].filter(Boolean).join(' ');
+
+        const titleHtml = isEditing
+          ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
+          : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
+
+        return `
+          <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
+            <div class="lm-ao3-header">
+              <div class="lm-ao3-matrix" aria-hidden="true">
+                <span class="lm-ao3-sq is-rating">${item.messageCount >= 50 ? 'E' : 'T'}</span>
+                <span class="lm-ao3-sq is-cat"><i class="fa-solid fa-heart"></i></span>
+                <span class="lm-ao3-sq is-warn">${isPinned ? '!' : '—'}</span>
+                <span class="lm-ao3-sq ${isCurrent ? 'is-wip' : 'is-done'}"><i class="fa-solid ${isCurrent ? 'fa-pen' : 'fa-check'}"></i></span>
+              </div>
+              <div class="lm-ao3-title-col">
+                <div class="lm-card-top">
+                  <div class="lm-card-title-wrap">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
+                </div>
+                <div class="lm-ao3-byline">by <strong>${escapeHtml(ctx.name)}</strong></div>
+              </div>
+            </div>
+
+            <div class="lm-ao3-tags">
+              ${isCurrent ? '<span class="lm-ao3-tag is-strong">Current Session</span>' : ''}
+              ${isPinned ? '<span class="lm-ao3-tag is-strong">Bookmarked</span>' : ''}
+              ${item.messageCount >= 50 ? '<span class="lm-ao3-tag">Longfic</span>' : '<span class="lm-ao3-tag">One-Shot</span>'}
+              <span class="lm-ao3-tag">${escapeHtml(item.fileSizeStr)}</span>
+            </div>
+
+            ${item.preview ? `<div class="lm-ao3-summary">${escapeHtml(item.preview)}</div>` : ''}
+
+            <dl class="lm-ao3-stats">
+              <span><dt>Msgs:</dt><dd>${item.messageCount}</dd></span>
+              <span><dt>Chapters:</dt><dd>${isCurrent ? '1/?' : '1/1'}</dd></span>
+              <span><dt>Updated:</dt><dd>${escapeHtml(formatCompactDate(item.timestamp))}</dd></span>
+            </dl>
+          </article>
         `;
       },
     },
@@ -5866,8 +6690,10 @@
     LM.themeEngine.registerTheme(LM.themes.insLux);
     LM.themeEngine.registerTheme(LM.themes.xTimeline);
     LM.themeEngine.registerTheme(LM.themes.phHub);
-    LM.themeEngine.registerTheme(LM.themes.cyberDeck);
     LM.themeEngine.registerTheme(LM.themes.paperJournal);
+    LM.themeEngine.registerTheme(LM.themes.picaComic);
+    LM.themeEngine.registerTheme(LM.themes.natureJournal);
+    LM.themeEngine.registerTheme(LM.themes.ao3Archive);
     LM.themeEngine.applyActiveTheme();
     LM.entryHook.mount();
 

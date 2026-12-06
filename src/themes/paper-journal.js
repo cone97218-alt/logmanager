@@ -110,7 +110,7 @@ LM.themes.paperJournal = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-pj-top">
           <div class="lm-pj-title-block">
@@ -123,6 +123,7 @@ LM.themes.paperJournal = {
           <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
           <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
+        ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
   },
