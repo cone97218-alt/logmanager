@@ -31,10 +31,16 @@ LM.baseStyles = (() => {
   --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
   --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  position: fixed;
-  inset: 0;
-  z-index: 30000;
-  display: flex;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 30000 !important;
+  display: flex !important;
   align-items: center;
   justify-content: center;
   padding: clamp(10px, 2.5vw, 28px);
@@ -45,6 +51,13 @@ LM.baseStyles = (() => {
   pointer-events: none;
   transition: opacity 0.22s var(--lm-ease);
   -webkit-tap-highlight-color: transparent;
+}
+
+@supports (color: rgb(from #000 r g b / 1)) {
+  #st-lm-root {
+    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.94);
+    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.96);
+  }
 }
 
 @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
@@ -1083,8 +1096,10 @@ LM.baseStyles = (() => {
     padding: 0;
   }
   #st-lm-root [data-lm-part="shell"] {
-    width: 100%;
-    height: 100%;
+    width: 100% !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
     border-radius: 0;
     border: none;
     padding-top: env(safe-area-inset-top, 0px);
