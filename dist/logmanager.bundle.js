@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.3+64d5eef9b1
- * Built: 2026-12-06T16:01:13.747Z
+ * ST LogManager v1.3.4+94273af3e2
+ * Built: 2026-12-06T16:03:19.379Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.3",
-    BUILD_HASH: "64d5eef9b1",
-    BUILD_TIME: "2026-12-06T16:01:13.747Z",
+    VERSION: "1.3.4",
+    BUILD_HASH: "94273af3e2",
+    BUILD_TIME: "2026-12-06T16:03:19.379Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1094,12 +1094,12 @@
   })();
 
   // === MODULE: core/hot-reload.js ===
-  // Remote update check & real-time hot-reload engine (multi-mirror, SHA-pinned CDN, timeout-safe)
+  // Remote update check & real-time hot-reload engine (stale-proof: SHA-pinned CDN or raw-first + jsDelivr purge)
   LM.hotReload = (() => {
     const { host, storage, toast } = LM.env;
     const BUNDLE_CACHE_KEY = 'st-lm:remote-bundle-cache';
     const BUNDLE_HASH_KEY = 'st-lm:remote-bundle-hash';
-    const FETCH_TIMEOUT_MS = 8000;
+    const FETCH_TIMEOUT_MS = 9000;
 
     async function fetchWithTimeout(url, timeoutMs = FETCH_TIMEOUT_MS) {
       const ctrl = new host.AbortController();
@@ -1115,56 +1115,65 @@
 
     async function resolveLatestRef() {
       const customBase = storage.get('custom-remote-base', null);
-      if (customBase) return { customBase: customBase.replace(/\/+$/, ''), ref: LM.BRANCH };
+      if (customBase) return { customBase: customBase.replace(/\/+$/, ''), ref: LM.BRANCH, isSha: false };
       try {
         const res = await fetchWithTimeout(
           `https://api.github.com/repos/${LM.REPO}/commits/${LM.BRANCH}?t=${Date.now()}`,
-          4500
+          5000
         );
         const data = await res.json();
         if (data?.sha && /^[0-9a-f]{7,40}$/i.test(data.sha)) {
-          return { customBase: null, ref: data.sha };
+          return { customBase: null, ref: data.sha, isSha: true };
         }
       } catch {}
-      return { customBase: null, ref: LM.BRANCH };
+      return { customBase: null, ref: LM.BRANCH, isSha: false };
     }
 
-    function buildMirrorUrls(subPath, refInfo) {
+    async function fetchFresh(subPath, refInfo) {
       const bust = `t=${Date.now()}`;
       if (refInfo.customBase) {
-        return [`${refInfo.customBase}/${subPath}?${bust}`];
+        return fetchWithTimeout(`${refInfo.customBase}/${subPath}?${bust}`);
       }
-      const { ref } = refInfo;
-      return [
-        `https://cdn.jsdelivr.net/gh/${LM.REPO}@${ref}/${subPath}?${bust}`,
-        `https://fastly.jsdelivr.net/gh/${LM.REPO}@${ref}/${subPath}?${bust}`,
-        `https://raw.githubusercontent.com/${LM.REPO}/${ref}/${subPath}?${bust}`,
-      ];
-    }
 
-    async function fetchFastest(urls) {
-      const errors = [];
-      // Race all mirrors in parallel; first OK response wins
-      if (typeof Promise.any === 'function') {
-        try {
-          return await Promise.any(urls.map((u) => fetchWithTimeout(u)));
-        } catch (agg) {
-          throw new Error(agg?.errors?.[0]?.message || '所有镜像源请求失败');
+      // Case 1: We have an exact commit SHA -> jsDelivr @SHA is immutable & 100% fresh, safe to race all mirrors!
+      if (refInfo.isSha) {
+        const urls = [
+          `https://cdn.jsdelivr.net/gh/${LM.REPO}@${refInfo.ref}/${subPath}?${bust}`,
+          `https://fastly.jsdelivr.net/gh/${LM.REPO}@${refInfo.ref}/${subPath}?${bust}`,
+          `https://raw.githubusercontent.com/${LM.REPO}/${refInfo.ref}/${subPath}?${bust}`,
+        ];
+        if (typeof Promise.any === 'function') {
+          return Promise.any(urls.map((u) => fetchWithTimeout(u)));
         }
-      }
-      for (const u of urls) {
-        try {
-          return await fetchWithTimeout(u);
-        } catch (err) {
-          errors.push(err);
+        for (const u of urls) {
+          try { return await fetchWithTimeout(u); } catch {}
         }
+        throw new Error('所有镜像源请求失败');
       }
-      throw errors[0] || new Error('所有镜像源请求失败');
+
+      // Case 2: No SHA (GitHub API rate-limited or timed out) -> NEVER let stale jsDelivr @main win a race!
+      // Try raw.githubusercontent.com first; if it fails, purge jsDelivr cache then fetch from jsDelivr.
+      try {
+        return await fetchWithTimeout(`https://raw.githubusercontent.com/${LM.REPO}/${LM.BRANCH}/${subPath}?${bust}`, 8000);
+      } catch {}
+
+      try {
+        await fetchWithTimeout(`https://purge.jsdelivr.net/gh/${LM.REPO}@${LM.BRANCH}/${subPath}`, 3500);
+      } catch {}
+
+      const fallbacks = [
+        `https://cdn.jsdelivr.net/gh/${LM.REPO}@${LM.BRANCH}/${subPath}?${bust}`,
+        `https://fastly.jsdelivr.net/gh/${LM.REPO}@${LM.BRANCH}/${subPath}?${bust}`,
+      ];
+      for (const u of fallbacks) {
+        try { return await fetchWithTimeout(u); } catch {}
+      }
+      throw new Error('所有镜像源请求失败');
     }
 
     async function checkVersion() {
       const refInfo = await resolveLatestRef();
-      const res = await fetchFastest(buildMirrorUrls('dist/version.json', refInfo));
+      const res = await fetchFresh('dist/version.json', refInfo);
       const info = await res.json();
       const hasUpdate = Boolean(info?.buildHash && info.buildHash !== LM.BUILD_HASH);
       return {
@@ -1178,26 +1187,27 @@
     }
 
     async function reloadNow({ silent = false } = {}) {
+      const prevVersion = `${LM.VERSION}+${LM.BUILD_HASH}`;
+      const prevHash = LM.BUILD_HASH;
+
       const refInfo = await resolveLatestRef();
-      const res = await fetchFastest(buildMirrorUrls('dist/logmanager.bundle.js', refInfo));
+      const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
       const code = await res.text();
       if (!code || code.length < 200 || !code.includes('ST LogManager')) {
         throw new Error('拉取到的脚本内容无效');
       }
 
-      // Extract build hash from bundle header if present
       const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
       const nextHash = hashMatch ? hashMatch[1] : '';
 
-      // Save to local cache BEFORE swapping so refresh always uses the latest version
       try {
         host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
         if (nextHash) host.localStorage?.setItem(BUNDLE_HASH_KEY, nextHash);
       } catch {}
 
       const wasOpen = Boolean(LM.store?.state?.open);
+      const wasStudioOpen = Boolean(LM.store?.state?.studioOpen);
 
-      // Tear down current instance cleanly right before executing new bundle
       try {
         host[LM.env.RUNTIME_KEY]?.();
       } catch (err) {
@@ -1208,12 +1218,19 @@
       runner();
 
       if (wasOpen && typeof host.STLogManager?.open === 'function') {
-        host.STLogManager.open();
+        await host.STLogManager.open();
+        if (wasStudioOpen && host.document.querySelector('#st-lm-root [data-action="toggle-studio"]')) {
+          host.document.querySelector('#st-lm-root [data-action="toggle-studio"]').click();
+        }
       }
 
       if (!silent) {
         const nextVer = host.STLogManager?.version || '';
-        toast('success', `已热加载至最新版本 ${nextVer}`, 'LogManager');
+        if (nextHash && nextHash === prevHash) {
+          toast('info', `当前已是最新版本 (${nextVer})，已重新挂载`, 'LogManager');
+        } else {
+          toast('success', `热更新成功：${prevVersion} → ${nextVer}`, 'LogManager');
+        }
       }
       return true;
     }
