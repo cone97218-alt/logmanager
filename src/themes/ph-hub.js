@@ -427,7 +427,9 @@ LM.themes.phHub = {
 
 @media (max-width: 720px) {
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
-    width: 92px;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 186px;
   }
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-word {
     font-size: 16px;
