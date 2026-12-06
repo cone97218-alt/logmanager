@@ -1,6 +1,6 @@
 /*!
- * ST LogManager v1.7.4+0fcfd7fb4d
- * Built: 2026-12-06T19:36:41.366Z
+ * ST LogManager v1.7.4+0edc7c0c48
+ * Built: 2026-12-06T19:37:12.294Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
@@ -8,8 +8,8 @@
 
   const LM = {
     VERSION: "1.7.4",
-    BUILD_HASH: "0fcfd7fb4d",
-    BUILD_TIME: "2026-12-06T19:36:41.366Z",
+    BUILD_HASH: "0edc7c0c48",
+    BUILD_TIME: "2026-12-06T19:37:12.294Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -8803,7 +8803,6 @@
       });
       if (!ok) return;
 
-      const ctx = store.state.ctx;
       let res = { succeeded: [], failed: [] };
       try {
         res = await bridge.deleteChatsBatch(ctx, files);

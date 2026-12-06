@@ -1197,7 +1197,6 @@ LM.renderer = (() => {
     });
     if (!ok) return;
 
-    const ctx = store.state.ctx;
     let res = { succeeded: [], failed: [] };
     try {
       res = await bridge.deleteChatsBatch(ctx, files);
