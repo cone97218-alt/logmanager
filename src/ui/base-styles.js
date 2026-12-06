@@ -216,6 +216,7 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root .lm-tool-group {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -225,34 +226,53 @@ LM.baseStyles = (() => {
   background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
   flex-shrink: 0;
-  contain: layout style;
+  z-index: 25;
 }
 
+/* Pure GPU-composited floating tool pill (zero header reflow, 120fps silky on mobile) */
 #st-lm-root .lm-tool-extras {
-  display: grid;
-  grid-template-columns: 1fr;
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  z-index: 30;
+  display: inline-flex;
   align-items: center;
+  padding: 3px;
+  border-radius: var(--lm-radius-pill);
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-card-solid);
+  box-shadow: 0 10px 28px -8px var(--lm-shadow-deep), 0 2px 8px -2px var(--lm-shadow);
+  transform: translate3d(0, -50%, 0) scale(1);
+  transform-origin: right center;
   opacity: 1;
-  transition: grid-template-columns 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
-  will-change: grid-template-columns, opacity;
+  transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1), opacity 0.11s ease;
+  will-change: transform, opacity;
 }
 
 #st-lm-root .lm-tool-extras-inner {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  overflow: hidden;
-  min-width: 0;
+}
+
+#st-lm-root .lm-tool-extras .lm-icon-btn {
+  color: var(--lm-ink) !important;
+}
+
+#st-lm-root .lm-tool-extras .lm-icon-btn.is-active {
+  background: var(--lm-solid) !important;
+  color: var(--lm-solid-ink) !important;
+  border-color: var(--lm-solid) !important;
 }
 
 #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
-  grid-template-columns: 0fr;
+  transform: translate3d(10px, -50%, 0) scale(0.94);
   opacity: 0;
   pointer-events: none;
 }
 
 #st-lm-root .lm-tool-toggle i {
-  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1);
 }
 
 #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
@@ -1451,6 +1471,23 @@ LM.baseStyles = (() => {
   line-height: 1.55;
   color: var(--lm-muted);
   word-break: break-word;
+}
+
+#st-lm-root .lm-confirm-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--lm-line-strong) !important;
+  background: var(--lm-recessed) !important;
+  color: var(--lm-ink) !important;
+  font-family: var(--lm-sans);
+  font-size: 12.5px;
+  outline: none !important;
+}
+
+#st-lm-root .lm-confirm-input:focus {
+  border-color: var(--lm-solid) !important;
 }
 
 #st-lm-root .lm-confirm-actions {

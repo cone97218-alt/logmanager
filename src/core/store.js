@@ -297,7 +297,18 @@ LM.store = (() => {
 
   function update(patch, reason = 'update') {
     Object.assign(state, patch);
-    if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'colorMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
+    if (
+      'sort' in patch ||
+      'layout' in patch ||
+      'insSubMode' in patch ||
+      'colorMode' in patch ||
+      'hideScrollbars' in patch ||
+      'confirmBeforeSwitch' in patch ||
+      'confirmBeforeNewChat' in patch ||
+      'toolbarExpanded' in patch
+    ) {
+      persistPrefs();
+    }
     emit(reason);
   }
 

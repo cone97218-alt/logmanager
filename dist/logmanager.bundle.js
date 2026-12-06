@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.7.3+be7bd819ec
- * Built: 2026-12-06T19:32:26.811Z
+ * ST LogManager v1.7.4+0fcfd7fb4d
+ * Built: 2026-12-06T19:36:41.366Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.7.3",
-    BUILD_HASH: "be7bd819ec",
-    BUILD_TIME: "2026-12-06T19:32:26.811Z",
+    VERSION: "1.7.4",
+    BUILD_HASH: "0fcfd7fb4d",
+    BUILD_TIME: "2026-12-06T19:36:41.366Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1369,7 +1369,18 @@
 
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
-      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'colorMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
+      if (
+        'sort' in patch ||
+        'layout' in patch ||
+        'insSubMode' in patch ||
+        'colorMode' in patch ||
+        'hideScrollbars' in patch ||
+        'confirmBeforeSwitch' in patch ||
+        'confirmBeforeNewChat' in patch ||
+        'toolbarExpanded' in patch
+      ) {
+        persistPrefs();
+      }
       emit(reason);
     }
 
@@ -1769,6 +1780,7 @@
   }
 
   #st-lm-root .lm-tool-group {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -1778,34 +1790,53 @@
     background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
     flex-shrink: 0;
-    contain: layout style;
+    z-index: 25;
   }
 
+  /* Pure GPU-composited floating tool pill (zero header reflow, 120fps silky on mobile) */
   #st-lm-root .lm-tool-extras {
-    display: grid;
-    grid-template-columns: 1fr;
+    position: absolute;
+    right: calc(100% + 6px);
+    top: 50%;
+    z-index: 30;
+    display: inline-flex;
     align-items: center;
+    padding: 3px;
+    border-radius: var(--lm-radius-pill);
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-card-solid);
+    box-shadow: 0 10px 28px -8px var(--lm-shadow-deep), 0 2px 8px -2px var(--lm-shadow);
+    transform: translate3d(0, -50%, 0) scale(1);
+    transform-origin: right center;
     opacity: 1;
-    transition: grid-template-columns 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
-    will-change: grid-template-columns, opacity;
+    transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1), opacity 0.11s ease;
+    will-change: transform, opacity;
   }
 
   #st-lm-root .lm-tool-extras-inner {
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    overflow: hidden;
-    min-width: 0;
+  }
+
+  #st-lm-root .lm-tool-extras .lm-icon-btn {
+    color: var(--lm-ink) !important;
+  }
+
+  #st-lm-root .lm-tool-extras .lm-icon-btn.is-active {
+    background: var(--lm-solid) !important;
+    color: var(--lm-solid-ink) !important;
+    border-color: var(--lm-solid) !important;
   }
 
   #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
-    grid-template-columns: 0fr;
+    transform: translate3d(10px, -50%, 0) scale(0.94);
     opacity: 0;
     pointer-events: none;
   }
 
   #st-lm-root .lm-tool-toggle i {
-    transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1);
+    transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1);
   }
 
   #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
@@ -3004,6 +3035,23 @@
     line-height: 1.55;
     color: var(--lm-muted);
     word-break: break-word;
+  }
+
+  #st-lm-root .lm-confirm-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--lm-line-strong) !important;
+    background: var(--lm-recessed) !important;
+    color: var(--lm-ink) !important;
+    font-family: var(--lm-sans);
+    font-size: 12.5px;
+    outline: none !important;
+  }
+
+  #st-lm-root .lm-confirm-input:focus {
+    border-color: var(--lm-solid) !important;
   }
 
   #st-lm-root .lm-confirm-actions {
@@ -8660,16 +8708,23 @@
     }
 
     let confirmResolver = null;
+    let confirmMode = 'confirm'; // 'confirm' | 'prompt'
 
     function closeConfirmDialog(accepted = false) {
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+      let result = Boolean(accepted);
+      if (confirmMode === 'prompt') {
+        const input = slot?.querySelector('.lm-confirm-input');
+        result = accepted ? (input ? input.value : '') : null;
+      }
       if (slot) {
         slot.classList.remove('is-open');
         slot.innerHTML = '';
       }
       const resolve = confirmResolver;
       confirmResolver = null;
-      if (resolve) resolve(Boolean(accepted));
+      confirmMode = 'confirm';
+      if (resolve) resolve(result);
     }
 
     function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
@@ -8679,6 +8734,7 @@
 
       return new Promise((resolve) => {
         confirmResolver = resolve;
+        confirmMode = 'confirm';
         slot.innerHTML = `
           <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
           <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
@@ -8694,12 +8750,54 @@
       });
     }
 
+    function openPromptDialog({ title = '请输入', message = '', placeholder = '', defaultValue = '', confirmLabel = '确定', cancelLabel = '取消' } = {}) {
+      if (confirmResolver) closeConfirmDialog(false);
+      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+      if (!slot) return Promise.resolve(null);
+
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        confirmMode = 'prompt';
+        slot.innerHTML = `
+          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
+          <div class="lm-confirm-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+            <div class="lm-confirm-title">${escapeHtml(title)}</div>
+            ${message ? `<div class="lm-confirm-msg">${escapeHtml(message)}</div>` : ''}
+            <input type="text" class="lm-confirm-input" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
+            <div class="lm-confirm-actions">
+              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
+              <button type="button" class="lm-confirm-btn is-primary" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
+            </div>
+          </div>
+        `;
+        slot.classList.add('is-open');
+        const input = slot.querySelector('.lm-confirm-input');
+        if (input) {
+          input.focus();
+          input.select();
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); closeConfirmDialog(true); }
+          });
+        }
+      });
+    }
+
     async function executeBatchDelete() {
-      const files = [...store.state.selectedFiles];
-      if (!files.length) return;
+      const ctx = store.state.ctx;
+      const rawFiles = [...store.state.selectedFiles];
+      if (!rawFiles.length) return;
+
+      // Automatically exclude currently active chat to prevent ST active-chat reload bugs
+      const skippedCurrent = Boolean(ctx.currentChat && rawFiles.includes(ctx.currentChat));
+      const files = rawFiles.filter((f) => f !== ctx.currentChat);
+      if (!files.length) {
+        toast('info', '已自动回避当前正在进行的聊天，未执行删除');
+        return;
+      }
+
       const ok = await openConfirmDialog({
         title: '批量删除存档',
-        message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`,
+        message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。${skippedCurrent ? '（已自动回避当前正在进行的聊天）' : ''}`,
         confirmLabel: '确认删除',
         danger: true,
       });
@@ -8891,10 +8989,23 @@
                 toast('error', err.message);
               }
               break;
-            case 'backup-delete':
-              pendingBackupDelete = backupName;
-              renderBackupsDrawer();
+            case 'backup-delete': {
+              const ok = await openConfirmDialog({
+                title: '删除聊天备份',
+                message: `确定永久删除备份「${backupName}」吗？此操作不可撤销。`,
+                confirmLabel: '确认删除',
+                danger: true,
+              });
+              if (!ok) break;
+              try {
+                await bridge.deleteBackup(backupName);
+                store.update({ backups: s.backups.filter((b) => b.fileName !== backupName) }, 'backups');
+                toast('success', '已删除备份');
+              } catch (err) {
+                toast('error', `删除备份失败：${err.message}`);
+              }
               break;
+            }
             case 'backup-delete-cancel':
               pendingBackupDelete = null;
               renderBackupsDrawer();
@@ -8999,10 +9110,16 @@
               try { await bridge.exportChat(s.ctx, file, 'txt'); toast('success', `已导出 ${file}.txt`); }
               catch (err) { toast('error', err.message); }
               break;
-            case 'sheet-delete-arm':
-              sheetConfirmDelete = true;
-              renderActionSheet();
+            case 'sheet-delete-arm': {
+              const ok = await openConfirmDialog({
+                title: '删除聊天记录',
+                message: `确定永久删除「${file}」吗？此操作不可撤销。`,
+                confirmLabel: '确认删除',
+                danger: true,
+              });
+              if (ok) void executeDelete(file);
               break;
+            }
             case 'sheet-delete-confirm':
               void executeDelete(file);
               break;
@@ -9055,10 +9172,16 @@
               try { await bridge.exportChat(s.ctx, file, 'txt'); toast('success', `已导出 ${file}.txt`); }
               catch (err) { toast('error', err.message); }
               break;
-            case 'delete':
-              pendingDeleteFile = file;
-              renderFeed();
+            case 'delete': {
+              const ok = await openConfirmDialog({
+                title: '删除聊天记录',
+                message: `确定永久删除「${file}」吗？此操作不可撤销。`,
+                confirmLabel: '确认删除',
+                danger: true,
+              });
+              if (ok) void executeDelete(file);
               break;
+            }
             case 'delete-cancel':
               pendingDeleteFile = null;
               renderFeed();
@@ -9067,9 +9190,9 @@
               void executeDelete(file);
               break;
             case 'batch-select-all': {
-              const visible = store.getVisibleItems();
-              const allSelected = visible.length > 0 && visible.every((it) => s.selectedFiles.has(it.fileName));
-              const nextSet = allSelected ? new Set() : new Set(visible.map((it) => it.fileName));
+              const selectable = store.getVisibleItems().filter((it) => it.fileName !== s.ctx.currentChat);
+              const allSelected = selectable.length > 0 && selectable.every((it) => s.selectedFiles.has(it.fileName));
+              const nextSet = allSelected ? new Set() : new Set(selectable.map((it) => it.fileName));
               store.update({ selectedFiles: nextSet }, 'batch');
               break;
             }
@@ -9093,7 +9216,13 @@
               break;
             case 'set-cover-url': {
               const existing = LM.covers.get(s.ctx.key, file);
-              const url = host.prompt('请输入封面图片链接（留空恢复默认头像）：', existing.startsWith('http') ? existing : '');
+              const url = await openPromptDialog({
+                title: '设置封面图片链接',
+                message: '输入远程图片 URL，留空并确定则恢复默认角色头像。',
+                placeholder: 'https://...',
+                defaultValue: existing.startsWith('http') ? existing : '',
+                confirmLabel: '保存封面',
+              });
               if (url === null) break;
               try {
                 await LM.covers.setFromUrl(s.ctx.key, file, url);
@@ -9309,6 +9438,18 @@
         } else if (e.key === 'Enter' && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
           e.preventDefault();
           const targetFile = visible[s.focusedIndex].fileName;
+          if (s.confirmBeforeSwitch && targetFile !== s.ctx.currentChat) {
+            void openConfirmDialog({
+              title: '切换聊天记录',
+              message: `确定跳转到「${targetFile}」吗？`,
+              confirmLabel: '确认跳转',
+            }).then((ok) => {
+              if (!ok) return;
+              close();
+              void bridge.openChat(s.ctx, targetFile);
+            });
+            return;
+          }
           close();
           void bridge.openChat(s.ctx, targetFile);
         }
