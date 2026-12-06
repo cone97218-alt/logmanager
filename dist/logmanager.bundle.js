@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.7.0+df4deaad4d
- * Built: 2026-12-06T19:09:34.326Z
+ * ST LogManager v1.7.1+21de68c8c7
+ * Built: 2026-12-06T19:22:24.262Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.7.0",
-    BUILD_HASH: "df4deaad4d",
-    BUILD_TIME: "2026-12-06T19:09:34.326Z",
+    VERSION: "1.7.1",
+    BUILD_HASH: "21de68c8c7",
+    BUILD_TIME: "2026-12-06T19:22:24.262Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -702,41 +702,108 @@
       return { ok: true, fileName: finalName };
     }
 
+    async function deleteChatDirectApi(activeCtx, fileName, headers) {
+      if (activeCtx.isGroup) {
+        const res = await host.fetch('/api/chats/group/delete', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ id: fileName }),
+        });
+        if (!res.ok) throw new Error(`Group delete failed (${res.status})`);
+        // Keep ST in-memory group chat list in sync without triggering full UI reload
+        try {
+          const ctx = getContext();
+          const grp = ctx?.groups?.find?.((g) => String(g.id) === String(activeCtx.groupId));
+          if (grp && Array.isArray(grp.chats)) {
+            const idx = grp.chats.indexOf(fileName);
+            if (idx !== -1) grp.chats.splice(idx, 1);
+          }
+        } catch {}
+      } else {
+        const res = await host.fetch('/api/chats/delete', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            chatfile: `${fileName}.jsonl`,
+            avatar_url: activeCtx.avatarId,
+          }),
+        });
+        if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+      }
+      peekCache.delete(`${activeCtx.key}::${fileName}`);
+      return true;
+    }
+
     async function deleteChat(activeCtx, fileName) {
       if (!activeCtx?.valid) throw new Error('No active context');
-      const [app, groupChats] = await getModules();
+      const isCurrent = fileName === activeCtx.currentChat;
 
+      // Fast path: non-current chats can be deleted directly via API with zero ST UI reload / race condition
+      if (!isCurrent) {
+        const headers = await getRequestHeaders();
+        return deleteChatDirectApi(activeCtx, fileName, headers);
+      }
+
+      const [app, groupChats] = await getModules();
       if (activeCtx.isGroup) {
         if (typeof groupChats?.deleteGroupChatByName === 'function') {
           await groupChats.deleteGroupChatByName(activeCtx.groupId, fileName);
         } else {
           const headers = await getRequestHeaders();
-          const res = await host.fetch('/api/chats/group/delete', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ id: fileName }),
-          });
-          if (!res.ok) throw new Error(`Group delete failed (${res.status})`);
+          await deleteChatDirectApi(activeCtx, fileName, headers);
         }
       } else {
         if (typeof app?.deleteCharacterChatByName === 'function') {
           await app.deleteCharacterChatByName(String(activeCtx.characterId), fileName);
         } else {
           const headers = await getRequestHeaders();
-          const res = await host.fetch('/api/chats/delete', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              chatfile: `${fileName}.jsonl`,
-              avatar_url: activeCtx.avatarId,
-            }),
-          });
-          if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+          await deleteChatDirectApi(activeCtx, fileName, headers);
         }
       }
 
       peekCache.delete(`${activeCtx.key}::${fileName}`);
       return true;
+    }
+
+    async function deleteChatsBatch(activeCtx, fileNames) {
+      if (!activeCtx?.valid) throw new Error('No active context');
+      const unique = [...new Set((fileNames || []).filter(Boolean))];
+      if (!unique.length) return { succeeded: [], failed: [] };
+
+      const headers = await getRequestHeaders();
+      const nonCurrent = unique.filter((f) => f !== activeCtx.currentChat);
+      const hasCurrent = unique.includes(activeCtx.currentChat);
+
+      const succeeded = [];
+      const failed = [];
+
+      // Delete all non-current chats concurrently in chunks of 4 (zero ST chat-reload race conditions)
+      const CONCURRENCY = 4;
+      for (let i = 0; i < nonCurrent.length; i += CONCURRENCY) {
+        const chunk = nonCurrent.slice(i, i + CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map((f) => deleteChatDirectApi(activeCtx, f, headers).then(() => f))
+        );
+        results.forEach((r, idx) => {
+          if (r.status === 'fulfilled') {
+            succeeded.push(chunk[idx]);
+          } else {
+            failed.push({ fileName: chunk[idx], error: r.reason });
+          }
+        });
+      }
+
+      // Delete the active/current chat LAST (once) so ST switches chat cleanly without racing other deletes
+      if (hasCurrent) {
+        try {
+          await deleteChat(activeCtx, activeCtx.currentChat);
+          succeeded.push(activeCtx.currentChat);
+        } catch (err) {
+          failed.push({ fileName: activeCtx.currentChat, error: err });
+        }
+      }
+
+      return { succeeded, failed };
     }
 
     async function exportChat(activeCtx, fileName, format = 'jsonl') {
@@ -978,6 +1045,7 @@
       openChat,
       renameChat,
       deleteChat,
+      deleteChatsBatch,
       exportChat,
       importChats,
       createNewChat,
@@ -1050,6 +1118,7 @@
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
       insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
       colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
+      hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1075,6 +1144,7 @@
         layout: state.layout,
         insSubMode: state.insSubMode,
         colorMode: state.colorMode,
+        hideScrollbars: state.hideScrollbars,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1400,53 +1470,65 @@
       };
     }
 
+    let reloadInFlight = null;
+
     async function reloadNow({ silent = false } = {}) {
-      const prevVersion = `${LM.VERSION}+${LM.BUILD_HASH}`;
-      const prevHash = LM.BUILD_HASH;
+      if (reloadInFlight) return reloadInFlight;
+      reloadInFlight = (async () => {
+        const prevVersion = `${LM.VERSION}+${LM.BUILD_HASH}`;
+        const prevHash = LM.BUILD_HASH;
 
-      const refInfo = await resolveLatestRef();
-      const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
-      const code = await res.text();
-      if (!code || code.length < 200 || !code.includes('ST LogManager')) {
-        throw new Error('拉取到的脚本内容无效');
-      }
+        const refInfo = await resolveLatestRef();
+        const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
+        const code = await res.text();
+        if (!code || code.length < 200 || !code.includes('ST LogManager')) {
+          throw new Error('拉取到的脚本内容无效');
+        }
 
-      const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
-      const nextHash = hashMatch ? hashMatch[1] : '';
+        const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
+        const nextHash = hashMatch ? hashMatch[1] : '';
+
+        try {
+          host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
+          if (nextHash) host.localStorage?.setItem(BUNDLE_HASH_KEY, nextHash);
+        } catch {}
+
+        const wasOpen = Boolean(LM.store?.state?.open);
+        const wasStudioOpen = Boolean(LM.store?.state?.studioOpen);
+
+        try {
+          host[LM.env.RUNTIME_KEY]?.();
+        } catch (err) {
+          console.warn('[LogManager] Cleanup before hot-reload warning:', err);
+        }
+
+        const runner = new Function(code);
+        runner();
+
+        if (wasOpen && typeof host.STLogManager?.open === 'function') {
+          await host.STLogManager.open();
+          if (wasStudioOpen) {
+            const studioBtn = host.document.querySelector('#st-lm-root [data-action="toggle-studio"]');
+            if (studioBtn) studioBtn.click();
+          }
+        }
+
+        if (!silent) {
+          const nextVer = host.STLogManager?.version || '';
+          if (nextHash && nextHash === prevHash) {
+            toast('info', `当前已是最新版本 (${nextVer})，已重新挂载`, 'LogManager');
+          } else {
+            toast('success', `热更新成功：${prevVersion} → ${nextVer}`, 'LogManager');
+          }
+        }
+        return true;
+      })();
 
       try {
-        host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
-        if (nextHash) host.localStorage?.setItem(BUNDLE_HASH_KEY, nextHash);
-      } catch {}
-
-      const wasOpen = Boolean(LM.store?.state?.open);
-      const wasStudioOpen = Boolean(LM.store?.state?.studioOpen);
-
-      try {
-        host[LM.env.RUNTIME_KEY]?.();
-      } catch (err) {
-        console.warn('[LogManager] Cleanup before hot-reload warning:', err);
+        return await reloadInFlight;
+      } finally {
+        reloadInFlight = null;
       }
-
-      const runner = new Function(code);
-      runner();
-
-      if (wasOpen && typeof host.STLogManager?.open === 'function') {
-        await host.STLogManager.open();
-        if (wasStudioOpen && host.document.querySelector('#st-lm-root [data-action="toggle-studio"]')) {
-          host.document.querySelector('#st-lm-root [data-action="toggle-studio"]').click();
-        }
-      }
-
-      if (!silent) {
-        const nextVer = host.STLogManager?.version || '';
-        if (nextHash && nextHash === prevHash) {
-          toast('info', `当前已是最新版本 (${nextVer})，已重新挂载`, 'LogManager');
-        } else {
-          toast('success', `热更新成功：${prevVersion} → ${nextVer}`, 'LogManager');
-        }
-      }
-      return true;
     }
 
     return {
@@ -1536,6 +1618,20 @@
   #st-lm-root *::before,
   #st-lm-root *::after {
     box-sizing: border-box;
+  }
+
+  /* Global optional scrollbar hiding (default ON, toggleable in Studio) */
+  #st-lm-root[data-lm-scrollbar="hidden"],
+  #st-lm-root[data-lm-scrollbar="hidden"] * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  #st-lm-root[data-lm-scrollbar="hidden"]::-webkit-scrollbar,
+  #st-lm-root[data-lm-scrollbar="hidden"] *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 
   /* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
@@ -1666,30 +1762,36 @@
     padding: 3px;
     border-radius: var(--lm-radius-pill);
     border: 1px solid var(--lm-line);
-    background: color-mix(in srgb, var(--lm-glass) 82%, transparent);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+    contain: layout style;
   }
 
   #st-lm-root .lm-tool-extras {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: center;
+    opacity: 1;
+    transition: grid-template-columns 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
+    will-change: grid-template-columns, opacity;
+  }
+
+  #st-lm-root .lm-tool-extras-inner {
     display: inline-flex;
     align-items: center;
     gap: 2px;
     overflow: hidden;
-    max-width: 280px;
-    opacity: 1;
-    transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
+    min-width: 0;
   }
 
   #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
-    max-width: 0;
+    grid-template-columns: 0fr;
     opacity: 0;
     pointer-events: none;
   }
 
   #st-lm-root .lm-tool-toggle i {
-    transition: transform 0.24s var(--lm-ease);
+    transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1);
   }
 
   #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
@@ -2692,6 +2794,71 @@
     font-family: var(--lm-mono);
     font-size: 10.5px;
     color: var(--lm-faint);
+  }
+
+  /* Studio Display Preference Toggle Row */
+  #st-lm-root .lm-pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+  }
+
+  #st-lm-root .lm-pref-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  #st-lm-root .lm-pref-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root .lm-pref-desc {
+    font-size: 10.5px;
+    color: var(--lm-faint);
+  }
+
+  #st-lm-root .lm-switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-pill);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root .lm-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--lm-ink);
+    transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s ease;
+  }
+
+  #st-lm-root .lm-switch.is-on {
+    background: var(--lm-solid);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root .lm-switch.is-on::after {
+    transform: translateX(16px);
+    background: var(--lm-solid-ink);
   }
 
   /* Skeleton & Empty States */
@@ -6861,8 +7028,8 @@
 
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn {
     position: relative;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     border: none;
     background: transparent;
@@ -6872,41 +7039,43 @@
     align-items: center;
     justify-content: center;
     color: var(--lm-jj-flower);
-    transition: transform 0.16s var(--lm-ease);
+    transition: transform 0.14s var(--lm-ease);
   }
 
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn:hover {
-    transform: scale(1.1);
+    transform: scale(1.08);
   }
 
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn svg {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     display: block;
+    overflow: visible;
   }
 
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn .lm-jj-f-path {
     fill: color-mix(in srgb, var(--lm-jj-flower) 10%, transparent);
     stroke: var(--lm-jj-flower);
-    stroke-width: 1.8;
-    transition: fill 0.16s ease;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    transition: fill 0.14s ease;
   }
 
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-f-path {
     fill: var(--lm-jj-flower);
   }
 
-  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-num {
-    position: absolute;
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-text {
     font-family: var(--lm-mono);
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
-    color: var(--lm-jj-flower);
-    line-height: 1;
+    fill: var(--lm-jj-flower);
+    user-select: none;
+    pointer-events: none;
   }
 
-  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-num {
-    color: #ffffff;
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-text {
+    fill: #ffffff;
   }
 
   /* Native JJWXC Bookshelf Utility Bar */
@@ -7113,14 +7282,16 @@
     slots: {
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
-        const flowerSvg = '<svg viewBox="0 0 36 36" aria-hidden="true"><path class="lm-jj-f-path" d="M18 4.2c2.8 0 4.8 2.1 5 4.7 2.5-.6 5.2.8 6 3.3.9 2.6-.3 5.3-2.5 6.5 1.8 1.9 1.9 4.9.1 7-1.7 2-4.6 2.4-6.9 1.1-.8 2.4-3.1 4.1-5.7 3.9-2.5-.1-4.6-1.8-5.3-4.1-2.3 1.2-5.1.8-6.8-1.2-1.7-2-1.6-5 .2-6.9-2.2-1.2-3.4-3.9-2.5-6.5.9-2.5 3.5-3.9 6-3.3.3-2.5 2.4-4.5 5.1-4.5Z"/></svg>';
+        const flowerPath = 'M15.06 13.2 C13.41 3.68 26.59 3.68 24.94 13.2 C33.48 8.69 37.56 21.23 27.99 22.6 C34.93 29.33 24.26 37.08 20 28.4 C15.74 37.08 5.07 29.33 12.01 22.6 C2.44 21.23 6.52 8.69 15.06 13.2 Z';
         const items = buckets.slice().reverse().map((b) => {
           const dayNum = b.label.split('.').pop() || b.label;
           const active = activeKey === b.key;
           return `
             <button type="button" class="lm-jj-flower-btn ${active ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 本 (${b.messages} 条)">
-              ${flowerSvg}
-              <span class="lm-jj-flower-num">${escapeHtml(dayNum)}</span>
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <path class="lm-jj-f-path" d="${flowerPath}"/>
+                <text class="lm-jj-flower-text" x="20" y="20.6" text-anchor="middle" dominant-baseline="central">${escapeHtml(dayNum)}</text>
+              </svg>
             </button>
           `;
         }).join('');
@@ -7325,6 +7496,7 @@
       rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
       rootEl.dataset.insSub = store.state.insSubMode || 'ins';
       rootEl.dataset.lmMode = resolveEffectiveMode();
+      rootEl.dataset.lmScrollbar = store.state.hideScrollbars ? 'hidden' : 'visible';
       rootEl.innerHTML = `
         <div data-lm-part="backdrop"></div>
         <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -7364,13 +7536,15 @@
         <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
           <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
           <div class="lm-tool-extras">
-            <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
-            <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-            <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
-            <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
-            <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
-            <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
-            <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+            <div class="lm-tool-extras-inner">
+              <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+              <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
+              <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
+              <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
+              <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
+              <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+              <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表并检查热更新（Shift+点击强制重载）" aria-label="刷新与热更新">${icons.render('refresh')}</button>
+            </div>
           </div>
           <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
         </div>
@@ -8040,9 +8214,14 @@
         const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
         const themeList = existingAside.querySelector('.lm-theme-list');
         const patchList = existingAside.querySelector('.lm-patch-list');
+        const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
+        if (scrollSwitch) {
+          scrollSwitch.classList.toggle('is-on', Boolean(s.hideScrollbars));
+          scrollSwitch.setAttribute('aria-checked', String(Boolean(s.hideScrollbars)));
+        }
         return;
       }
 
@@ -8061,6 +8240,17 @@
               <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
               <div class="lm-theme-cats-wrap">${catsHtml}</div>
               <div class="lm-theme-list">${themesHtml}</div>
+            </div>
+
+            <div>
+              <div class="lm-studio-section-title">Display · 显示偏好</div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">隐藏全局滚动条</span>
+                  <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
+              </div>
             </div>
 
             <div>
@@ -8290,26 +8480,39 @@
       if (!files.length) return;
       if (!host.confirm(`确定删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`)) return;
 
-      let okCount = 0;
-      for (const f of files) {
-        try {
-          await bridge.deleteChat(store.state.ctx, f);
-          store.removePin(f);
-          okCount++;
-        } catch (err) {
-          console.error('[LogManager:batchDelete]', f, err);
-        }
+      const ctx = store.state.ctx;
+      let res = { succeeded: [], failed: [] };
+      try {
+        res = await bridge.deleteChatsBatch(ctx, files);
+      } catch (err) {
+        console.error('[LogManager:batchDelete]', err);
+        toast('error', `批量删除失败：${err.message}`);
+        return;
       }
-      const deletedSet = new Set(files);
+
+      const deletedSet = new Set(res.succeeded);
+      for (const f of res.succeeded) {
+        store.removePin(f);
+        void LM.covers.remove(ctx.key, f);
+      }
+
       const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
-      store.setCached(store.state.ctx.key, nextItems);
+      const freshCtx = bridge.getActiveContext();
+      store.setCached(ctx.key, nextItems);
       store.update({
-        ctx: bridge.getActiveContext(),
+        ctx: freshCtx.valid ? freshCtx : ctx,
         items: nextItems,
         selectedFiles: new Set(),
         batchMode: false,
+        peekFile: deletedSet.has(store.state.peekFile) ? null : store.state.peekFile,
       }, 'batch-deleted');
-      toast('success', `已批量删除 ${okCount} 个聊天记录`);
+
+      if (res.failed.length) {
+        console.warn('[LogManager:batchDelete] partial failures:', res.failed);
+        toast('warning', `已删除 ${res.succeeded.length} 个，${res.failed.length} 个删除失败`);
+      } else {
+        toast('success', `已批量删除 ${res.succeeded.length} 个聊天记录`);
+      }
     }
 
     async function executeBatchExport() {
@@ -8365,13 +8568,31 @@
               syncColorModeAttr();
               break;
             }
+            case 'toggle-scrollbars': {
+              const nextHide = !s.hideScrollbars;
+              store.update({ hideScrollbars: nextHide }, 'studio');
+              if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
+              break;
+            }
             case 'refresh':
+              btn.classList.add('is-spinning');
               if (e.shiftKey) {
-                btn.classList.add('is-spinning');
                 try { await hotReload.reloadNow(); } catch (err) { toast('error', `热重载失败：${err.message}`); }
                 finally { btn.classList.remove('is-spinning'); }
               } else {
-                void refreshChats({ force: true });
+                try {
+                  const [, ver] = await Promise.all([
+                    refreshChats({ force: true }),
+                    hotReload.checkVersion().catch(() => null),
+                  ]);
+                  if (ver?.hasUpdate) {
+                    await hotReload.reloadNow();
+                  }
+                } catch (err) {
+                  toast('error', `热更新失败：${err.message}`);
+                } finally {
+                  btn.classList.remove('is-spinning');
+                }
               }
               break;
             case 'hot-reload':

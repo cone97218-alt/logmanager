@@ -82,6 +82,7 @@ LM.renderer = (() => {
     rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
     rootEl.dataset.insSub = store.state.insSubMode || 'ins';
     rootEl.dataset.lmMode = resolveEffectiveMode();
+    rootEl.dataset.lmScrollbar = store.state.hideScrollbars ? 'hidden' : 'visible';
     rootEl.innerHTML = `
       <div data-lm-part="backdrop"></div>
       <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
@@ -121,13 +122,15 @@ LM.renderer = (() => {
       <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
         <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
         <div class="lm-tool-extras">
-          <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
-          <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-          <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
-          <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
-          <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
-          <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
-          <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+          <div class="lm-tool-extras-inner">
+            <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+            <button type="button" class="lm-icon-btn" data-action="cycle-color-mode" title="${cm.title}" aria-label="${cm.title}">${icons.render(cm.icon)}</button>
+            <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
+            <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
+            <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
+            <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+            <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表并检查热更新（Shift+点击强制重载）" aria-label="刷新与热更新">${icons.render('refresh')}</button>
+          </div>
         </div>
         <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
       </div>
@@ -797,9 +800,14 @@ LM.renderer = (() => {
       const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
       const themeList = existingAside.querySelector('.lm-theme-list');
       const patchList = existingAside.querySelector('.lm-patch-list');
+      const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
+      if (scrollSwitch) {
+        scrollSwitch.classList.toggle('is-on', Boolean(s.hideScrollbars));
+        scrollSwitch.setAttribute('aria-checked', String(Boolean(s.hideScrollbars)));
+      }
       return;
     }
 
@@ -818,6 +826,17 @@ LM.renderer = (() => {
             <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
             <div class="lm-theme-cats-wrap">${catsHtml}</div>
             <div class="lm-theme-list">${themesHtml}</div>
+          </div>
+
+          <div>
+            <div class="lm-studio-section-title">Display · 显示偏好</div>
+            <div class="lm-pref-row">
+              <div class="lm-pref-info">
+                <span class="lm-pref-title">隐藏全局滚动条</span>
+                <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+              </div>
+              <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
+            </div>
           </div>
 
           <div>
@@ -1047,26 +1066,39 @@ LM.renderer = (() => {
     if (!files.length) return;
     if (!host.confirm(`确定删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`)) return;
 
-    let okCount = 0;
-    for (const f of files) {
-      try {
-        await bridge.deleteChat(store.state.ctx, f);
-        store.removePin(f);
-        okCount++;
-      } catch (err) {
-        console.error('[LogManager:batchDelete]', f, err);
-      }
+    const ctx = store.state.ctx;
+    let res = { succeeded: [], failed: [] };
+    try {
+      res = await bridge.deleteChatsBatch(ctx, files);
+    } catch (err) {
+      console.error('[LogManager:batchDelete]', err);
+      toast('error', `批量删除失败：${err.message}`);
+      return;
     }
-    const deletedSet = new Set(files);
+
+    const deletedSet = new Set(res.succeeded);
+    for (const f of res.succeeded) {
+      store.removePin(f);
+      void LM.covers.remove(ctx.key, f);
+    }
+
     const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
-    store.setCached(store.state.ctx.key, nextItems);
+    const freshCtx = bridge.getActiveContext();
+    store.setCached(ctx.key, nextItems);
     store.update({
-      ctx: bridge.getActiveContext(),
+      ctx: freshCtx.valid ? freshCtx : ctx,
       items: nextItems,
       selectedFiles: new Set(),
       batchMode: false,
+      peekFile: deletedSet.has(store.state.peekFile) ? null : store.state.peekFile,
     }, 'batch-deleted');
-    toast('success', `已批量删除 ${okCount} 个聊天记录`);
+
+    if (res.failed.length) {
+      console.warn('[LogManager:batchDelete] partial failures:', res.failed);
+      toast('warning', `已删除 ${res.succeeded.length} 个，${res.failed.length} 个删除失败`);
+    } else {
+      toast('success', `已批量删除 ${res.succeeded.length} 个聊天记录`);
+    }
   }
 
   async function executeBatchExport() {
@@ -1122,13 +1154,31 @@ LM.renderer = (() => {
             syncColorModeAttr();
             break;
           }
+          case 'toggle-scrollbars': {
+            const nextHide = !s.hideScrollbars;
+            store.update({ hideScrollbars: nextHide }, 'studio');
+            if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
+            break;
+          }
           case 'refresh':
+            btn.classList.add('is-spinning');
             if (e.shiftKey) {
-              btn.classList.add('is-spinning');
               try { await hotReload.reloadNow(); } catch (err) { toast('error', `热重载失败：${err.message}`); }
               finally { btn.classList.remove('is-spinning'); }
             } else {
-              void refreshChats({ force: true });
+              try {
+                const [, ver] = await Promise.all([
+                  refreshChats({ force: true }),
+                  hotReload.checkVersion().catch(() => null),
+                ]);
+                if (ver?.hasUpdate) {
+                  await hotReload.reloadNow();
+                }
+              } catch (err) {
+                toast('error', `热更新失败：${err.message}`);
+              } finally {
+                btn.classList.remove('is-spinning');
+              }
             }
             break;
           case 'hot-reload':

@@ -90,53 +90,65 @@ LM.hotReload = (() => {
     };
   }
 
+  let reloadInFlight = null;
+
   async function reloadNow({ silent = false } = {}) {
-    const prevVersion = `${LM.VERSION}+${LM.BUILD_HASH}`;
-    const prevHash = LM.BUILD_HASH;
+    if (reloadInFlight) return reloadInFlight;
+    reloadInFlight = (async () => {
+      const prevVersion = `${LM.VERSION}+${LM.BUILD_HASH}`;
+      const prevHash = LM.BUILD_HASH;
 
-    const refInfo = await resolveLatestRef();
-    const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
-    const code = await res.text();
-    if (!code || code.length < 200 || !code.includes('ST LogManager')) {
-      throw new Error('拉取到的脚本内容无效');
-    }
+      const refInfo = await resolveLatestRef();
+      const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
+      const code = await res.text();
+      if (!code || code.length < 200 || !code.includes('ST LogManager')) {
+        throw new Error('拉取到的脚本内容无效');
+      }
 
-    const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
-    const nextHash = hashMatch ? hashMatch[1] : '';
+      const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
+      const nextHash = hashMatch ? hashMatch[1] : '';
+
+      try {
+        host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
+        if (nextHash) host.localStorage?.setItem(BUNDLE_HASH_KEY, nextHash);
+      } catch {}
+
+      const wasOpen = Boolean(LM.store?.state?.open);
+      const wasStudioOpen = Boolean(LM.store?.state?.studioOpen);
+
+      try {
+        host[LM.env.RUNTIME_KEY]?.();
+      } catch (err) {
+        console.warn('[LogManager] Cleanup before hot-reload warning:', err);
+      }
+
+      const runner = new Function(code);
+      runner();
+
+      if (wasOpen && typeof host.STLogManager?.open === 'function') {
+        await host.STLogManager.open();
+        if (wasStudioOpen) {
+          const studioBtn = host.document.querySelector('#st-lm-root [data-action="toggle-studio"]');
+          if (studioBtn) studioBtn.click();
+        }
+      }
+
+      if (!silent) {
+        const nextVer = host.STLogManager?.version || '';
+        if (nextHash && nextHash === prevHash) {
+          toast('info', `当前已是最新版本 (${nextVer})，已重新挂载`, 'LogManager');
+        } else {
+          toast('success', `热更新成功：${prevVersion} → ${nextVer}`, 'LogManager');
+        }
+      }
+      return true;
+    })();
 
     try {
-      host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
-      if (nextHash) host.localStorage?.setItem(BUNDLE_HASH_KEY, nextHash);
-    } catch {}
-
-    const wasOpen = Boolean(LM.store?.state?.open);
-    const wasStudioOpen = Boolean(LM.store?.state?.studioOpen);
-
-    try {
-      host[LM.env.RUNTIME_KEY]?.();
-    } catch (err) {
-      console.warn('[LogManager] Cleanup before hot-reload warning:', err);
+      return await reloadInFlight;
+    } finally {
+      reloadInFlight = null;
     }
-
-    const runner = new Function(code);
-    runner();
-
-    if (wasOpen && typeof host.STLogManager?.open === 'function') {
-      await host.STLogManager.open();
-      if (wasStudioOpen && host.document.querySelector('#st-lm-root [data-action="toggle-studio"]')) {
-        host.document.querySelector('#st-lm-root [data-action="toggle-studio"]').click();
-      }
-    }
-
-    if (!silent) {
-      const nextVer = host.STLogManager?.version || '';
-      if (nextHash && nextHash === prevHash) {
-        toast('info', `当前已是最新版本 (${nextVer})，已重新挂载`, 'LogManager');
-      } else {
-        toast('success', `热更新成功：${prevVersion} → ${nextVer}`, 'LogManager');
-      }
-    }
-    return true;
   }
 
   return {

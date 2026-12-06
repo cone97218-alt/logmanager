@@ -209,8 +209,8 @@ LM.themes.jjwxc = {
 
 #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: none;
   background: transparent;
@@ -220,41 +220,43 @@ LM.themes.jjwxc = {
   align-items: center;
   justify-content: center;
   color: var(--lm-jj-flower);
-  transition: transform 0.16s var(--lm-ease);
+  transition: transform 0.14s var(--lm-ease);
 }
 
 #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn:hover {
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 
 #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn svg {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: block;
+  overflow: visible;
 }
 
 #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn .lm-jj-f-path {
   fill: color-mix(in srgb, var(--lm-jj-flower) 10%, transparent);
   stroke: var(--lm-jj-flower);
-  stroke-width: 1.8;
-  transition: fill 0.16s ease;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  transition: fill 0.14s ease;
 }
 
 #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-f-path {
   fill: var(--lm-jj-flower);
 }
 
-#st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-num {
-  position: absolute;
+#st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-text {
   font-family: var(--lm-mono);
-  font-size: 9px;
+  font-size: 11.5px;
   font-weight: 800;
-  color: var(--lm-jj-flower);
-  line-height: 1;
+  fill: var(--lm-jj-flower);
+  user-select: none;
+  pointer-events: none;
 }
 
-#st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-num {
-  color: #ffffff;
+#st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-text {
+  fill: #ffffff;
 }
 
 /* Native JJWXC Bookshelf Utility Bar */
@@ -461,14 +463,16 @@ LM.themes.jjwxc = {
   slots: {
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
-      const flowerSvg = '<svg viewBox="0 0 36 36" aria-hidden="true"><path class="lm-jj-f-path" d="M18 4.2c2.8 0 4.8 2.1 5 4.7 2.5-.6 5.2.8 6 3.3.9 2.6-.3 5.3-2.5 6.5 1.8 1.9 1.9 4.9.1 7-1.7 2-4.6 2.4-6.9 1.1-.8 2.4-3.1 4.1-5.7 3.9-2.5-.1-4.6-1.8-5.3-4.1-2.3 1.2-5.1.8-6.8-1.2-1.7-2-1.6-5 .2-6.9-2.2-1.2-3.4-3.9-2.5-6.5.9-2.5 3.5-3.9 6-3.3.3-2.5 2.4-4.5 5.1-4.5Z"/></svg>';
+      const flowerPath = 'M15.06 13.2 C13.41 3.68 26.59 3.68 24.94 13.2 C33.48 8.69 37.56 21.23 27.99 22.6 C34.93 29.33 24.26 37.08 20 28.4 C15.74 37.08 5.07 29.33 12.01 22.6 C2.44 21.23 6.52 8.69 15.06 13.2 Z';
       const items = buckets.slice().reverse().map((b) => {
         const dayNum = b.label.split('.').pop() || b.label;
         const active = activeKey === b.key;
         return `
           <button type="button" class="lm-jj-flower-btn ${active ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 本 (${b.messages} 条)">
-            ${flowerSvg}
-            <span class="lm-jj-flower-num">${escapeHtml(dayNum)}</span>
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <path class="lm-jj-f-path" d="${flowerPath}"/>
+              <text class="lm-jj-flower-text" x="20" y="20.6" text-anchor="middle" dominant-baseline="central">${escapeHtml(dayNum)}</text>
+            </svg>
           </button>
         `;
       }).join('');

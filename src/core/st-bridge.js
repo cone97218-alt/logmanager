@@ -216,41 +216,108 @@ LM.bridge = (() => {
     return { ok: true, fileName: finalName };
   }
 
+  async function deleteChatDirectApi(activeCtx, fileName, headers) {
+    if (activeCtx.isGroup) {
+      const res = await host.fetch('/api/chats/group/delete', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ id: fileName }),
+      });
+      if (!res.ok) throw new Error(`Group delete failed (${res.status})`);
+      // Keep ST in-memory group chat list in sync without triggering full UI reload
+      try {
+        const ctx = getContext();
+        const grp = ctx?.groups?.find?.((g) => String(g.id) === String(activeCtx.groupId));
+        if (grp && Array.isArray(grp.chats)) {
+          const idx = grp.chats.indexOf(fileName);
+          if (idx !== -1) grp.chats.splice(idx, 1);
+        }
+      } catch {}
+    } else {
+      const res = await host.fetch('/api/chats/delete', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          chatfile: `${fileName}.jsonl`,
+          avatar_url: activeCtx.avatarId,
+        }),
+      });
+      if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+    }
+    peekCache.delete(`${activeCtx.key}::${fileName}`);
+    return true;
+  }
+
   async function deleteChat(activeCtx, fileName) {
     if (!activeCtx?.valid) throw new Error('No active context');
-    const [app, groupChats] = await getModules();
+    const isCurrent = fileName === activeCtx.currentChat;
 
+    // Fast path: non-current chats can be deleted directly via API with zero ST UI reload / race condition
+    if (!isCurrent) {
+      const headers = await getRequestHeaders();
+      return deleteChatDirectApi(activeCtx, fileName, headers);
+    }
+
+    const [app, groupChats] = await getModules();
     if (activeCtx.isGroup) {
       if (typeof groupChats?.deleteGroupChatByName === 'function') {
         await groupChats.deleteGroupChatByName(activeCtx.groupId, fileName);
       } else {
         const headers = await getRequestHeaders();
-        const res = await host.fetch('/api/chats/group/delete', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ id: fileName }),
-        });
-        if (!res.ok) throw new Error(`Group delete failed (${res.status})`);
+        await deleteChatDirectApi(activeCtx, fileName, headers);
       }
     } else {
       if (typeof app?.deleteCharacterChatByName === 'function') {
         await app.deleteCharacterChatByName(String(activeCtx.characterId), fileName);
       } else {
         const headers = await getRequestHeaders();
-        const res = await host.fetch('/api/chats/delete', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            chatfile: `${fileName}.jsonl`,
-            avatar_url: activeCtx.avatarId,
-          }),
-        });
-        if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+        await deleteChatDirectApi(activeCtx, fileName, headers);
       }
     }
 
     peekCache.delete(`${activeCtx.key}::${fileName}`);
     return true;
+  }
+
+  async function deleteChatsBatch(activeCtx, fileNames) {
+    if (!activeCtx?.valid) throw new Error('No active context');
+    const unique = [...new Set((fileNames || []).filter(Boolean))];
+    if (!unique.length) return { succeeded: [], failed: [] };
+
+    const headers = await getRequestHeaders();
+    const nonCurrent = unique.filter((f) => f !== activeCtx.currentChat);
+    const hasCurrent = unique.includes(activeCtx.currentChat);
+
+    const succeeded = [];
+    const failed = [];
+
+    // Delete all non-current chats concurrently in chunks of 4 (zero ST chat-reload race conditions)
+    const CONCURRENCY = 4;
+    for (let i = 0; i < nonCurrent.length; i += CONCURRENCY) {
+      const chunk = nonCurrent.slice(i, i + CONCURRENCY);
+      const results = await Promise.allSettled(
+        chunk.map((f) => deleteChatDirectApi(activeCtx, f, headers).then(() => f))
+      );
+      results.forEach((r, idx) => {
+        if (r.status === 'fulfilled') {
+          succeeded.push(chunk[idx]);
+        } else {
+          failed.push({ fileName: chunk[idx], error: r.reason });
+        }
+      });
+    }
+
+    // Delete the active/current chat LAST (once) so ST switches chat cleanly without racing other deletes
+    if (hasCurrent) {
+      try {
+        await deleteChat(activeCtx, activeCtx.currentChat);
+        succeeded.push(activeCtx.currentChat);
+      } catch (err) {
+        failed.push({ fileName: activeCtx.currentChat, error: err });
+      }
+    }
+
+    return { succeeded, failed };
   }
 
   async function exportChat(activeCtx, fileName, format = 'jsonl') {
@@ -492,6 +559,7 @@ LM.bridge = (() => {
     openChat,
     renameChat,
     deleteChat,
+    deleteChatsBatch,
     exportChat,
     importChats,
     createNewChat,

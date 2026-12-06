@@ -55,6 +55,7 @@ LM.store = (() => {
     insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
     insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
     colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
+    hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -80,6 +81,7 @@ LM.store = (() => {
       layout: state.layout,
       insSubMode: state.insSubMode,
       colorMode: state.colorMode,
+      hideScrollbars: state.hideScrollbars,
       toolbarExpanded: state.toolbarExpanded,
     });
   }

@@ -80,6 +80,20 @@ LM.baseStyles = (() => {
   box-sizing: border-box;
 }
 
+/* Global optional scrollbar hiding (default ON, toggleable in Studio) */
+#st-lm-root[data-lm-scrollbar="hidden"],
+#st-lm-root[data-lm-scrollbar="hidden"] * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+#st-lm-root[data-lm-scrollbar="hidden"]::-webkit-scrollbar,
+#st-lm-root[data-lm-scrollbar="hidden"] *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
 #st-lm-root i.fa-regular {
   font-family: "Font Awesome 6 Free" !important;
@@ -208,30 +222,36 @@ LM.baseStyles = (() => {
   padding: 3px;
   border-radius: var(--lm-radius-pill);
   border: 1px solid var(--lm-line);
-  background: color-mix(in srgb, var(--lm-glass) 82%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  contain: layout style;
 }
 
 #st-lm-root .lm-tool-extras {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  opacity: 1;
+  transition: grid-template-columns 0.14s cubic-bezier(0.2, 0, 0, 1), opacity 0.12s ease;
+  will-change: grid-template-columns, opacity;
+}
+
+#st-lm-root .lm-tool-extras-inner {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   overflow: hidden;
-  max-width: 280px;
-  opacity: 1;
-  transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
+  min-width: 0;
 }
 
 #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
-  max-width: 0;
+  grid-template-columns: 0fr;
   opacity: 0;
   pointer-events: none;
 }
 
 #st-lm-root .lm-tool-toggle i {
-  transition: transform 0.24s var(--lm-ease);
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1);
 }
 
 #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
@@ -1234,6 +1254,71 @@ LM.baseStyles = (() => {
   font-family: var(--lm-mono);
   font-size: 10.5px;
   color: var(--lm-faint);
+}
+
+/* Studio Display Preference Toggle Row */
+#st-lm-root .lm-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-recessed);
+}
+
+#st-lm-root .lm-pref-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#st-lm-root .lm-pref-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lm-ink);
+}
+
+#st-lm-root .lm-pref-desc {
+  font-size: 10.5px;
+  color: var(--lm-faint);
+}
+
+#st-lm-root .lm-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-pill);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+#st-lm-root .lm-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--lm-ink);
+  transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s ease;
+}
+
+#st-lm-root .lm-switch.is-on {
+  background: var(--lm-solid);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root .lm-switch.is-on::after {
+  transform: translateX(16px);
+  background: var(--lm-solid-ink);
 }
 
 /* Skeleton & Empty States */
