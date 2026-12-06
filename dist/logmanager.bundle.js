@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.1.2+4d169b7d43
- * Built: 2026-12-06T14:49:18.832Z
+ * ST LogManager v1.2.0+88204b9a63
+ * Built: 2026-12-06T15:20:41.801Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.1.2",
-    BUILD_HASH: "4d169b7d43",
-    BUILD_TIME: "2026-12-06T14:49:18.832Z",
+    VERSION: "1.2.0",
+    BUILD_HASH: "88204b9a63",
+    BUILD_TIME: "2026-12-06T15:20:41.801Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1278,8 +1278,10 @@
 
   @supports (color: rgb(from #000 r g b / 1)) {
     #st-lm-root {
-      --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.94);
-      --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.96);
+      --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.96);
+      --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.95);
+      --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.88) 88%, var(--lm-ink) 3%);
+      --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.94) 84%, var(--lm-ink) 6%);
     }
   }
 
@@ -1301,6 +1303,19 @@
     box-sizing: border-box;
   }
 
+  /* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
+  #st-lm-root i.fa-regular {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 400 !important;
+    font-style: normal !important;
+  }
+
+  #st-lm-root i.fa-solid {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+    font-style: normal !important;
+  }
+
   #st-lm-root [data-lm-part="backdrop"] {
     position: fixed;
     inset: 0;
@@ -1318,14 +1333,14 @@
     display: flex;
     flex-direction: column;
     border-radius: var(--lm-radius-shell);
-    background: color-mix(in srgb, var(--lm-bg) 92%, var(--lm-glass));
+    background: var(--lm-card-solid);
     border: 1px solid var(--lm-line-strong);
     box-shadow:
       0 28px 70px -24px var(--lm-shadow-deep),
       0 8px 24px -12px var(--lm-shadow),
       inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
-    backdrop-filter: blur(32px) saturate(1.2);
-    -webkit-backdrop-filter: blur(32px) saturate(1.2);
+    backdrop-filter: blur(36px) saturate(1.22);
+    -webkit-backdrop-filter: blur(36px) saturate(1.22);
     overflow: hidden;
     transform: translateY(10px) scale(0.985);
     transition: transform 0.28s var(--lm-ease);
@@ -2328,12 +2343,13 @@
       padding-top: env(safe-area-inset-top, 0px);
     }
     #st-lm-root .lm-icon-btn {
-      width: 34px;
-      height: 34px;
-      font-size: 14px;
+      width: 30px;
+      height: 30px;
+      font-size: 13px;
     }
     #st-lm-root .lm-tool-group {
       padding: 2px;
+      gap: 1px;
     }
     #st-lm-root [data-lm-part="controls"] {
       padding: 8px 12px;
@@ -2652,32 +2668,42 @@
     position: relative;
     z-index: 2;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-kicker {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     font-family: var(--lm-mono);
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--lm-muted);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
-    margin-top: 4px;
+    margin-top: 3px;
     font-family: var(--lm-serif);
     font-size: 24px;
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.15;
     color: var(--lm-ink);
-    max-width: 440px;
+    width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2829,16 +2855,16 @@
 
   @media (max-width: 720px) {
     #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
-      min-height: 158px;
+      min-height: 146px;
       padding: 12px 14px 10px;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top {
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      align-items: center;
       gap: 8px;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
-      font-size: 20px;
-      max-width: 100%;
+      font-size: 19px;
     }
     #st-lm-root[data-lm-theme="veil-atelier"] .lm-stat-num {
       font-size: 23px;
@@ -2862,135 +2888,73 @@
   };
 
   // === MODULE: themes/ins-lux.js ===
-  // Flagship Theme 2: Ins-Lux — Full Story Highlights Bar + Dual Sub-Mode (Lux Couture / Ins Glow) + Editorial Stats Board
+  // Flagship Theme 2: Ins-Lux — Sleek Instagram-Couture Profile Header + Single-Row Name/Toolbar + Dual Lux/Ins Mode + Pulse Drawer
   LM.themes = LM.themes || {};
   LM.themes.insLux = {
     id: 'ins-lux',
     name: 'Ins-Lux',
-    description: 'Story 环形高亮栏 · 极简高定 / 流光双韵切换 · 归档脉搏看板',
+    description: '高定流光头像 · 单行极简顶栏 · 极简黑白 / 流光双韵切换',
     icon: 'fa-regular fa-gem',
     css: `
   #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
     position: relative;
-    padding: 10px 18px 12px;
+    padding: 14px 18px 12px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     border-bottom: 1px solid var(--lm-line);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--lm-ink) 3.5%, transparent) 0%, transparent 100%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lm-ink) 3%, transparent) 0%, transparent 100%);
     flex-shrink: 0;
   }
 
-  /* Horizontal Story / Highlight Strip */
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories {
+  /* Top Row: Avatar Ring + Name (ellipsis) + Single-Row Toolbar */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-head {
     display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    overflow-x: auto;
-    padding: 24px 4px 4px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10px, #000 calc(100% - 10px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 10px, #000 calc(100% - 10px), transparent 100%);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories::-webkit-scrollbar {
-    display: none;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story {
-    position: relative;
-    display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    width: 60px;
-    flex: 0 0 auto;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    user-select: none;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-width: 0;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-avatar-box {
-    position: relative;
-    width: 54px;
-    height: 54px;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-note {
-    position: absolute;
-    bottom: calc(100% + 5px);
-    left: 50%;
-    transform: translateX(-50%) translateY(3px) scale(0.94);
-    max-width: 74px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--lm-card-solid) 92%, var(--lm-ink) 6%);
-    border: 1px solid var(--lm-line-strong);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
-    color: var(--lm-ink);
-    font-family: var(--lm-mono);
-    font-size: 9px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 3;
-    transition: opacity 0.2s ease, transform 0.24s var(--lm-ease);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-note,
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-stats .lm-ins-note {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring {
     position: relative;
-    width: 54px;
-    height: 54px;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     padding: 2px;
+    flex-shrink: 0;
     overflow: hidden;
-    border: 1px solid var(--lm-line-strong);
-    background: transparent;
-    transition: border-color 0.22s ease, box-shadow 0.25s ease;
+    border: 1.5px solid var(--lm-ink);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
   }
 
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring::before {
     content: "";
     position: absolute;
-    inset: -40%;
+    inset: -42%;
     background: conic-gradient(from 0deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #d62976, #feda75);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.28s ease;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-ring {
-    border: 1.5px solid var(--lm-ink);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lm-ink) 8%, transparent);
-  }
-
   #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-ring {
     border: none;
-    background-color: color-mix(in srgb, var(--lm-ink) 14%, transparent);
+    box-shadow: 0 4px 14px rgba(214, 41, 118, 0.28);
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-ring {
-    border: none;
-    box-shadow: 0 6px 18px rgba(214, 41, 118, 0.34);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-ring::before {
+  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-ring::before {
     opacity: 1;
-    animation: lmSpin 7s linear infinite;
+    animation: lmSpin 8s linear infinite;
   }
 
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring-inner {
@@ -3000,7 +2964,7 @@
     height: 100%;
     border-radius: 50%;
     padding: 2px;
-    background: var(--lm-bg);
+    background: var(--lm-card-solid);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -3015,95 +2979,16 @@
     display: block;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring-glyph {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: var(--lm-recessed);
-    color: var(--lm-muted);
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-name-wrap {
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    transition: color 0.18s ease, background-color 0.18s ease, transform 0.24s var(--lm-ease);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-ring-glyph {
-    background: var(--lm-pill-hover);
-    color: var(--lm-ink);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story:hover .lm-ins-ring-glyph {
-    color: var(--lm-ink);
-    transform: scale(1.06);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-badge {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    z-index: 2;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--lm-card-solid);
-    border: 1px solid var(--lm-line-strong);
-    color: var(--lm-ink);
-    font-family: var(--lm-mono);
-    font-size: 9px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-badge {
-    background: var(--lm-solid);
-    border-color: var(--lm-solid);
-    color: var(--lm-solid-ink);
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] .lm-ins-story.is-active .lm-ins-badge {
-    background: linear-gradient(135deg, #fa7e1e, #d62976);
-    border-color: rgba(255, 255, 255, 0.35);
-    color: #fff;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-label {
-    font-size: 10.5px;
-    font-weight: 500;
-    color: var(--lm-muted);
-    max-width: 60px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story.is-active .lm-ins-label {
-    color: var(--lm-ink);
-    font-weight: 600;
-  }
-
-  /* Profile Bar below Story Strip */
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-left {
-    display: flex;
-    align-items: center;
-    gap: 7px;
+    gap: 5px;
     min-width: 0;
+    flex: 1 1 auto;
   }
 
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-name {
-    font-size: 15.5px;
+    font-size: 16px;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--lm-ink);
@@ -3113,7 +2998,7 @@
   }
 
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-verified {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--lm-muted);
     flex-shrink: 0;
   }
@@ -3122,20 +3007,68 @@
     color: #0095f6;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-stat {
-    font-family: var(--lm-mono);
-    font-size: 11px;
-    color: var(--lm-faint);
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-head-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Second Row: Clean Couture 3-Column Metric Bar + Pulse Toggle */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metrics {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
     font-variant-numeric: tabular-nums;
   }
 
-  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-val {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--lm-ink);
   }
 
-  /* Ins-Lux Editorial Stats Board (when Pulse Story is active) */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-lbl {
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    color: var(--lm-faint);
+    letter-spacing: 0.04em;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-actions .lm-icon-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  /* Ins-Lux Editorial Stats Board (when Pulse button is toggled) */
   #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-board {
     display: flex;
     flex-direction: column;
@@ -3220,18 +3153,19 @@
     transform: scaleX(1.3);
   }
 
-  /* Tailored Ins-Lux Cards */
+  /* Tailored Ins-Lux Floating Cards */
   #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="card"] {
     border-radius: 16px;
+    box-shadow: 0 2px 10px -6px var(--lm-shadow);
   }
 
   #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="lux"] [data-lm-part="card"].is-pinned {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--lm-ink) 7%, transparent) 0%, transparent 60%), var(--lm-card);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--lm-ink) 6%, transparent) 0%, transparent 60%), var(--lm-card);
     border-color: var(--lm-line-strong);
   }
 
   #st-lm-root[data-lm-theme="ins-lux"][data-ins-sub="ins"] [data-lm-part="card"].is-pinned {
-    background: linear-gradient(135deg, color-mix(in srgb, #fa7e1e 9%, transparent) 0%, color-mix(in srgb, #d62976 6%, transparent) 44%, transparent 82%), var(--lm-card);
+    background: linear-gradient(135deg, color-mix(in srgb, #fa7e1e 8%, transparent) 0%, color-mix(in srgb, #d62976 5%, transparent) 44%, transparent 82%), var(--lm-card);
     border-color: color-mix(in srgb, #d62976 28%, var(--lm-line-strong));
   }
 
@@ -3245,118 +3179,66 @@
 
   @media (max-width: 720px) {
     #st-lm-root[data-lm-theme="ins-lux"] [data-lm-part="hero"] {
-      padding: 6px 12px 10px;
+      padding: 10px 12px 10px;
+      gap: 9px;
     }
-    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-stories {
-      gap: 10px;
-      padding: 22px 2px 4px;
-    }
-    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-story {
-      width: 54px;
-    }
-    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-avatar-box,
     #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-ring {
-      width: 48px;
-      height: 48px;
+      width: 36px;
+      height: 36px;
+    }
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-profile-name {
+      font-size: 15px;
+    }
+    #st-lm-root[data-lm-theme="ins-lux"] .lm-ins-metric-group {
+      gap: 12px;
     }
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         const isStats = state.insTab === 'stats';
-        const activeAll = !isStats && state.filter === 'all' && !state.timelineBucket;
-        const activePinned = !isStats && state.filter === 'pinned' && !state.timelineBucket;
-        const activeLong = !isStats && state.filter === 'long' && !state.timelineBucket;
-
         const avatarImg = ctx.avatarUrl
           ? `<img src="${escapeHtml(ctx.avatarUrl)}" alt="">`
-          : `<span class="lm-ins-ring-glyph">${icons.render(ctx.isGroup ? 'group' : 'character')}</span>`;
-
-        const dateStories = buckets.slice(-6).reverse().map((b) => {
-          const isActive = !isStats && state.timelineBucket === b.key;
-          return `
-            <button type="button" class="lm-ins-story ${isActive ? 'is-active' : ''}" data-action="ins-story-bucket" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档">
-              <div class="lm-ins-avatar-box">
-                <div class="lm-ins-note">${b.messages} msg</div>
-                <div class="lm-ins-ring">
-                  <div class="lm-ins-ring-inner">
-                    <span class="lm-ins-ring-glyph">${icons.render('calendar')}</span>
-                  </div>
-                </div>
-                <span class="lm-ins-badge">${b.count}</span>
-              </div>
-              <span class="lm-ins-label">${escapeHtml(b.label)}</span>
-            </button>
-          `;
-        }).join('');
+          : icons.render(ctx.isGroup ? 'group' : 'character');
 
         const subIcon = state.insSubMode === 'ins' ? icons.render('luxMode') : icons.render('insMode');
         const subTitle = state.insSubMode === 'ins' ? '切换至极简高定 Lux 风' : '切换至经典流光 Ins 风';
+        const sizeParts = formatBytes(stats.totalBytes).split(' ');
 
         return `
-          <div class="lm-ins-stories" aria-label="归档精选">
-            <button type="button" class="lm-ins-story is-stats ${isStats ? 'is-active' : ''}" data-action="ins-story-stats" title="归档脉搏与统计">
-              <div class="lm-ins-avatar-box">
-                <div class="lm-ins-note">${escapeHtml(formatBytes(stats.totalBytes))}</div>
-                <div class="lm-ins-ring">
-                  <div class="lm-ins-ring-inner">
-                    <span class="lm-ins-ring-glyph">${icons.render('statsPulse')}</span>
-                  </div>
-                </div>
-                <span class="lm-ins-badge">${formatCompactNumber(stats.totalMessages)}</span>
+          <div class="lm-ins-head">
+            <div class="lm-ins-identity">
+              <div class="lm-ins-ring">
+                <div class="lm-ins-ring-inner">${avatarImg}</div>
               </div>
-              <span class="lm-ins-label">脉搏</span>
-            </button>
-
-            <button type="button" class="lm-ins-story ${activeAll ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="all" title="全部存档">
-              <div class="lm-ins-avatar-box">
-                <div class="lm-ins-note">${stats.totalChats} 档</div>
-                <div class="lm-ins-ring">
-                  <div class="lm-ins-ring-inner">${avatarImg}</div>
-                </div>
-                <span class="lm-ins-badge">${stats.totalChats}</span>
+              <div class="lm-ins-name-wrap">
+                <span class="lm-ins-profile-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
+                <span class="lm-ins-verified" title="归档认证">${icons.render('verified')}</span>
               </div>
-              <span class="lm-ins-label">全部</span>
-            </button>
-
-            <button type="button" class="lm-ins-story ${activePinned ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="pinned" title="已置顶">
-              <div class="lm-ins-avatar-box">
-                <div class="lm-ins-note">置顶</div>
-                <div class="lm-ins-ring">
-                  <div class="lm-ins-ring-inner">
-                    <span class="lm-ins-ring-glyph">${icons.render('filterPinned')}</span>
-                  </div>
-                </div>
-                <span class="lm-ins-badge">${stats.pinnedCount}</span>
-              </div>
-              <span class="lm-ins-label">置顶</span>
-            </button>
-
-            <button type="button" class="lm-ins-story ${activeLong ? 'is-active' : ''}" data-action="ins-story-filter" data-filter="long" title="长对话 (≥50条)">
-              <div class="lm-ins-avatar-box">
-                <div class="lm-ins-note">≥50</div>
-                <div class="lm-ins-ring">
-                  <div class="lm-ins-ring-inner">
-                    <span class="lm-ins-ring-glyph">${icons.render('filterLong')}</span>
-                  </div>
-                </div>
-                <span class="lm-ins-badge">${stats.longCount}</span>
-              </div>
-              <span class="lm-ins-label">长篇</span>
-            </button>
-
-            ${dateStories}
+            </div>
+            <div class="lm-ins-head-right">
+              ${toolbarHtml}
+            </div>
           </div>
 
-          <div class="lm-ins-profile-bar">
-            <div class="lm-ins-profile-left">
-              <span class="lm-ins-profile-name" title="${escapeHtml(ctx.name)}">${escapeHtml(ctx.name)}</span>
-              <span class="lm-ins-verified" title="归档认证">${icons.render('verified')}</span>
-              <span class="lm-ins-profile-stat">${stats.totalChats} · ${formatCompactNumber(stats.totalMessages)}</span>
+          <div class="lm-ins-metrics">
+            <div class="lm-ins-metric-group">
+              <span class="lm-ins-metric" title="存档总数">
+                <span class="lm-ins-metric-val">${stats.totalChats}</span>
+                <span class="lm-ins-metric-lbl">LOGS</span>
+              </span>
+              <span class="lm-ins-metric" title="累计消息">
+                <span class="lm-ins-metric-val">${formatCompactNumber(stats.totalMessages)}</span>
+                <span class="lm-ins-metric-lbl">MSG</span>
+              </span>
+              <span class="lm-ins-metric" title="占用体积">
+                <span class="lm-ins-metric-val">${escapeHtml(sizeParts[0])}</span>
+                <span class="lm-ins-metric-lbl">${escapeHtml(sizeParts[1] || 'B')}</span>
+              </span>
             </div>
-            <div class="lm-ins-profile-right">
+            <div class="lm-ins-metric-actions">
+              <button type="button" class="lm-icon-btn ${isStats ? 'is-active' : ''}" data-action="ins-story-stats" title="切换归档脉搏看板" aria-label="切换归档脉搏看板">${icons.render('statsPulse')}</button>
               <button type="button" class="lm-icon-btn" data-action="ins-toggle-sub" title="${subTitle}" aria-label="${subTitle}">${subIcon}</button>
-              ${toolbarHtml}
             </div>
           </div>
         `;

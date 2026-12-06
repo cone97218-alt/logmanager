@@ -52,32 +52,42 @@ LM.themes.veilAtelier = {
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+#st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-family: var(--lm-mono);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--lm-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
-  margin-top: 4px;
+  margin-top: 3px;
   font-family: var(--lm-serif);
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--lm-ink);
-  max-width: 440px;
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -229,16 +239,16 @@ LM.themes.veilAtelier = {
 
 @media (max-width: 720px) {
   #st-lm-root[data-lm-theme="veil-atelier"] [data-lm-part="hero"] {
-    min-height: 158px;
+    min-height: 146px;
     padding: 12px 14px 10px;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-name {
-    font-size: 20px;
-    max-width: 100%;
+    font-size: 19px;
   }
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-stat-num {
     font-size: 23px;

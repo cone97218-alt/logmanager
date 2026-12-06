@@ -1,5 +1,6 @@
-// ST LogManager — Tavern Helper Remote Auto-Update & Real-Time Hot-Reload Loader
-// Install once in 酒馆助手 (全局脚本); uses SHA-pinned CDN mirrors + offline cache for instant boot.
+// ST LogManager — Tavern Helper Loader (Manual Update Mode)
+// Boots instantaneously from local cache with ZERO background network traffic.
+// Updates ONLY when first installed (no cache) or when you manually click Hot-Reload (⚡) in the Theme Studio.
 (async function () {
   'use strict';
 
@@ -55,48 +56,30 @@
     throw new Error('All mirrors failed');
   }
 
-  // 1. Instant boot from local cache (0ms latency, offline-safe)
-  let bootedFromCache = false;
-  let cachedHash = '';
+  // 1. Instant boot from local cache (zero network requests!)
   try {
     const cachedCode = host.localStorage?.getItem(CACHE_CODE_KEY);
-    cachedHash = host.localStorage?.getItem(CACHE_HASH_KEY) || '';
     if (cachedCode) {
       runBundle(cachedCode);
-      bootedFromCache = true;
+      return;
     }
   } catch (err) {
     console.warn('[ST LogManager Loader] Cache boot skipped:', err);
   }
 
-  // 2. Background version check & seamless hot-swap via fastest mirror
+  // 2. First-time install only: fetch bundle from fastest mirror & cache it
   try {
     const ref = await resolveRef();
-    let shouldDownload = !bootedFromCache;
-    let remoteHash = '';
-
+    const res = await fetchFastest('dist/logmanager.bundle.js', ref);
+    const code = await res.text();
+    runBundle(code);
+    const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
     try {
-      const verRes = await fetchFastest('dist/version.json', ref);
-      const ver = await verRes.json();
-      remoteHash = ver?.buildHash || '';
-      if (remoteHash && remoteHash !== cachedHash) shouldDownload = true;
-    } catch {
-      if (!bootedFromCache) shouldDownload = true;
-    }
-
-    if (shouldDownload) {
-      const res = await fetchFastest('dist/logmanager.bundle.js', ref);
-      const code = await res.text();
-      runBundle(code);
-      try {
-        host.localStorage?.setItem(CACHE_CODE_KEY, code);
-        if (remoteHash) host.localStorage?.setItem(CACHE_HASH_KEY, remoteHash);
-      } catch {}
-    }
+      host.localStorage?.setItem(CACHE_CODE_KEY, code);
+      if (hashMatch?.[1]) host.localStorage?.setItem(CACHE_HASH_KEY, hashMatch[1]);
+    } catch {}
   } catch (err) {
-    console.error('[ST LogManager Loader] Remote update failed:', err);
-    if (!bootedFromCache) {
-      host.toastr?.error?.('LogManager 远程加载失败，请检查网络连接', 'LogManager');
-    }
+    console.error('[ST LogManager Loader] Initial download failed:', err);
+    host.toastr?.error?.('LogManager 首次远程加载失败，请检查网络连接', 'LogManager');
   }
 })();

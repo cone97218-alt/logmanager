@@ -55,8 +55,10 @@ LM.baseStyles = (() => {
 
 @supports (color: rgb(from #000 r g b / 1)) {
   #st-lm-root {
-    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.94);
-    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.96);
+    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.96);
+    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.95);
+    --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.88) 88%, var(--lm-ink) 3%);
+    --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.94) 84%, var(--lm-ink) 6%);
   }
 }
 
@@ -78,6 +80,19 @@ LM.baseStyles = (() => {
   box-sizing: border-box;
 }
 
+/* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
+#st-lm-root i.fa-regular {
+  font-family: "Font Awesome 6 Free" !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+}
+
+#st-lm-root i.fa-solid {
+  font-family: "Font Awesome 6 Free" !important;
+  font-weight: 900 !important;
+  font-style: normal !important;
+}
+
 #st-lm-root [data-lm-part="backdrop"] {
   position: fixed;
   inset: 0;
@@ -95,14 +110,14 @@ LM.baseStyles = (() => {
   display: flex;
   flex-direction: column;
   border-radius: var(--lm-radius-shell);
-  background: color-mix(in srgb, var(--lm-bg) 92%, var(--lm-glass));
+  background: var(--lm-card-solid);
   border: 1px solid var(--lm-line-strong);
   box-shadow:
     0 28px 70px -24px var(--lm-shadow-deep),
     0 8px 24px -12px var(--lm-shadow),
     inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
-  backdrop-filter: blur(32px) saturate(1.2);
-  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  backdrop-filter: blur(36px) saturate(1.22);
+  -webkit-backdrop-filter: blur(36px) saturate(1.22);
   overflow: hidden;
   transform: translateY(10px) scale(0.985);
   transition: transform 0.28s var(--lm-ease);
@@ -1105,12 +1120,13 @@ LM.baseStyles = (() => {
     padding-top: env(safe-area-inset-top, 0px);
   }
   #st-lm-root .lm-icon-btn {
-    width: 34px;
-    height: 34px;
-    font-size: 14px;
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
   }
   #st-lm-root .lm-tool-group {
     padding: 2px;
+    gap: 1px;
   }
   #st-lm-root [data-lm-part="controls"] {
     padding: 8px 12px;
