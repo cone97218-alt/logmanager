@@ -6,6 +6,7 @@ LM.themes.natureJournal = {
   description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
   icon: 'fa-solid fa-graduation-cap',
   timelineVariant: 'tabs',
+  supportsGrid: false,
   css: `
 #st-lm-root[data-lm-theme="nature-journal"] {
   --lm-radius-shell: 4px;

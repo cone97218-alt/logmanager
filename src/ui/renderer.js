@@ -430,7 +430,8 @@ LM.renderer = (() => {
       return;
     }
 
-    feedEl.classList.toggle('is-grid', s.layout === 'grid');
+    const useGrid = s.layout === 'grid' && activeTheme?.supportsGrid !== false;
+    feedEl.classList.toggle('is-grid', useGrid);
     rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
 
     if (s.loading && !s.items.length) {

@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.6.1+62c653b77e
- * Built: 2026-12-06T17:33:40.581Z
+ * ST LogManager v1.6.2+429b492158
+ * Built: 2026-12-06T17:40:30.095Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.6.1",
-    BUILD_HASH: "62c653b77e",
-    BUILD_TIME: "2026-12-06T17:33:40.581Z",
+    VERSION: "1.6.2",
+    BUILD_HASH: "429b492158",
+    BUILD_TIME: "2026-12-06T17:40:30.095Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2669,6 +2669,7 @@
         description: themeDef.description || '',
         icon: themeDef.icon || 'fa-solid fa-swatchbook',
         timelineVariant: themeDef.timelineVariant || 'pulse',
+        supportsGrid: themeDef.supportsGrid !== false,
         css: themeDef.css || '',
         slots: themeDef.slots || {},
       });
@@ -3541,6 +3542,7 @@
     description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
     icon: 'fa-solid fa-hashtag',
     timelineVariant: 'tabs',
+    supportsGrid: false,
     css: `
   #st-lm-root[data-lm-theme="x-timeline"] {
     --lm-x-blue: #1d9bf0;
@@ -4299,20 +4301,26 @@
     display: block;
   }
 
-  /* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
+  /* Video Player Chapter Scrubber Bar (fixed-width chapter segments, never over-stretches on few dates) */
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
     display: flex;
     align-items: flex-end;
-    gap: 3px;
+    gap: 5px;
     padding: 6px 8px 5px;
     border-radius: 6px;
     background: var(--lm-recessed);
     border: 1px solid var(--lm-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber::-webkit-scrollbar {
+    display: none;
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap {
-    flex: 1 1 0;
-    min-width: 28px;
+    flex: 0 0 46px;
+    width: 46px;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -5356,6 +5364,7 @@
     description: '仿 Nature 学术顶刊 · 极简纯白衬线刊头 · 论文摘要与发表时间轴',
     icon: 'fa-solid fa-graduation-cap',
     timelineVariant: 'tabs',
+    supportsGrid: false,
     css: `
   #st-lm-root[data-lm-theme="nature-journal"] {
     --lm-radius-shell: 4px;
@@ -5857,6 +5866,7 @@
     description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
     icon: 'fa-solid fa-feather-pointed',
     timelineVariant: 'tabs',
+    supportsGrid: false,
     css: `
   #st-lm-root[data-lm-theme="ao3-archive"] {
     --lm-radius-shell: 4px;
@@ -6770,7 +6780,8 @@
         return;
       }
 
-      feedEl.classList.toggle('is-grid', s.layout === 'grid');
+      const useGrid = s.layout === 'grid' && activeTheme?.supportsGrid !== false;
+      feedEl.classList.toggle('is-grid', useGrid);
       rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
 
       if (s.loading && !s.items.length) {

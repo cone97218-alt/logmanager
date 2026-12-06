@@ -61,6 +61,7 @@ LM.themeEngine = (() => {
       description: themeDef.description || '',
       icon: themeDef.icon || 'fa-solid fa-swatchbook',
       timelineVariant: themeDef.timelineVariant || 'pulse',
+      supportsGrid: themeDef.supportsGrid !== false,
       css: themeDef.css || '',
       slots: themeDef.slots || {},
     });

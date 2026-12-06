@@ -183,20 +183,26 @@ LM.themes.phHub = {
   display: block;
 }
 
-/* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
+/* Video Player Chapter Scrubber Bar (fixed-width chapter segments, never over-stretches on few dates) */
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: 5px;
   padding: 6px 8px 5px;
   border-radius: 6px;
   background: var(--lm-recessed);
   border: 1px solid var(--lm-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber::-webkit-scrollbar {
+  display: none;
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap {
-  flex: 1 1 0;
-  min-width: 28px;
+  flex: 0 0 46px;
+  width: 46px;
   display: flex;
   flex-direction: column;
   align-items: stretch;

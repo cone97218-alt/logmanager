@@ -6,6 +6,7 @@ LM.themes.ao3Archive = {
   description: '仿 AO3 同人文库 · 标志性砖红顶栏 · 四格分级徽标与作品条目',
   icon: 'fa-solid fa-feather-pointed',
   timelineVariant: 'tabs',
+  supportsGrid: false,
   css: `
 #st-lm-root[data-lm-theme="ao3-archive"] {
   --lm-radius-shell: 4px;

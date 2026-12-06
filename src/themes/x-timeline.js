@@ -6,6 +6,7 @@ LM.themes.xTimeline = {
   description: '仿推特 / X 信息流 · 横幅主页头图 · 推文卡片与互动栏',
   icon: 'fa-solid fa-hashtag',
   timelineVariant: 'tabs',
+  supportsGrid: false,
   css: `
 #st-lm-root[data-lm-theme="x-timeline"] {
   --lm-x-blue: #1d9bf0;
