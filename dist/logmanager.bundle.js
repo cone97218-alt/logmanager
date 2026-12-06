@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.4.0+cd615d2f89
- * Built: 2026-12-06T16:44:52.867Z
+ * ST LogManager v1.4.1+82f67b2402
+ * Built: 2026-12-06T16:49:58.696Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.4.0",
-    BUILD_HASH: "cd615d2f89",
-    BUILD_TIME: "2026-12-06T16:44:52.867Z",
+    VERSION: "1.4.1",
+    BUILD_HASH: "82f67b2402",
+    BUILD_TIME: "2026-12-06T16:49:58.696Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2170,7 +2170,7 @@
     right: 0;
     bottom: 0;
     width: min(390px, 100%);
-    z-index: 20;
+    z-index: 26;
     background: var(--lm-card-solid);
     border-left: 1px solid var(--lm-line-strong);
     backdrop-filter: blur(40px) saturate(1.3);
@@ -2184,7 +2184,7 @@
   #st-lm-root .lm-drawer-scrim {
     position: absolute;
     inset: 0;
-    z-index: 19;
+    z-index: 25;
     background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 28%, transparent);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -4861,6 +4861,7 @@
     gap: 8px;
     min-width: 0;
     flex: 1;
+    overflow: hidden;
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-logo {
@@ -4879,6 +4880,12 @@
     font-size: 11px;
     opacity: 0.85;
     flex-shrink: 0;
+  }
+
+  @media (max-width: 720px) {
+    #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sub {
+      display: none;
+    }
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {

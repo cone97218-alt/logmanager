@@ -75,6 +75,7 @@ LM.themes.ao3Archive = {
   gap: 8px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-logo {
@@ -93,6 +94,12 @@ LM.themes.ao3Archive = {
   font-size: 11px;
   opacity: 0.85;
   flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-sub {
+    display: none;
+  }
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-heading {

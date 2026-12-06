@@ -926,7 +926,7 @@ LM.baseStyles = (() => {
   right: 0;
   bottom: 0;
   width: min(390px, 100%);
-  z-index: 20;
+  z-index: 26;
   background: var(--lm-card-solid);
   border-left: 1px solid var(--lm-line-strong);
   backdrop-filter: blur(40px) saturate(1.3);
@@ -940,7 +940,7 @@ LM.baseStyles = (() => {
 #st-lm-root .lm-drawer-scrim {
   position: absolute;
   inset: 0;
-  z-index: 19;
+  z-index: 25;
   background: color-mix(in srgb, var(--SmartThemeShadowColor, #000) 28%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
