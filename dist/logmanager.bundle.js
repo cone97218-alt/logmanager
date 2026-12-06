@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.2+0b2d80cd5d
- * Built: 2026-12-06T15:56:16.877Z
+ * ST LogManager v1.3.3+64d5eef9b1
+ * Built: 2026-12-06T16:01:13.747Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.2",
-    BUILD_HASH: "0b2d80cd5d",
-    BUILD_TIME: "2026-12-06T15:56:16.877Z",
+    VERSION: "1.3.3",
+    BUILD_HASH: "64d5eef9b1",
+    BUILD_TIME: "2026-12-06T16:01:13.747Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -837,6 +837,9 @@
       studioOpen: false,     // Theme & Patch Studio drawer
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
       insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
+      toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
+        ? savedPrefs.toolbarExpanded
+        : (LM.env.host.innerWidth > 720),
       focusedIndex: -1,      // Keyboard navigation index
     };
 
@@ -858,6 +861,7 @@
         sort: state.sort,
         layout: state.layout,
         insSubMode: state.insSubMode,
+        toolbarExpanded: state.toolbarExpanded,
       });
     }
 
@@ -1068,7 +1072,7 @@
 
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
-      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch) persistPrefs();
+      if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
       emit(reason);
     }
 
@@ -1435,6 +1439,30 @@
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  }
+
+  #st-lm-root .lm-tool-extras {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+    max-width: 240px;
+    opacity: 1;
+    transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
+  }
+
+  #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
+    max-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #st-lm-root .lm-tool-toggle i {
+    transition: transform 0.24s var(--lm-ease);
+  }
+
+  #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
+    transform: rotate(180deg);
   }
 
   /* Controls Row */
@@ -4327,14 +4355,18 @@
     }
 
     function buildToolbarHtml(s) {
+      const collapsed = !s.toolbarExpanded;
       return `
-        <div class="lm-tool-group" data-lm-part="toolbar">
-          <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
-          <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-          <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
-          <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
-          <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
-          <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+        <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
+          <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <div class="lm-tool-extras">
+            <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
+            <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
+            <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+            <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
+            <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+            <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+          </div>
           <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
         </div>
       `;
@@ -5013,6 +5045,20 @@
         safeCall(renderBackupsDrawer, 'backups');
         return;
       }
+      if (reason === 'toolbar') {
+        const tb = rootEl.querySelector('[data-lm-part="toolbar"]');
+        if (tb) {
+          const collapsed = !store.state.toolbarExpanded;
+          tb.classList.toggle('is-collapsed', collapsed);
+          const toggleBtn = tb.querySelector('.lm-tool-toggle');
+          if (toggleBtn) {
+            toggleBtn.title = collapsed ? '展开工具栏' : '收起工具栏';
+            toggleBtn.setAttribute('aria-label', toggleBtn.title);
+            toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+          }
+          return;
+        }
+      }
       if (reason === 'studio') {
         safeCall(renderHero, 'hero');
         safeCall(renderStudio, 'studio');
@@ -5218,6 +5264,9 @@
           switch (action) {
             case 'close':
               close();
+              break;
+            case 'toggle-toolbar':
+              store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
               break;
             case 'refresh':
               if (e.shiftKey) {

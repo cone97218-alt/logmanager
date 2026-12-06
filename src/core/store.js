@@ -54,6 +54,9 @@ LM.store = (() => {
     studioOpen: false,     // Theme & Patch Studio drawer
     insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
     insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
+    toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
+      ? savedPrefs.toolbarExpanded
+      : (LM.env.host.innerWidth > 720),
     focusedIndex: -1,      // Keyboard navigation index
   };
 
@@ -75,6 +78,7 @@ LM.store = (() => {
       sort: state.sort,
       layout: state.layout,
       insSubMode: state.insSubMode,
+      toolbarExpanded: state.toolbarExpanded,
     });
   }
 
@@ -285,7 +289,7 @@ LM.store = (() => {
 
   function update(patch, reason = 'update') {
     Object.assign(state, patch);
-    if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch) persistPrefs();
+    if ('sort' in patch || 'layout' in patch || 'insSubMode' in patch || 'toolbarExpanded' in patch) persistPrefs();
     emit(reason);
   }
 

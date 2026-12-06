@@ -88,14 +88,18 @@ LM.renderer = (() => {
   }
 
   function buildToolbarHtml(s) {
+    const collapsed = !s.toolbarExpanded;
     return `
-      <div class="lm-tool-group" data-lm-part="toolbar">
-        <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
-        <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
-        <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
-        <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
-        <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
-        <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+      <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
+        <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+        <div class="lm-tool-extras">
+          <button type="button" class="lm-icon-btn" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>
+          <button type="button" class="lm-icon-btn" data-action="import" title="导入聊天 (.jsonl / .json)" aria-label="导入聊天">${icons.render('import')}</button>
+          <button type="button" class="lm-icon-btn ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups" title="聊天备份" aria-label="聊天备份">${icons.render('backups')}</button>
+          <button type="button" class="lm-icon-btn ${s.batchMode ? 'is-active' : ''}" data-action="toggle-batch" title="批量多选" aria-label="批量多选">${icons.render('batch')}</button>
+          <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
+          <button type="button" class="lm-icon-btn ${s.revalidating ? 'is-spinning' : ''}" data-action="refresh" title="刷新列表（Shift+点击强制远程热重载）" aria-label="刷新列表">${icons.render('refresh')}</button>
+        </div>
         <button type="button" class="lm-icon-btn" data-action="close" title="关闭 (Esc)" aria-label="关闭">${icons.render('close')}</button>
       </div>
     `;
@@ -774,6 +778,20 @@ LM.renderer = (() => {
       safeCall(renderBackupsDrawer, 'backups');
       return;
     }
+    if (reason === 'toolbar') {
+      const tb = rootEl.querySelector('[data-lm-part="toolbar"]');
+      if (tb) {
+        const collapsed = !store.state.toolbarExpanded;
+        tb.classList.toggle('is-collapsed', collapsed);
+        const toggleBtn = tb.querySelector('.lm-tool-toggle');
+        if (toggleBtn) {
+          toggleBtn.title = collapsed ? '展开工具栏' : '收起工具栏';
+          toggleBtn.setAttribute('aria-label', toggleBtn.title);
+          toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+        }
+        return;
+      }
+    }
     if (reason === 'studio') {
       safeCall(renderHero, 'hero');
       safeCall(renderStudio, 'studio');
@@ -979,6 +997,9 @@ LM.renderer = (() => {
         switch (action) {
           case 'close':
             close();
+            break;
+          case 'toggle-toolbar':
+            store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
             break;
           case 'refresh':
             if (e.shiftKey) {

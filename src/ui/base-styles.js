@@ -214,6 +214,30 @@ LM.baseStyles = (() => {
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
 }
 
+#st-lm-root .lm-tool-extras {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  max-width: 240px;
+  opacity: 1;
+  transition: max-width 0.26s var(--lm-ease), opacity 0.2s ease;
+}
+
+#st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#st-lm-root .lm-tool-toggle i {
+  transition: transform 0.24s var(--lm-ease);
+}
+
+#st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
+  transform: rotate(180deg);
+}
+
 /* Controls Row */
 #st-lm-root [data-lm-part="controls"] {
   display: flex;
