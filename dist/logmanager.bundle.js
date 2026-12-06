@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.5.1+f4bb359eed
- * Built: 2026-12-06T17:16:45.061Z
+ * ST LogManager v1.6.0+ef99764908
+ * Built: 2026-12-06T17:26:22.000Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.5.1",
-    BUILD_HASH: "f4bb359eed",
-    BUILD_TIME: "2026-12-06T17:16:45.061Z",
+    VERSION: "1.6.0",
+    BUILD_HASH: "ef99764908",
+    BUILD_TIME: "2026-12-06T17:26:22.000Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -3642,6 +3642,96 @@
     box-shadow: 0 0 0 1px var(--lm-x-blue);
   }
 
+  /* Native X 3-Column Underline Profile Tabs + Search + Blue Compose FAB */
+  #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="controls"] {
+    padding: 0;
+    gap: 0;
+    flex-direction: column;
+    align-items: stretch;
+    border-bottom: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    border-bottom: 1px solid var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
+    position: relative;
+    height: 40px;
+    border: none;
+    background: transparent;
+    color: var(--lm-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
+    background: var(--lm-pill);
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
+    color: var(--lm-ink);
+    font-weight: 800;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab {
+    position: absolute;
+    right: 18px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 10;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: none;
+    background: var(--lm-x-blue);
+    color: #ffffff;
+    font-size: 18px;
+    box-shadow: 0 6px 20px rgba(29, 155, 240, 0.45);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.18s var(--lm-ease), filter 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab:hover {
+    transform: scale(1.06);
+    filter: brightness(1.08);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab:active {
+    transform: scale(0.94);
+  }
+
   #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
     position: relative;
     display: flex;
@@ -3911,6 +4001,28 @@
   }
   `,
     slots: {
+      renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-x-tabs" role="tablist">
+            <button type="button" class="lm-x-tab ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span style="font-size:11px;opacity:0.65">${stats.totalChats}</span></button>
+            <button type="button" class="lm-x-tab ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span style="font-size:11px;opacity:0.65">${stats.pinnedCount}</span></button>
+            <button type="button" class="lm-x-tab ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Long <span style="font-size:11px;opacity:0.65">${stats.longCount}</span></button>
+          </div>
+          <div class="lm-x-search-row">
+            <div class="lm-search-box" style="height:34px">
+              <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
+              <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search all replies…' : 'Search X posts…'}" autocomplete="off" spellcheck="false">
+              ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search">${icons.render('clear')}</button>` : ''}
+              <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
+            </div>
+            <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换剧情速览模式">${icons.render('viewSplit')}</button>
+          </div>
+        `;
+      },
+      renderChrome({ icons }) {
+        return `<button type="button" class="lm-x-fab" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>`;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const chips = [
@@ -4072,16 +4184,119 @@
     background: #000000;
   }
 
-  /* Video-Site Rectangular Controls & Category Chips (distinct from round pills!) */
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-search-box,
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-filter-chips,
-  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-tool-group {
-    border-radius: 6px;
+  /* Native Video-Site Controls: Dark Search + Orange Search Button + Category Strip */
+  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] {
+    padding: 8px 14px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--lm-card-solid);
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-chip,
-  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-icon-btn {
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-bar {
+    display: flex;
+    align-items: stretch;
+    height: 36px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-bar .lm-search-input {
+    padding: 0 12px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-go {
+    width: 44px;
+    border: none;
+    background: #ff9000;
+    color: #000000;
+    font-size: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cats::-webkit-scrollbar {
+    display: none;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat {
+    height: 28px;
+    padding: 0 11px;
     border-radius: 4px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+    color: var(--lm-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat.is-active {
+    background: #ff9000;
+    color: #000000;
+    border-color: #ff9000;
+  }
+
+  /* Authentic 16:9 Full-Width Mobile Video Feed Card */
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    max-height: 158px;
+    flex-shrink: 0;
+    background: #050505;
+    overflow: hidden;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-info-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ch-ava {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1.5px solid #ff9000;
+    background: #1a1a1a;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ch-ava img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   /* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
@@ -4247,28 +4462,9 @@
     z-index: 3;
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
-    display: flex;
-    flex-direction: row;
-    min-width: 0;
-  }
-
-  #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-card-inner {
-    flex-direction: column;
-  }
-
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
-    position: relative;
-    width: 112px;
-    min-height: 82px;
-    flex-shrink: 0;
-    background: #050505;
-    overflow: hidden;
-  }
-
   #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-thumb {
-    width: 100%;
-    height: 92px;
+    aspect-ratio: 16 / 10;
+    max-height: 112px;
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb img {
@@ -4358,6 +4554,27 @@
   }
   `,
     slots: {
+      renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-ph-search-bar">
+            <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search all video transcripts…' : 'Search videos…'}" autocomplete="off" spellcheck="false">
+            ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" style="align-self:center;margin-right:4px">${icons.render('clear')}</button>` : ''}
+            <button type="button" class="lm-ph-search-go" data-action="toggle-deep" title="${s.deepSearch ? '当前：全文搜索（点击切回标题）' : '切换全文搜索'}">${icons.render(s.deepSearch ? 'deepSearch' : 'search')}</button>
+          </div>
+          <div class="lm-ph-cats">
+            <div class="lm-ph-cat-group">
+              <button type="button" class="lm-ph-cat ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button>
+              <button type="button" class="lm-ph-cat ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Favorites (${stats.pinnedCount})</button>
+              <button type="button" class="lm-ph-cat ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">4K Long (${stats.longCount})</button>
+            </div>
+            <div class="lm-ph-cat-group">
+              <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+              <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换双列/单列">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+              <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览模式">${icons.render('viewSplit')}</button>
+            </div>
+          </div>
+        `;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const segs = buckets.map((b) => {
@@ -4413,22 +4630,25 @@
                 <span class="lm-ph-duration">${item.messageCount} MSG</span>
                 <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>
               </div>
-              <div class="lm-ph-info">
-                <div class="lm-card-top">
-                  <div class="lm-card-title-wrap">
-                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
-                    ${titleHtml}
+              <div class="lm-ph-info-row">
+                ${ctx.avatarUrl ? `<div class="lm-ph-ch-ava"><img src="${escapeHtml(ctx.avatarUrl)}" alt=""></div>` : ''}
+                <div class="lm-ph-info" style="padding:0">
+                  <div class="lm-card-top">
+                    <div class="lm-card-title-wrap">
+                      ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                      ${titleHtml}
+                    </div>
+                    ${isEditing
+                      ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                      : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                    }
                   </div>
-                  ${isEditing
-                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
-                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
-                  }
-                </div>
-                ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
-                <div class="lm-card-meta">
-                  <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
-                  <span>${escapeHtml(item.fileSizeStr)}</span>
-                  <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                  ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+                  <div class="lm-card-meta">
+                    <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
+                    <span>${escapeHtml(item.fileSizeStr)}</span>
+                    <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -4783,6 +5003,47 @@
     line-height: 1.1;
   }
 
+  /* Native Pica Compact Search Strip + Iconic Bottom Tab Bar */
+  #st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="controls"] {
+    padding: 7px 12px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    background: var(--lm-card);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-bottombar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--lm-line);
+    background: var(--lm-card);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: var(--lm-faint);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 0;
+    transition: color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab i {
+    font-size: 15px;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab.is-active {
+    color: var(--lm-accent);
+  }
+
   #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
     display: flex;
     align-items: center;
@@ -4979,6 +5240,29 @@
   }
   `,
     slots: {
+      renderControls({ state: s, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-search-box" style="height:34px">
+            <span class="lm-search-icon" style="color:var(--lm-accent)">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
+            <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部剧情正文…' : '搜索本子 / 标题…'}" autocomplete="off" spellcheck="false">
+            ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search">${icons.render('clear')}</button>` : ''}
+            <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
+          </div>
+          <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换书架/列表">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
+        `;
+      },
+      renderChrome({ state: s, stats, icons }) {
+        return `
+          <nav class="lm-pica-bottombar" aria-label="哔咔底栏">
+            <button type="button" class="lm-pica-btab ${s.filter === 'all' && !s.backupsOpen ? 'is-active' : ''}" data-action="filter" data-filter="all">${icons.render('filterAll')}<span>全部 (${stats.totalChats})</span></button>
+            <button type="button" class="lm-pica-btab ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">${icons.render('filterPinned')}<span>收藏 (${stats.pinnedCount})</span></button>
+            <button type="button" class="lm-pica-btab ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">${icons.render('filterLong')}<span>长篇 (${stats.longCount})</span></button>
+            <button type="button" class="lm-pica-btab ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups">${icons.render('backups')}<span>备份</span></button>
+          </nav>
+        `;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const vols = buckets.slice().reverse().map((b, i) => `
@@ -5133,16 +5417,82 @@
     flex-shrink: 0;
   }
 
-  /* Academic Sharp Rectangular Controls + Serif Issue Underline Tabs */
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-search-box,
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-filter-chips,
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-tool-group {
-    border-radius: 2px;
+  /* Academic Sharp Rectangular Controls (Zero round app pills!) */
+  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] {
+    padding: 8px 18px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--lm-recessed);
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-chip,
-  #st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-icon-btn {
-    border-radius: 2px;
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-row {
+    display: flex;
+    align-items: stretch;
+    height: 34px;
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-bg);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-row .lm-search-input {
+    padding: 0 10px;
+    font-family: var(--lm-serif);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-btn {
+    padding: 0 12px;
+    border: none;
+    background: var(--lm-accent);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--lm-serif);
+    font-size: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flinks {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flink {
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    color: var(--lm-muted);
+    font-family: var(--lm-serif);
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flink.is-active {
+    color: var(--lm-ink);
+    font-weight: 700;
+    border-bottom-color: var(--lm-accent);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-oa {
+    color: #16803c;
+    font-weight: 700;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-doi {
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    color: var(--lm-nat-link);
   }
 
   /* Fig. 1 — Scientific Publication Histogram (sharp 0px bars, dotted gridline, academic baseline) */
@@ -5391,6 +5741,26 @@
   }
   `,
     slots: {
+      renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-nat-search-row">
+            <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Full-text search across articles…' : 'Search articles by title or abstract…'}" autocomplete="off" spellcheck="false">
+            ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" style="align-self:center">${icons.render('clear')}</button>` : ''}
+            <button type="button" class="lm-nat-search-btn" data-action="toggle-deep" title="切换全文检索">${s.deepSearch ? 'Full Text' : 'Search'}</button>
+          </div>
+          <div class="lm-nat-filter-row">
+            <div class="lm-nat-flinks">
+              <button type="button" class="lm-nat-flink ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button>
+              <button type="button" class="lm-nat-flink ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Featured (${stats.pinnedCount})</button>
+              <button type="button" class="lm-nat-flink ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Reviews (${stats.longCount})</button>
+            </div>
+            <div style="display:inline-flex;gap:4px">
+              <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+              <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换双栏速览">${icons.render('viewSplit')}</button>
+            </div>
+          </div>
+        `;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const cols = buckets.map((b) => {
@@ -5449,8 +5819,9 @@
           <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
             <div class="lm-nat-kicker">
               <span class="${isPinned ? 'is-red' : ''}">${isPinned ? 'FEATURED ARTICLE' : 'ARTICLE'}</span>
-              ${isCurrent ? '<span class="is-open">· OPEN ACCESS</span>' : ''}
+              ${isCurrent ? '<span class="lm-nat-oa">· Open Access</span>' : ''}
               ${item.messageCount >= 50 ? '<span>· REVIEW</span>' : ''}
+              <span class="lm-nat-doi">doi:10.st/${String(idx + 1).padStart(4, '0')}</span>
             </div>
             <div class="lm-card-top">
               <div class="lm-card-title-wrap">
@@ -5551,17 +5922,61 @@
     flex-shrink: 0;
   }
 
-  /* Authentic AO3 Classic Sharp-Corner Controls & Beveled Filter Links */
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-search-box,
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-filter-chips,
-  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-tool-group {
-    border-radius: 3px;
+  /* Authentic AO3 Classic Inset Search + Beveled Controls (Zero round app pills!) */
+  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] {
+    padding: 8px 16px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    background: var(--lm-ao3-head);
   }
 
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-chip,
-  #st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-icon-btn,
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 2px;
+    border: 1px solid var(--lm-line) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+    background: var(--lm-bg) !important;
+    color: var(--lm-ink) !important;
+    font-family: var(--lm-serif);
+    font-size: 12.5px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-btn {
+    height: 30px;
+    padding: 0 10px;
     border-radius: 3px;
+    border: 1px solid var(--lm-line);
+    background: var(--lm-card);
+    color: var(--lm-ink);
+    font-family: var(--lm-serif);
+    font-size: 11.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-btn.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--lm-serif);
+    font-size: 11.5px;
   }
 
   /* Authentic AO3 Inline Underlined Link Filter Box (Zero modern pills!) */
@@ -5814,6 +6229,26 @@
   }
   `,
     slots: {
+      renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+        return `
+          <div class="lm-ao3-search-row">
+            <input type="text" class="lm-search-input lm-ao3-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search within work text…' : 'Search within results…'}" autocomplete="off" spellcheck="false">
+            <button type="button" class="lm-ao3-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="切换全文检索">${s.deepSearch ? 'Full Text' : 'Search'}</button>
+          </div>
+          <div class="lm-ao3-subbar">
+            <div>
+              <span style="font-weight:700;margin-right:4px">Include:</span>
+              <button type="button" class="lm-ao3-link ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button> ·
+              <button type="button" class="lm-ao3-link ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Bookmarks (${stats.pinnedCount})</button> ·
+              <button type="button" class="lm-ao3-link ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Longfic (${stats.longCount})</button>
+            </div>
+            <div style="display:inline-flex;gap:4px">
+              <button type="button" class="lm-ao3-btn" data-action="cycle-sort" title="${sortInfo.title}" style="height:24px;padding:0 7px">${icons.render(sortInfo.icon)}</button>
+              <button type="button" class="lm-ao3-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换预览" style="height:24px;padding:0 7px">${icons.render('viewSplit')}</button>
+            </div>
+          </div>
+        `;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const links = [
@@ -5993,6 +6428,7 @@
             </div>
             <div data-lm-part="peek-slot"></div>
           </div>
+          <div data-lm-part="chrome-slot"></div>
           <div data-lm-part="batch-slot"></div>
           <div data-lm-part="sheet-slot"></div>
           <div data-lm-part="backups-slot"></div>
@@ -6161,7 +6597,12 @@
       const selStart = keepFocus ? existingInput.selectionStart : null;
       const selEnd = keepFocus ? existingInput.selectionEnd : null;
 
-      el.innerHTML = `
+      if (typeof activeTheme?.slots?.renderControls === 'function') {
+        el.innerHTML = activeTheme.slots.renderControls({
+          state: s, stats, sortInfo, escapeHtml, icons,
+        });
+      } else {
+        el.innerHTML = `
         <div class="lm-search-box">
           <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
           <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部聊天正文…' : '搜索聊天记录…'}" autocomplete="off" spellcheck="false">
@@ -6190,6 +6631,7 @@
           </div>
         </div>
       `;
+      }
 
       if (keepFocus) {
         const nextInput = el.querySelector('.lm-search-input');
@@ -6578,6 +7020,22 @@
       bodyEl.innerHTML = bodyHtml;
     }
 
+    function renderChrome() {
+      const slot = rootEl.querySelector('[data-lm-part="chrome-slot"]');
+      if (!slot) return;
+      const activeTheme = themeEngine.getActiveTheme();
+      if (typeof activeTheme?.slots?.renderChrome === 'function') {
+        slot.innerHTML = activeTheme.slots.renderChrome({
+          state: store.state,
+          stats: store.getStats(),
+          escapeHtml,
+          icons,
+        });
+      } else {
+        slot.innerHTML = '';
+      }
+    }
+
     function renderBatchDock() {
       const slot = rootEl.querySelector('[data-lm-part="batch-slot"]');
       if (!slot) return;
@@ -6751,6 +7209,7 @@
       safeCall(renderControls, 'controls');
       safeCall(renderFeed, 'feed');
       safeCall(renderPeek, 'peek');
+      safeCall(renderChrome, 'chrome');
       safeCall(renderBatchDock, 'batch');
       safeCall(renderActionSheet, 'sheet');
       safeCall(renderBackupsDrawer, 'backups');

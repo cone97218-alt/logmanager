@@ -68,16 +68,119 @@ LM.themes.phHub = {
   background: #000000;
 }
 
-/* Video-Site Rectangular Controls & Category Chips (distinct from round pills!) */
-#st-lm-root[data-lm-theme="ph-hub"] .lm-search-box,
-#st-lm-root[data-lm-theme="ph-hub"] .lm-filter-chips,
-#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-tool-group {
-  border-radius: 6px;
+/* Native Video-Site Controls: Dark Search + Orange Search Button + Category Strip */
+#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] {
+  padding: 8px 14px;
+  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--lm-card-solid);
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-chip,
-#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="controls"] .lm-icon-btn {
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-bar {
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-recessed);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-bar .lm-search-input {
+  padding: 0 12px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-search-go {
+  width: 44px;
+  border: none;
+  background: #ff9000;
+  color: #000000;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cats::-webkit-scrollbar {
+  display: none;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat {
+  height: 28px;
+  padding: 0 11px;
   border-radius: 4px;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-recessed);
+  color: var(--lm-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-cat.is-active {
+  background: #ff9000;
+  color: #000000;
+  border-color: #ff9000;
+}
+
+/* Authentic 16:9 Full-Width Mobile Video Feed Card */
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  max-height: 158px;
+  flex-shrink: 0;
+  background: #050505;
+  overflow: hidden;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ch-ava {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid #ff9000;
+  background: #1a1a1a;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ch-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 /* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
@@ -243,28 +346,9 @@ LM.themes.phHub = {
   z-index: 3;
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-card-inner {
-  display: flex;
-  flex-direction: row;
-  min-width: 0;
-}
-
-#st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-card-inner {
-  flex-direction: column;
-}
-
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb {
-  position: relative;
-  width: 112px;
-  min-height: 82px;
-  flex-shrink: 0;
-  background: #050505;
-  overflow: hidden;
-}
-
 #st-lm-root[data-lm-theme="ph-hub"] [data-lm-part="feed"].is-grid .lm-ph-thumb {
-  width: 100%;
-  height: 92px;
+  aspect-ratio: 16 / 10;
+  max-height: 112px;
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-thumb img {
@@ -354,6 +438,27 @@ LM.themes.phHub = {
 }
 `,
   slots: {
+    renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+      return `
+        <div class="lm-ph-search-bar">
+          <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search all video transcripts…' : 'Search videos…'}" autocomplete="off" spellcheck="false">
+          ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" style="align-self:center;margin-right:4px">${icons.render('clear')}</button>` : ''}
+          <button type="button" class="lm-ph-search-go" data-action="toggle-deep" title="${s.deepSearch ? '当前：全文搜索（点击切回标题）' : '切换全文搜索'}">${icons.render(s.deepSearch ? 'deepSearch' : 'search')}</button>
+        </div>
+        <div class="lm-ph-cats">
+          <div class="lm-ph-cat-group">
+            <button type="button" class="lm-ph-cat ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button>
+            <button type="button" class="lm-ph-cat ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Favorites (${stats.pinnedCount})</button>
+            <button type="button" class="lm-ph-cat ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">4K Long (${stats.longCount})</button>
+          </div>
+          <div class="lm-ph-cat-group">
+            <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换双列/单列">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览模式">${icons.render('viewSplit')}</button>
+          </div>
+        </div>
+      `;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const segs = buckets.map((b) => {
@@ -409,22 +514,25 @@ LM.themes.phHub = {
               <span class="lm-ph-duration">${item.messageCount} MSG</span>
               <span class="lm-ph-progress"><span style="width:${pct}%"></span></span>
             </div>
-            <div class="lm-ph-info">
-              <div class="lm-card-top">
-                <div class="lm-card-title-wrap">
-                  ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
-                  ${titleHtml}
+            <div class="lm-ph-info-row">
+              ${ctx.avatarUrl ? `<div class="lm-ph-ch-ava"><img src="${escapeHtml(ctx.avatarUrl)}" alt=""></div>` : ''}
+              <div class="lm-ph-info" style="padding:0">
+                <div class="lm-card-top">
+                  <div class="lm-card-title-wrap">
+                    ${state.batchMode ? `<span class="lm-card-check">${isSelected ? icons.render('check') : ''}</span>` : ''}
+                    ${titleHtml}
+                  </div>
+                  ${isEditing
+                    ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
+                    : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
+                  }
                 </div>
-                ${isEditing
-                  ? `<div style="display:inline-flex;gap:2px"><button type="button" class="lm-icon-btn is-active" data-action="rename-save">${icons.render('check')}</button><button type="button" class="lm-icon-btn" data-action="rename-cancel">${icons.render('close')}</button></div>`
-                  : `<button type="button" class="lm-icon-btn" data-action="open-sheet" data-file="${escapeHtml(item.fileName)}" title="更多操作">${icons.render('more')}</button>`
-                }
-              </div>
-              ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
-              <div class="lm-card-meta">
-                <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
-                <span>${escapeHtml(item.fileSizeStr)}</span>
-                <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                ${item.preview ? `<div class="lm-card-preview">${escapeHtml(item.preview)}</div>` : ''}
+                <div class="lm-card-meta">
+                  <span class="lm-ph-channel">${escapeHtml(ctx.name)}</span>
+                  <span>${escapeHtml(item.fileSizeStr)}</span>
+                  <span>${escapeHtml(formatCompactDate(item.timestamp))}</span>
+                </div>
               </div>
             </div>
           </div>

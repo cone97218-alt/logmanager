@@ -107,6 +107,96 @@ LM.themes.xTimeline = {
   box-shadow: 0 0 0 1px var(--lm-x-blue);
 }
 
+/* Native X 3-Column Underline Profile Tabs + Search + Blue Compose FAB */
+#st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="controls"] {
+  padding: 0;
+  gap: 0;
+  flex-direction: column;
+  align-items: stretch;
+  border-bottom: 1px solid var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  border-bottom: 1px solid var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
+  position: relative;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--lm-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
+  background: var(--lm-pill);
+  color: var(--lm-ink);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
+  color: var(--lm-ink);
+  font-weight: 800;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--lm-x-blue);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab {
+  position: absolute;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: none;
+  background: var(--lm-x-blue);
+  color: #ffffff;
+  font-size: 18px;
+  box-shadow: 0 6px 20px rgba(29, 155, 240, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s var(--lm-ease), filter 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab:hover {
+  transform: scale(1.06);
+  filter: brightness(1.08);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-fab:active {
+  transform: scale(0.94);
+}
+
 #st-lm-root[data-lm-theme="x-timeline"] [data-lm-part="hero"] {
   position: relative;
   display: flex;
@@ -376,6 +466,28 @@ LM.themes.xTimeline = {
 }
 `,
   slots: {
+    renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+      return `
+        <div class="lm-x-tabs" role="tablist">
+          <button type="button" class="lm-x-tab ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span style="font-size:11px;opacity:0.65">${stats.totalChats}</span></button>
+          <button type="button" class="lm-x-tab ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span style="font-size:11px;opacity:0.65">${stats.pinnedCount}</span></button>
+          <button type="button" class="lm-x-tab ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Long <span style="font-size:11px;opacity:0.65">${stats.longCount}</span></button>
+        </div>
+        <div class="lm-x-search-row">
+          <div class="lm-search-box" style="height:34px">
+            <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
+            <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search all replies…' : 'Search X posts…'}" autocomplete="off" spellcheck="false">
+            ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search">${icons.render('clear')}</button>` : ''}
+            <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
+          </div>
+          <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换剧情速览模式">${icons.render('viewSplit')}</button>
+        </div>
+      `;
+    },
+    renderChrome({ icons }) {
+      return `<button type="button" class="lm-x-fab" data-action="new-chat" title="新建聊天" aria-label="新建聊天">${icons.render('newChat')}</button>`;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const chips = [

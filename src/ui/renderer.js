@@ -90,6 +90,7 @@ LM.renderer = (() => {
           </div>
           <div data-lm-part="peek-slot"></div>
         </div>
+        <div data-lm-part="chrome-slot"></div>
         <div data-lm-part="batch-slot"></div>
         <div data-lm-part="sheet-slot"></div>
         <div data-lm-part="backups-slot"></div>
@@ -258,7 +259,12 @@ LM.renderer = (() => {
     const selStart = keepFocus ? existingInput.selectionStart : null;
     const selEnd = keepFocus ? existingInput.selectionEnd : null;
 
-    el.innerHTML = `
+    if (typeof activeTheme?.slots?.renderControls === 'function') {
+      el.innerHTML = activeTheme.slots.renderControls({
+        state: s, stats, sortInfo, escapeHtml, icons,
+      });
+    } else {
+      el.innerHTML = `
       <div class="lm-search-box">
         <span class="lm-search-icon">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
         <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部聊天正文…' : '搜索聊天记录…'}" autocomplete="off" spellcheck="false">
@@ -287,6 +293,7 @@ LM.renderer = (() => {
         </div>
       </div>
     `;
+    }
 
     if (keepFocus) {
       const nextInput = el.querySelector('.lm-search-input');
@@ -675,6 +682,22 @@ LM.renderer = (() => {
     bodyEl.innerHTML = bodyHtml;
   }
 
+  function renderChrome() {
+    const slot = rootEl.querySelector('[data-lm-part="chrome-slot"]');
+    if (!slot) return;
+    const activeTheme = themeEngine.getActiveTheme();
+    if (typeof activeTheme?.slots?.renderChrome === 'function') {
+      slot.innerHTML = activeTheme.slots.renderChrome({
+        state: store.state,
+        stats: store.getStats(),
+        escapeHtml,
+        icons,
+      });
+    } else {
+      slot.innerHTML = '';
+    }
+  }
+
   function renderBatchDock() {
     const slot = rootEl.querySelector('[data-lm-part="batch-slot"]');
     if (!slot) return;
@@ -848,6 +871,7 @@ LM.renderer = (() => {
     safeCall(renderControls, 'controls');
     safeCall(renderFeed, 'feed');
     safeCall(renderPeek, 'peek');
+    safeCall(renderChrome, 'chrome');
     safeCall(renderBatchDock, 'batch');
     safeCall(renderActionSheet, 'sheet');
     safeCall(renderBackupsDrawer, 'backups');

@@ -73,17 +73,61 @@ LM.themes.ao3Archive = {
   flex-shrink: 0;
 }
 
-/* Authentic AO3 Classic Sharp-Corner Controls & Beveled Filter Links */
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-search-box,
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-filter-chips,
-#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-tool-group {
-  border-radius: 3px;
+/* Authentic AO3 Classic Inset Search + Beveled Controls (Zero round app pills!) */
+#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] {
+  padding: 8px 16px;
+  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--lm-ao3-head);
 }
 
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-chip,
-#st-lm-root[data-lm-theme="ao3-archive"] [data-lm-part="controls"] .lm-icon-btn,
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 2px;
+  border: 1px solid var(--lm-line) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+  background: var(--lm-bg) !important;
+  color: var(--lm-ink) !important;
+  font-family: var(--lm-serif);
+  font-size: 12.5px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-btn {
+  height: 30px;
+  padding: 0 10px;
   border-radius: 3px;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-card);
+  color: var(--lm-ink);
+  font-family: var(--lm-serif);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-btn.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--lm-serif);
+  font-size: 11.5px;
 }
 
 /* Authentic AO3 Inline Underlined Link Filter Box (Zero modern pills!) */
@@ -336,6 +380,26 @@ LM.themes.ao3Archive = {
 }
 `,
   slots: {
+    renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+      return `
+        <div class="lm-ao3-search-row">
+          <input type="text" class="lm-search-input lm-ao3-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Search within work text…' : 'Search within results…'}" autocomplete="off" spellcheck="false">
+          <button type="button" class="lm-ao3-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="切换全文检索">${s.deepSearch ? 'Full Text' : 'Search'}</button>
+        </div>
+        <div class="lm-ao3-subbar">
+          <div>
+            <span style="font-weight:700;margin-right:4px">Include:</span>
+            <button type="button" class="lm-ao3-link ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button> ·
+            <button type="button" class="lm-ao3-link ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Bookmarks (${stats.pinnedCount})</button> ·
+            <button type="button" class="lm-ao3-link ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Longfic (${stats.longCount})</button>
+          </div>
+          <div style="display:inline-flex;gap:4px">
+            <button type="button" class="lm-ao3-btn" data-action="cycle-sort" title="${sortInfo.title}" style="height:24px;padding:0 7px">${icons.render(sortInfo.icon)}</button>
+            <button type="button" class="lm-ao3-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换预览" style="height:24px;padding:0 7px">${icons.render('viewSplit')}</button>
+          </div>
+        </div>
+      `;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const links = [

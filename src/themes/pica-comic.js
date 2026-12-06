@@ -121,6 +121,47 @@ LM.themes.picaComic = {
   line-height: 1.1;
 }
 
+/* Native Pica Compact Search Strip + Iconic Bottom Tab Bar */
+#st-lm-root[data-lm-theme="pica-comic"] [data-lm-part="controls"] {
+  padding: 7px 12px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  background: var(--lm-card);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-bottombar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--lm-line);
+  background: var(--lm-card);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--lm-faint);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+  transition: color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab i {
+  font-size: 15px;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-btab.is-active {
+  color: var(--lm-accent);
+}
+
 #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
   display: flex;
   align-items: center;
@@ -317,6 +358,29 @@ LM.themes.picaComic = {
 }
 `,
   slots: {
+    renderControls({ state: s, sortInfo, escapeHtml, icons }) {
+      return `
+        <div class="lm-search-box" style="height:34px">
+          <span class="lm-search-icon" style="color:var(--lm-accent)">${icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '')}</span>
+          <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? '搜索全部剧情正文…' : '搜索本子 / 标题…'}" autocomplete="off" spellcheck="false">
+          ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search">${icons.render('clear')}</button>` : ''}
+          <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
+        </div>
+        <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+        <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换书架/列表">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+        <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
+      `;
+    },
+    renderChrome({ state: s, stats, icons }) {
+      return `
+        <nav class="lm-pica-bottombar" aria-label="哔咔底栏">
+          <button type="button" class="lm-pica-btab ${s.filter === 'all' && !s.backupsOpen ? 'is-active' : ''}" data-action="filter" data-filter="all">${icons.render('filterAll')}<span>全部 (${stats.totalChats})</span></button>
+          <button type="button" class="lm-pica-btab ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">${icons.render('filterPinned')}<span>收藏 (${stats.pinnedCount})</span></button>
+          <button type="button" class="lm-pica-btab ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">${icons.render('filterLong')}<span>长篇 (${stats.longCount})</span></button>
+          <button type="button" class="lm-pica-btab ${s.backupsOpen ? 'is-active' : ''}" data-action="toggle-backups">${icons.render('backups')}<span>备份</span></button>
+        </nav>
+      `;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const vols = buckets.slice().reverse().map((b, i) => `

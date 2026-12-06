@@ -69,16 +69,82 @@ LM.themes.natureJournal = {
   flex-shrink: 0;
 }
 
-/* Academic Sharp Rectangular Controls + Serif Issue Underline Tabs */
-#st-lm-root[data-lm-theme="nature-journal"] .lm-search-box,
-#st-lm-root[data-lm-theme="nature-journal"] .lm-filter-chips,
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-tool-group {
-  border-radius: 2px;
+/* Academic Sharp Rectangular Controls (Zero round app pills!) */
+#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] {
+  padding: 8px 18px;
+  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--lm-recessed);
 }
 
-#st-lm-root[data-lm-theme="nature-journal"] .lm-chip,
-#st-lm-root[data-lm-theme="nature-journal"] [data-lm-part="controls"] .lm-icon-btn {
-  border-radius: 2px;
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-row {
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-bg);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-row .lm-search-input {
+  padding: 0 10px;
+  font-family: var(--lm-serif);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-search-btn {
+  padding: 0 12px;
+  border: none;
+  background: var(--lm-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--lm-serif);
+  font-size: 12px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flinks {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flink {
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--lm-muted);
+  font-family: var(--lm-serif);
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-flink.is-active {
+  color: var(--lm-ink);
+  font-weight: 700;
+  border-bottom-color: var(--lm-accent);
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-oa {
+  color: #16803c;
+  font-weight: 700;
+}
+
+#st-lm-root[data-lm-theme="nature-journal"] .lm-nat-doi {
+  font-family: var(--lm-mono);
+  font-size: 10px;
+  color: var(--lm-nat-link);
 }
 
 /* Fig. 1 — Scientific Publication Histogram (sharp 0px bars, dotted gridline, academic baseline) */
@@ -327,6 +393,26 @@ LM.themes.natureJournal = {
 }
 `,
   slots: {
+    renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
+      return `
+        <div class="lm-nat-search-row">
+          <input type="text" class="lm-search-input" value="${escapeHtml(s.query)}" placeholder="${s.deepSearch ? 'Full-text search across articles…' : 'Search articles by title or abstract…'}" autocomplete="off" spellcheck="false">
+          ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" style="align-self:center">${icons.render('clear')}</button>` : ''}
+          <button type="button" class="lm-nat-search-btn" data-action="toggle-deep" title="切换全文检索">${s.deepSearch ? 'Full Text' : 'Search'}</button>
+        </div>
+        <div class="lm-nat-filter-row">
+          <div class="lm-nat-flinks">
+            <button type="button" class="lm-nat-flink ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">All (${stats.totalChats})</button>
+            <button type="button" class="lm-nat-flink ${s.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Featured (${stats.pinnedCount})</button>
+            <button type="button" class="lm-nat-flink ${s.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Reviews (${stats.longCount})</button>
+          </div>
+          <div style="display:inline-flex;gap:4px">
+            <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换双栏速览">${icons.render('viewSplit')}</button>
+          </div>
+        </div>
+      `;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const cols = buckets.map((b) => {
@@ -385,8 +471,9 @@ LM.themes.natureJournal = {
         <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
           <div class="lm-nat-kicker">
             <span class="${isPinned ? 'is-red' : ''}">${isPinned ? 'FEATURED ARTICLE' : 'ARTICLE'}</span>
-            ${isCurrent ? '<span class="is-open">· OPEN ACCESS</span>' : ''}
+            ${isCurrent ? '<span class="lm-nat-oa">· Open Access</span>' : ''}
             ${item.messageCount >= 50 ? '<span>· REVIEW</span>' : ''}
+            <span class="lm-nat-doi">doi:10.st/${String(idx + 1).padStart(4, '0')}</span>
           </div>
           <div class="lm-card-top">
             <div class="lm-card-title-wrap">
