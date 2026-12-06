@@ -224,6 +224,7 @@ LM.baseStyles = (() => {
   border: 1px solid var(--lm-line);
   background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  flex-shrink: 0;
   contain: layout style;
 }
 
@@ -1397,6 +1398,103 @@ LM.baseStyles = (() => {
   color: #fff;
 }
 
+/* Themed In-App Confirmation Modal (replaces native window.confirm) */
+#st-lm-root [data-lm-part="confirm-slot"] {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+#st-lm-root [data-lm-part="confirm-slot"].is-open {
+  display: flex;
+}
+
+#st-lm-root .lm-confirm-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: lmFadeIn 0.14s ease;
+}
+
+#st-lm-root .lm-confirm-card {
+  position: relative;
+  z-index: 1;
+  width: min(336px, 100%);
+  padding: 18px 18px 14px;
+  border-radius: 18px;
+  background: var(--lm-card-solid);
+  border: 1px solid var(--lm-line-strong);
+  box-shadow: 0 22px 54px -16px var(--lm-shadow-deep), 0 4px 16px -6px var(--lm-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: lmConfirmPop 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+
+#st-lm-root .lm-confirm-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--lm-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#st-lm-root .lm-confirm-msg {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--lm-muted);
+  word-break: break-word;
+}
+
+#st-lm-root .lm-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+#st-lm-root .lm-confirm-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--lm-radius-pill);
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-recessed);
+  color: var(--lm-ink);
+  font-family: var(--lm-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.14s ease;
+}
+
+#st-lm-root .lm-confirm-btn:active {
+  transform: scale(0.95);
+}
+
+#st-lm-root .lm-confirm-btn.is-primary {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root .lm-confirm-btn.is-danger {
+  background: var(--lm-danger);
+  color: #ffffff;
+  border-color: var(--lm-danger);
+}
+
+@keyframes lmConfirmPop {
+  from { opacity: 0; transform: scale(0.94) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
 @keyframes lmSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -1465,6 +1563,11 @@ LM.baseStyles = (() => {
   #st-lm-root .lm-tool-group {
     padding: 2px;
     gap: 1px;
+  }
+  #st-lm-root [data-lm-part="toolbar"] .lm-icon-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 12.5px;
   }
   #st-lm-root [data-lm-part="controls"] {
     padding: 8px 12px;

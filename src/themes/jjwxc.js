@@ -538,7 +538,7 @@ LM.themes.jjwxc = {
           <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
         </div>
         <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-        <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '切换作者专栏列表' : '切换 3 列晋江书架'}">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+        <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：3列书架（点击切回专栏列表）' : '当前：专栏列表（点击切换3列书架）'}">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
         <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
       `;
     },

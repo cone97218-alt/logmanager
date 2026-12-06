@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.7.2+0cef295d81
- * Built: 2026-12-06T19:26:11.184Z
+ * ST LogManager v1.7.3+be7bd819ec
+ * Built: 2026-12-06T19:32:26.811Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.7.2",
-    BUILD_HASH: "0cef295d81",
-    BUILD_TIME: "2026-12-06T19:26:11.184Z",
+    VERSION: "1.7.3",
+    BUILD_HASH: "be7bd819ec",
+    BUILD_TIME: "2026-12-06T19:32:26.811Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1129,6 +1129,7 @@
       colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
       hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
       confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
+      confirmBeforeNewChat: Boolean(savedPrefs.confirmBeforeNewChat),
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1156,6 +1157,7 @@
         colorMode: state.colorMode,
         hideScrollbars: state.hideScrollbars,
         confirmBeforeSwitch: state.confirmBeforeSwitch,
+        confirmBeforeNewChat: state.confirmBeforeNewChat,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1775,6 +1777,7 @@
     border: 1px solid var(--lm-line);
     background: color-mix(in srgb, var(--lm-glass) 88%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+    flex-shrink: 0;
     contain: layout style;
   }
 
@@ -2948,6 +2951,103 @@
     color: #fff;
   }
 
+  /* Themed In-App Confirmation Modal (replaces native window.confirm) */
+  #st-lm-root [data-lm-part="confirm-slot"] {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  #st-lm-root [data-lm-part="confirm-slot"].is-open {
+    display: flex;
+  }
+
+  #st-lm-root .lm-confirm-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.44);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: lmFadeIn 0.14s ease;
+  }
+
+  #st-lm-root .lm-confirm-card {
+    position: relative;
+    z-index: 1;
+    width: min(336px, 100%);
+    padding: 18px 18px 14px;
+    border-radius: 18px;
+    background: var(--lm-card-solid);
+    border: 1px solid var(--lm-line-strong);
+    box-shadow: 0 22px 54px -16px var(--lm-shadow-deep), 0 4px 16px -6px var(--lm-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: lmConfirmPop 0.16s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  #st-lm-root .lm-confirm-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--lm-ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #st-lm-root .lm-confirm-msg {
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--lm-muted);
+    word-break: break-word;
+  }
+
+  #st-lm-root .lm-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  #st-lm-root .lm-confirm-btn {
+    height: 34px;
+    padding: 0 16px;
+    border-radius: var(--lm-radius-pill);
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-recessed);
+    color: var(--lm-ink);
+    font-family: var(--lm-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.14s ease;
+  }
+
+  #st-lm-root .lm-confirm-btn:active {
+    transform: scale(0.95);
+  }
+
+  #st-lm-root .lm-confirm-btn.is-primary {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root .lm-confirm-btn.is-danger {
+    background: var(--lm-danger);
+    color: #ffffff;
+    border-color: var(--lm-danger);
+  }
+
+  @keyframes lmConfirmPop {
+    from { opacity: 0; transform: scale(0.94) translateY(6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
   @keyframes lmSpin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
@@ -3016,6 +3116,11 @@
     #st-lm-root .lm-tool-group {
       padding: 2px;
       gap: 1px;
+    }
+    #st-lm-root [data-lm-part="toolbar"] .lm-icon-btn {
+      width: 28px;
+      height: 28px;
+      font-size: 12.5px;
     }
     #st-lm-root [data-lm-part="controls"] {
       padding: 8px 12px;
@@ -3392,6 +3497,7 @@
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top > div:first-child {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
   }
 
   #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-kicker {
@@ -5051,7 +5157,7 @@
             </div>
             <div class="lm-ph-cat-group">
               <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-              <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换双列/单列">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+              <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：双列网格（点击切回列表）' : '当前：单列列表（点击切换网格）'}">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
               <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览模式">${icons.render('viewSplit')}</button>
             </div>
           </div>
@@ -5735,7 +5841,7 @@
             <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
           </div>
           <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="切换书架/列表">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：书架网格（点击切回列表）' : '当前：列表视图（点击切换网格）'}">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
           <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
         `;
       },
@@ -7368,7 +7474,7 @@
             <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="全文搜索">${icons.render('deepSearch')}</button>
           </div>
           <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '切换作者专栏列表' : '切换 3 列晋江书架'}">${icons.render(s.layout === 'grid' ? 'viewList' : 'viewGrid')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：3列书架（点击切回专栏列表）' : '当前：专栏列表（点击切换3列书架）'}">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
           <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="切换速览">${icons.render('viewSplit')}</button>
         `;
       },
@@ -7551,6 +7657,7 @@
           <div data-lm-part="sheet-slot"></div>
           <div data-lm-part="backups-slot"></div>
           <div data-lm-part="studio-slot"></div>
+          <div data-lm-part="confirm-slot"></div>
           <div data-lm-part="dropzone">
             ${icons.render('uploadCloud')}
             <span>松开以导入聊天文件</span>
@@ -7747,9 +7854,8 @@
 
           <div class="lm-tool-group">
             <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-            <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
-            <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
-            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：网格视图（点击切回列表）' : '当前：列表视图（点击切换网格）'}" aria-label="切换列表与网格视图">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
+            <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
           </div>
         </div>
       `;
@@ -8268,6 +8374,7 @@
         const patchList = existingAside.querySelector('.lm-patch-list');
         const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
         const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
+        const confirmNewSwitch = existingAside.querySelector('[data-action="toggle-confirm-new-chat"]');
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
@@ -8278,6 +8385,10 @@
         if (confirmSwitch) {
           confirmSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeSwitch));
           confirmSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeSwitch)));
+        }
+        if (confirmNewSwitch) {
+          confirmNewSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeNewChat));
+          confirmNewSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeNewChat)));
         }
         return;
       }
@@ -8315,6 +8426,13 @@
                     <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
                   </div>
                   <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">新建聊天前二次确认</span>
+                    <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
                 </div>
               </div>
             </div>
@@ -8541,10 +8659,51 @@
       }
     }
 
+    let confirmResolver = null;
+
+    function closeConfirmDialog(accepted = false) {
+      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+      if (slot) {
+        slot.classList.remove('is-open');
+        slot.innerHTML = '';
+      }
+      const resolve = confirmResolver;
+      confirmResolver = null;
+      if (resolve) resolve(Boolean(accepted));
+    }
+
+    function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
+      if (confirmResolver) closeConfirmDialog(false);
+      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+      if (!slot) return Promise.resolve(true);
+
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        slot.innerHTML = `
+          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
+          <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+            <div class="lm-confirm-title">${escapeHtml(title)}</div>
+            <div class="lm-confirm-msg">${escapeHtml(message)}</div>
+            <div class="lm-confirm-actions">
+              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
+              <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
+            </div>
+          </div>
+        `;
+        slot.classList.add('is-open');
+      });
+    }
+
     async function executeBatchDelete() {
       const files = [...store.state.selectedFiles];
       if (!files.length) return;
-      if (!host.confirm(`确定删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`)) return;
+      const ok = await openConfirmDialog({
+        title: '批量删除存档',
+        message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`,
+        confirmLabel: '确认删除',
+        danger: true,
+      });
+      if (!ok) return;
 
       const ctx = store.state.ctx;
       let res = { succeeded: [], failed: [] };
@@ -8613,6 +8772,11 @@
           return;
         }
 
+        // Auto-collapse expanded top toolbar when clicking anywhere outside the toolbar pill
+        if (store.state.toolbarExpanded && !e.target.closest('[data-lm-part="toolbar"]')) {
+          store.update({ toolbarExpanded: false }, 'toolbar');
+        }
+
         const btn = e.target.closest('[data-action]');
         if (btn && rootEl.contains(btn)) {
           e.stopPropagation();
@@ -8640,8 +8804,18 @@
               if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
               break;
             }
+            case 'confirm-ok':
+              closeConfirmDialog(true);
+              break;
+            case 'confirm-cancel':
+              closeConfirmDialog(false);
+              break;
             case 'toggle-confirm-switch': {
               store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+              break;
+            }
+            case 'toggle-confirm-new-chat': {
+              store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'studio');
               break;
             }
             case 'refresh':
@@ -8670,10 +8844,19 @@
               try { await hotReload.reloadNow(); } catch (err) { toast('error', `热重载失败：${err.message}`); }
               finally { btn.classList.remove('is-spinning'); }
               break;
-            case 'new-chat':
+            case 'new-chat': {
+              if (s.confirmBeforeNewChat) {
+                const ok = await openConfirmDialog({
+                  title: '新建聊天',
+                  message: '确定要开启一个全新的聊天记录吗？',
+                  confirmLabel: '确认新建',
+                });
+                if (!ok) break;
+              }
               close();
               await bridge.createNewChat();
               break;
+            }
             case 'import':
               fileInputEl?.click();
               break;
@@ -8839,7 +9022,12 @@
             }
             case 'open-peeked':
               if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
-                if (!host.confirm(`确定切换到聊天记录「${file}」吗？`)) break;
+                const ok = await openConfirmDialog({
+                  title: '切换聊天记录',
+                  message: `确定跳转到「${file}」吗？`,
+                  confirmLabel: '确认跳转',
+                });
+                if (!ok) break;
               }
               close();
               await bridge.openChat(s.ctx, file);
@@ -8963,7 +9151,12 @@
           }
 
           if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
-            if (!host.confirm(`确定切换到聊天记录「${fileName}」吗？`)) return;
+            const ok = await openConfirmDialog({
+              title: '切换聊天记录',
+              message: `确定跳转到「${fileName}」吗？`,
+              confirmLabel: '确认跳转',
+            });
+            if (!ok) return;
           }
 
           close();
@@ -9039,7 +9232,7 @@
         coverTargetFile = null;
         try {
           await LM.covers.setFromFile(store.state.ctx.key, target, imgFile);
-          toast('success', '已设置专属封面（WebP 压缩存储）');
+          toast('success', '已设置专属封面（原画本地存储）');
           renderFeed();
           renderActionSheet();
         } catch (err) {
@@ -9080,6 +9273,7 @@
         const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
         if (e.key === 'Escape') {
           e.preventDefault();
+          if (confirmResolver) { closeConfirmDialog(false); return; }
           if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
           if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
           if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }

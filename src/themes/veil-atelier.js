@@ -101,6 +101,7 @@ LM.themes.veilAtelier = {
 #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-top > div:first-child {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 #st-lm-root[data-lm-theme="veil-atelier"] .lm-hero-kicker {

@@ -99,6 +99,7 @@ LM.renderer = (() => {
         <div data-lm-part="sheet-slot"></div>
         <div data-lm-part="backups-slot"></div>
         <div data-lm-part="studio-slot"></div>
+        <div data-lm-part="confirm-slot"></div>
         <div data-lm-part="dropzone">
           ${icons.render('uploadCloud')}
           <span>松开以导入聊天文件</span>
@@ -295,9 +296,8 @@ LM.renderer = (() => {
 
         <div class="lm-tool-group">
           <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'list' ? 'is-active' : ''}" data-action="layout" data-layout="list" title="列表视图" aria-label="列表视图">${icons.render('viewList')}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="grid" title="卡片网格视图" aria-label="卡片网格视图">${icons.render('viewGrid')}</button>
-          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="split" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：网格视图（点击切回列表）' : '当前：列表视图（点击切换网格）'}" aria-label="切换列表与网格视图">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
+          <button type="button" class="lm-icon-btn ${s.layout === 'split' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'split' ? 'list' : 'split'}" title="双栏速览视图" aria-label="双栏速览视图">${icons.render('viewSplit')}</button>
         </div>
       </div>
     `;
@@ -816,6 +816,7 @@ LM.renderer = (() => {
       const patchList = existingAside.querySelector('.lm-patch-list');
       const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
       const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
+      const confirmNewSwitch = existingAside.querySelector('[data-action="toggle-confirm-new-chat"]');
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
@@ -826,6 +827,10 @@ LM.renderer = (() => {
       if (confirmSwitch) {
         confirmSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeSwitch));
         confirmSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeSwitch)));
+      }
+      if (confirmNewSwitch) {
+        confirmNewSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeNewChat));
+        confirmNewSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeNewChat)));
       }
       return;
     }
@@ -863,6 +868,13 @@ LM.renderer = (() => {
                   <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
                 </div>
                 <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
+              </div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">新建聊天前二次确认</span>
+                  <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
               </div>
             </div>
           </div>
@@ -1089,10 +1101,51 @@ LM.renderer = (() => {
     }
   }
 
+  let confirmResolver = null;
+
+  function closeConfirmDialog(accepted = false) {
+    const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+    if (slot) {
+      slot.classList.remove('is-open');
+      slot.innerHTML = '';
+    }
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    if (resolve) resolve(Boolean(accepted));
+  }
+
+  function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
+    if (confirmResolver) closeConfirmDialog(false);
+    const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
+    if (!slot) return Promise.resolve(true);
+
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+      slot.innerHTML = `
+        <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
+        <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+          <div class="lm-confirm-title">${escapeHtml(title)}</div>
+          <div class="lm-confirm-msg">${escapeHtml(message)}</div>
+          <div class="lm-confirm-actions">
+            <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
+            <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
+          </div>
+        </div>
+      `;
+      slot.classList.add('is-open');
+    });
+  }
+
   async function executeBatchDelete() {
     const files = [...store.state.selectedFiles];
     if (!files.length) return;
-    if (!host.confirm(`确定删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`)) return;
+    const ok = await openConfirmDialog({
+      title: '批量删除存档',
+      message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。`,
+      confirmLabel: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
 
     const ctx = store.state.ctx;
     let res = { succeeded: [], failed: [] };
@@ -1161,6 +1214,11 @@ LM.renderer = (() => {
         return;
       }
 
+      // Auto-collapse expanded top toolbar when clicking anywhere outside the toolbar pill
+      if (store.state.toolbarExpanded && !e.target.closest('[data-lm-part="toolbar"]')) {
+        store.update({ toolbarExpanded: false }, 'toolbar');
+      }
+
       const btn = e.target.closest('[data-action]');
       if (btn && rootEl.contains(btn)) {
         e.stopPropagation();
@@ -1188,8 +1246,18 @@ LM.renderer = (() => {
             if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
             break;
           }
+          case 'confirm-ok':
+            closeConfirmDialog(true);
+            break;
+          case 'confirm-cancel':
+            closeConfirmDialog(false);
+            break;
           case 'toggle-confirm-switch': {
             store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+            break;
+          }
+          case 'toggle-confirm-new-chat': {
+            store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'studio');
             break;
           }
           case 'refresh':
@@ -1218,10 +1286,19 @@ LM.renderer = (() => {
             try { await hotReload.reloadNow(); } catch (err) { toast('error', `热重载失败：${err.message}`); }
             finally { btn.classList.remove('is-spinning'); }
             break;
-          case 'new-chat':
+          case 'new-chat': {
+            if (s.confirmBeforeNewChat) {
+              const ok = await openConfirmDialog({
+                title: '新建聊天',
+                message: '确定要开启一个全新的聊天记录吗？',
+                confirmLabel: '确认新建',
+              });
+              if (!ok) break;
+            }
             close();
             await bridge.createNewChat();
             break;
+          }
           case 'import':
             fileInputEl?.click();
             break;
@@ -1387,7 +1464,12 @@ LM.renderer = (() => {
           }
           case 'open-peeked':
             if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
-              if (!host.confirm(`确定切换到聊天记录「${file}」吗？`)) break;
+              const ok = await openConfirmDialog({
+                title: '切换聊天记录',
+                message: `确定跳转到「${file}」吗？`,
+                confirmLabel: '确认跳转',
+              });
+              if (!ok) break;
             }
             close();
             await bridge.openChat(s.ctx, file);
@@ -1511,7 +1593,12 @@ LM.renderer = (() => {
         }
 
         if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
-          if (!host.confirm(`确定切换到聊天记录「${fileName}」吗？`)) return;
+          const ok = await openConfirmDialog({
+            title: '切换聊天记录',
+            message: `确定跳转到「${fileName}」吗？`,
+            confirmLabel: '确认跳转',
+          });
+          if (!ok) return;
         }
 
         close();
@@ -1587,7 +1674,7 @@ LM.renderer = (() => {
       coverTargetFile = null;
       try {
         await LM.covers.setFromFile(store.state.ctx.key, target, imgFile);
-        toast('success', '已设置专属封面（WebP 压缩存储）');
+        toast('success', '已设置专属封面（原画本地存储）');
         renderFeed();
         renderActionSheet();
       } catch (err) {
@@ -1628,6 +1715,7 @@ LM.renderer = (() => {
       const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (confirmResolver) { closeConfirmDialog(false); return; }
         if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
         if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
         if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }

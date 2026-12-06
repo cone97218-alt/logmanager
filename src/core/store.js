@@ -57,6 +57,7 @@ LM.store = (() => {
     colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
     hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
     confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
+    confirmBeforeNewChat: Boolean(savedPrefs.confirmBeforeNewChat),
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -84,6 +85,7 @@ LM.store = (() => {
       colorMode: state.colorMode,
       hideScrollbars: state.hideScrollbars,
       confirmBeforeSwitch: state.confirmBeforeSwitch,
+      confirmBeforeNewChat: state.confirmBeforeNewChat,
       toolbarExpanded: state.toolbarExpanded,
     });
   }
