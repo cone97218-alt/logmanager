@@ -1,0 +1,425 @@
+// Official SillyTavern API & ESM module bridge
+LM.bridge = (() => {
+  const { host, doc, parseTimestamp, parseFileSizeBytes } = LM.env;
+  let modulesPromise = null;
+  const peekCache = new Map();
+  const PEEK_CACHE_MAX = 24;
+
+  function getContext() {
+    try {
+      return host.SillyTavern?.getContext?.() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getModules() {
+    if (!modulesPromise) {
+      const importer = host.Function('p', 'return import(new URL(p, location.href).href)');
+      modulesPromise = Promise.all([
+        importer('/script.js').catch(() => null),
+        importer('/scripts/group-chats.js').catch(() => null),
+        importer('/scripts/chat-backups.js').catch(() => null),
+      ]).catch((err) => {
+        modulesPromise = null;
+        throw err;
+      });
+    }
+    return modulesPromise;
+  }
+
+  async function getRequestHeaders() {
+    const ctx = getContext();
+    if (typeof ctx?.getRequestHeaders === 'function') return ctx.getRequestHeaders();
+    if (typeof host.getRequestHeaders === 'function') return host.getRequestHeaders();
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      const res = await host.fetch('/csrf-token');
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.token) headers['X-CSRF-Token'] = data.token;
+      }
+    } catch {}
+    return headers;
+  }
+
+  function getActiveContext() {
+    const ctx = getContext();
+    if (!ctx) return { valid: false };
+
+    const groupId = ctx.groupId || null;
+    if (groupId) {
+      const group = (ctx.groups || []).find((g) => String(g.id) === String(groupId)) || null;
+      if (!group) return { valid: false };
+      const avatarUrl = group.avatar_url || '';
+      return {
+        valid: true,
+        isGroup: true,
+        key: `group:${group.id}`,
+        groupId: group.id,
+        group,
+        characterId: null,
+        avatarId: null,
+        avatarUrl,
+        hdAvatarUrl: avatarUrl,
+        name: group.name || 'Group Chat',
+        currentChat: group.chat_id || '',
+      };
+    }
+
+    const chid = ctx.characterId;
+    const char = chid !== undefined && chid !== null ? ctx.characters?.[chid] : null;
+    if (!char) return { valid: false };
+
+    const avatarId = char.avatar || '';
+    const thumbUrl = typeof ctx.getThumbnailUrl === 'function'
+      ? ctx.getThumbnailUrl('avatar', avatarId)
+      : (avatarId ? `/thumbnail?type=avatar&file=${encodeURIComponent(avatarId)}` : '');
+
+    let hdUrl = '';
+    try {
+      hdUrl = globalThis.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+        || host.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+        || '';
+    } catch {}
+    if (!hdUrl && avatarId) {
+      hdUrl = `/characters/${encodeURIComponent(avatarId)}`;
+    }
+
+    return {
+      valid: true,
+      isGroup: false,
+      key: `char:${avatarId || chid}`,
+      groupId: null,
+      group: null,
+      characterId: chid,
+      avatarId,
+      avatarUrl: thumbUrl || hdUrl,
+      hdAvatarUrl: hdUrl || thumbUrl,
+      name: char.name || 'Character',
+      currentChat: char.chat || '',
+    };
+  }
+
+  async function ensureCharacterSelected() {
+    const current = getActiveContext();
+    if (current.valid) return current;
+    const [app] = await getModules();
+    if (typeof app?.openPermanentAssistantCard === 'function') {
+      await app.openPermanentAssistantCard();
+      return getActiveContext();
+    }
+    return { valid: false };
+  }
+
+  function normalizeChatRow(raw) {
+    const fileName = String(raw?.file_name || raw?.file_id || '').replace(/\.jsonl$/i, '').trim();
+    const lastMesRaw = raw?.last_mes ?? '';
+    const timestamp = parseTimestamp(lastMesRaw);
+    const fileSizeStr = String(raw?.file_size || '').trim();
+    const fileSizeBytes = parseFileSizeBytes(fileSizeStr);
+    const messageCount = Number(raw?.message_count ?? raw?.chat_items ?? 0) || 0;
+    const preview = String(raw?.preview_message ?? raw?.mes ?? '').trim();
+
+    return {
+      fileName,
+      fileSizeStr: fileSizeStr || LM.env.formatBytes(fileSizeBytes),
+      fileSizeBytes,
+      messageCount,
+      lastMesRaw,
+      timestamp,
+      preview,
+    };
+  }
+
+  async function fetchChats(activeCtx, { query = '', signal } = {}) {
+    if (!activeCtx?.valid) return [];
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/chats/search', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query: query || '',
+        avatar_url: activeCtx.isGroup ? null : activeCtx.avatarId,
+        group_id: activeCtx.isGroup ? activeCtx.groupId : null,
+      }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : Object.values(data || {});
+    return list
+      .map(normalizeChatRow)
+      .filter((item) => item.fileName)
+      .sort((a, b) => b.timestamp - a.timestamp);
+  }
+
+  async function openChat(activeCtx, fileName) {
+    if (!activeCtx?.valid || !fileName) return;
+    const ctx = getContext();
+    const [app, groupChats] = await getModules();
+    if (activeCtx.isGroup) {
+      if (typeof groupChats?.openGroupChat === 'function') {
+        await groupChats.openGroupChat(activeCtx.groupId, fileName);
+      } else if (typeof ctx?.openGroupChat === 'function') {
+        await ctx.openGroupChat(activeCtx.groupId, fileName);
+      }
+    } else {
+      if (typeof ctx?.openCharacterChat === 'function') {
+        await ctx.openCharacterChat(fileName);
+      } else if (typeof app?.openCharacterChat === 'function') {
+        await app.openCharacterChat(fileName);
+      }
+    }
+  }
+
+  async function renameChat(activeCtx, oldFileName, newFileName) {
+    if (!activeCtx?.valid) throw new Error('No active context');
+    const trimmed = String(newFileName || '').trim();
+    if (!trimmed || trimmed === oldFileName) return { ok: false, fileName: oldFileName };
+
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/chats/rename', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        is_group: Boolean(activeCtx.isGroup),
+        avatar_url: activeCtx.isGroup ? undefined : activeCtx.avatarId,
+        original_file: `${oldFileName}.jsonl`,
+        renamed_file: `${trimmed}.jsonl`,
+      }),
+    });
+    if (!res.ok) throw new Error(`Rename failed (${res.status})`);
+    const data = await res.json();
+    if (!data?.ok) throw new Error(data?.message || 'Rename failed');
+    const finalName = data.sanitizedFileName || trimmed;
+
+    const [app, groupChats] = await getModules();
+    if (activeCtx.isGroup) {
+      if (typeof groupChats?.renameGroupChat === 'function') {
+        await groupChats.renameGroupChat(activeCtx.groupId, oldFileName, finalName);
+      }
+    } else if (activeCtx.currentChat === oldFileName) {
+      if (typeof app?.updateRemoteChatName === 'function') {
+        await app.updateRemoteChatName(activeCtx.characterId, finalName);
+      }
+    }
+
+    // Update peek cache key if present
+    const oldKey = `${activeCtx.key}::${oldFileName}`;
+    if (peekCache.has(oldKey)) {
+      const cached = peekCache.get(oldKey);
+      peekCache.delete(oldKey);
+      peekCache.set(`${activeCtx.key}::${finalName}`, cached);
+    }
+
+    return { ok: true, fileName: finalName };
+  }
+
+  async function deleteChat(activeCtx, fileName) {
+    if (!activeCtx?.valid) throw new Error('No active context');
+    const [app, groupChats] = await getModules();
+
+    if (activeCtx.isGroup) {
+      if (typeof groupChats?.deleteGroupChatByName === 'function') {
+        await groupChats.deleteGroupChatByName(activeCtx.groupId, fileName);
+      } else {
+        const headers = await getRequestHeaders();
+        const res = await host.fetch('/api/chats/group/delete', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ id: fileName }),
+        });
+        if (!res.ok) throw new Error(`Group delete failed (${res.status})`);
+      }
+    } else {
+      if (typeof app?.deleteCharacterChatByName === 'function') {
+        await app.deleteCharacterChatByName(String(activeCtx.characterId), fileName);
+      } else {
+        const headers = await getRequestHeaders();
+        const res = await host.fetch('/api/chats/delete', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            chatfile: `${fileName}.jsonl`,
+            avatar_url: activeCtx.avatarId,
+          }),
+        });
+        if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+      }
+    }
+
+    peekCache.delete(`${activeCtx.key}::${fileName}`);
+    return true;
+  }
+
+  async function exportChat(activeCtx, fileName, format = 'jsonl') {
+    if (!activeCtx?.valid) throw new Error('No active context');
+    const [app] = await getModules();
+    if (typeof app?.saveChatConditional === 'function') {
+      await app.saveChatConditional();
+    }
+    const headers = await getRequestHeaders();
+    const exportFileName = `${fileName}.${format}`;
+    const res = await host.fetch('/api/chats/export', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        is_group: Boolean(activeCtx.isGroup),
+        avatar_url: activeCtx.isGroup ? undefined : activeCtx.avatarId,
+        file: `${fileName}.jsonl`,
+        exportfilename: exportFileName,
+        format,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.message || `Export failed (${res.status})`);
+
+    const mime = format === 'txt' ? 'text/plain;charset=utf-8' : 'application/octet-stream';
+    const blob = new host.Blob([data.result], { type: mime });
+    const url = host.URL.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = exportFileName;
+    doc.body.appendChild(a);
+    a.click();
+    a.remove();
+    host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
+    return true;
+  }
+
+  async function importChats(activeCtx, fileList) {
+    if (!activeCtx?.valid || !fileList?.length) return [];
+    const headers = await getRequestHeaders();
+    // Remove Content-Type so browser sets multipart boundary automatically
+    const uploadHeaders = { ...headers };
+    delete uploadHeaders['Content-Type'];
+    delete uploadHeaders['content-type'];
+
+    const endpoint = activeCtx.isGroup ? '/api/chats/group/import' : '/api/chats/import';
+    const imported = [];
+
+    for (const file of Array.from(fileList)) {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jsonl';
+      const fd = new host.FormData();
+      fd.append('avatar', file);
+      fd.append('file_type', ext);
+      if (activeCtx.isGroup) {
+        fd.append('group_id', String(activeCtx.groupId));
+      } else {
+        fd.append('avatar_url', activeCtx.avatarId);
+        fd.append('character_name', activeCtx.name);
+      }
+
+      const res = await host.fetch(endpoint, {
+        method: 'POST',
+        headers: uploadHeaders,
+        body: fd,
+      });
+      if (!res.ok) throw new Error(`Import failed for ${file.name}`);
+      const data = await res.json();
+      if (Array.isArray(data?.fileNames)) {
+        imported.push(...data.fileNames);
+      } else if (data?.res) {
+        imported.push(String(data.res).replace(/\.jsonl$/i, ''));
+      }
+    }
+    return imported;
+  }
+
+  async function createNewChat() {
+    const [app] = await getModules();
+    if (typeof app?.doNewChat === 'function') {
+      await app.doNewChat({ deleteCurrentChat: false });
+      return true;
+    }
+    const nativeBtn = doc.getElementById('newChatFromManageScreenButton');
+    if (nativeBtn) {
+      nativeBtn.click();
+      return true;
+    }
+    return false;
+  }
+
+  async function openBackups() {
+    const [, , backups] = await getModules();
+    if (typeof backups?.displayChatBackups === 'function') {
+      await backups.displayChatBackups();
+      return true;
+    }
+    if (typeof backups?.addChatBackupsBrowser === 'function') {
+      backups.addChatBackupsBrowser();
+      const btn = doc.querySelector('#select_chat_popup [data-action="backups"], #select_chat_popup .chat_backups_button, #chat_backups_button');
+      if (btn) {
+        btn.click();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function peekChatMessages(activeCtx, fileName, limit = 6) {
+    if (!activeCtx?.valid || !fileName) return null;
+    const cacheKey = `${activeCtx.key}::${fileName}`;
+    if (peekCache.has(cacheKey)) {
+      const hit = peekCache.get(cacheKey);
+      peekCache.delete(cacheKey);
+      peekCache.set(cacheKey, hit);
+      return hit;
+    }
+
+    const headers = await getRequestHeaders();
+    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+    const body = activeCtx.isGroup
+      ? { id: fileName }
+      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+
+    const res = await host.fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`Peek failed (${res.status})`);
+    const raw = await res.json();
+    const rows = Array.isArray(raw) ? raw : [];
+    // Filter out header metadata row if present (first row with chat_metadata / user_name and no mes)
+    const messages = rows.filter((m) => m && typeof m.mes === 'string');
+    const tail = messages.slice(-limit).map((m) => ({
+      name: m.name || (m.is_user ? 'You' : activeCtx.name),
+      isUser: Boolean(m.is_user),
+      sendDate: m.send_date || '',
+      mes: m.mes.trim(),
+    }));
+    const result = {
+      total: messages.length,
+      messages: tail,
+    };
+
+    peekCache.set(cacheKey, result);
+    if (peekCache.size > PEEK_CACHE_MAX) {
+      const oldest = peekCache.keys().next().value;
+      peekCache.delete(oldest);
+    }
+    return result;
+  }
+
+  function clearPeekCache() {
+    peekCache.clear();
+  }
+
+  return {
+    getContext,
+    getActiveContext,
+    ensureCharacterSelected,
+    fetchChats,
+    openChat,
+    renameChat,
+    deleteChat,
+    exportChat,
+    importChats,
+    createNewChat,
+    openBackups,
+    peekChatMessages,
+    clearPeekCache,
+  };
+})();

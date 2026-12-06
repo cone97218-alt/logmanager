@@ -1,0 +1,17 @@
+{
+  "type": "script",
+  "enabled": true,
+  "name": "ST聊天记录管理美化 (LogManager · 远程热加载)",
+  "id": "st-logmanager-remote-loader-v1",
+  "content": "// ST LogManager — Tavern Helper Remote Auto-Update & Real-Time Hot-Reload Loader\n// Install once in 酒馆助手 (全局脚本); updates automatically from GitHub without reinstalling.\n(async function () {\n  'use strict';\n\n  const REPO = 'cone97218-alt/logmanager';\n  const BRANCH = 'main';\n  const BASES = [\n    `https://raw.githubusercontent.com/${REPO}/${BRANCH}`,\n    `https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}`,\n  ];\n  const CACHE_CODE_KEY = 'st-lm:remote-bundle-cache';\n  const CACHE_HASH_KEY = 'st-lm:remote-bundle-hash';\n\n  const host = (window.parent && window.parent !== window) ? window.parent : window;\n\n  function runBundle(code) {\n    if (!code || code.length < 200 || !code.includes('ST LogManager')) {\n      throw new Error('Invalid bundle');\n    }\n    const fn = new Function(code);\n    fn();\n  }\n\n  async function fetchFirstOk(subPath) {\n    const bust = `t=${Date.now()}`;\n    let lastErr;\n    for (const base of BASES) {\n      try {\n        const res = await host.fetch(`${base}/${subPath}?${bust}`, { cache: 'no-store' });\n        if (res.ok) return res;\n        lastErr = new Error(`HTTP ${res.status}`);\n      } catch (err) {\n        lastErr = err;\n      }\n    }\n    throw lastErr || new Error('Remote fetch failed');\n  }\n\n  // 1. Instant boot from local cache if available (0ms startup latency, offline-safe)\n  let bootedFromCache = false;\n  let cachedHash = '';\n  try {\n    const cachedCode = host.localStorage?.getItem(CACHE_CODE_KEY);\n    cachedHash = host.localStorage?.getItem(CACHE_HASH_KEY) || '';\n    if (cachedCode) {\n      runBundle(cachedCode);\n      bootedFromCache = true;\n    }\n  } catch (err) {\n    console.warn('[ST LogManager Loader] Cache boot skipped:', err);\n  }\n\n  // 2. Background version check & seamless real-time hot-reload\n  try {\n    let shouldDownload = !bootedFromCache;\n    let remoteHash = '';\n\n    try {\n      const verRes = await fetchFirstOk('dist/version.json');\n      const ver = await verRes.json();\n      remoteHash = ver?.buildHash || '';\n      if (remoteHash && remoteHash !== cachedHash) {\n        shouldDownload = true;\n      }\n    } catch {\n      if (!bootedFromCache) shouldDownload = true;\n    }\n\n    if (shouldDownload) {\n      const res = await fetchFirstOk('dist/logmanager.bundle.js');\n      const code = await res.text();\n      runBundle(code);\n      try {\n        host.localStorage?.setItem(CACHE_CODE_KEY, code);\n        if (remoteHash) host.localStorage?.setItem(CACHE_HASH_KEY, remoteHash);\n      } catch {}\n    }\n  } catch (err) {\n    console.error('[ST LogManager Loader] Remote update failed:', err);\n    if (!bootedFromCache) {\n      host.toastr?.error?.('LogManager 远程加载失败，请检查网络连接', 'LogManager');\n    }\n  }\n})();\n",
+  "info": "自动从 GitHub (cone97218-alt/logmanager) 远程拉取并实时热加载 ST 聊天记录管理美化脚本。覆盖原生「管理聊天文件」入口，支持多套主题与自定义补丁。",
+  "button": {
+    "enabled": false,
+    "buttons": []
+  },
+  "data": {},
+  "export_with": {
+    "data": true,
+    "button": true
+  }
+}

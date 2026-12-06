@@ -1,0 +1,215 @@
+// Three-Layer Pluggable Theme & Runtime Patch Engine
+// Layer 1: Base semantic tokens (#st-lm-base-style)
+// Layer 2: Registered Theme bundles with CSS + optional Slot renderers (#st-lm-theme-style)
+// Layer 3: Stackable CSS / JS runtime patches (inline or remote URL, persisted in localStorage)
+LM.themeEngine = (() => {
+  const { host, doc, storage, toast } = LM.env;
+  const BASE_STYLE_ID = 'st-lm-base-style';
+  const THEME_STYLE_ID = 'st-lm-theme-style';
+  const PATCH_STYLE_PREFIX = 'st-lm-patch-style-';
+  const THEME_STORAGE_KEY = 'active-theme-v1';
+  const PATCHES_STORAGE_KEY = 'user-patches-v1';
+
+  const themes = new Map();
+  let activeThemeId = storage.get(THEME_STORAGE_KEY, 'veil-atelier');
+  let userPatches = storage.get(PATCHES_STORAGE_KEY, []) || [];
+  const appliedStyleIds = new Set();
+  const patchCleanups = new Map();
+  const changeListeners = new Set();
+
+  function onChange(fn) {
+    changeListeners.add(fn);
+    return () => changeListeners.delete(fn);
+  }
+
+  function notify() {
+    for (const fn of changeListeners) {
+      try { fn(getActiveTheme()); } catch (err) { console.error('[LogManager:theme]', err); }
+    }
+  }
+
+  function injectStyle(id, cssText) {
+    let el = doc.getElementById(id);
+    if (!el) {
+      el = doc.createElement('style');
+      el.id = id;
+      doc.head.appendChild(el);
+    }
+    el.textContent = cssText || '';
+    appliedStyleIds.add(id);
+    return el;
+  }
+
+  function removeStyle(id) {
+    doc.getElementById(id)?.remove();
+    appliedStyleIds.delete(id);
+  }
+
+  function initBase() {
+    injectStyle(BASE_STYLE_ID, LM.baseStyles.CSS);
+  }
+
+  /**
+   * Register a theme pack.
+   * @param {object} themeDef { id, name, description, icon, css, slots?: { renderHero, renderCard } }
+   */
+  function registerTheme(themeDef) {
+    if (!themeDef || !themeDef.id) throw new Error('Theme requires an id');
+    themes.set(themeDef.id, {
+      id: themeDef.id,
+      name: themeDef.name || themeDef.id,
+      description: themeDef.description || '',
+      icon: themeDef.icon || 'fa-solid fa-swatchbook',
+      css: themeDef.css || '',
+      slots: themeDef.slots || {},
+    });
+    if (themeDef.id === activeThemeId) {
+      applyActiveTheme();
+    }
+    notify();
+  }
+
+  function listThemes() {
+    return [...themes.values()];
+  }
+
+  function getActiveTheme() {
+    return themes.get(activeThemeId) || themes.values().next().value || null;
+  }
+
+  function applyActiveTheme() {
+    const theme = getActiveTheme();
+    if (!theme) return;
+    activeThemeId = theme.id;
+    injectStyle(THEME_STYLE_ID, theme.css || '');
+    const root = doc.getElementById('st-lm-root');
+    if (root) root.dataset.lmTheme = theme.id;
+  }
+
+  function setTheme(id) {
+    if (!themes.has(id)) return false;
+    activeThemeId = id;
+    storage.set(THEME_STORAGE_KEY, id);
+    applyActiveTheme();
+    notify();
+    return true;
+  }
+
+  function persistPatches() {
+    storage.set(PATCHES_STORAGE_KEY, userPatches);
+  }
+
+  function listPatches() {
+    return userPatches;
+  }
+
+  async function applyPatch(patch) {
+    const styleId = PATCH_STYLE_PREFIX + patch.id;
+    // Clean previous run of this patch if any
+    if (patchCleanups.has(patch.id)) {
+      try { patchCleanups.get(patch.id)?.(); } catch {}
+      patchCleanups.delete(patch.id);
+    }
+    removeStyle(styleId);
+
+    if (!patch.enabled) return;
+
+    try {
+      let code = patch.content || '';
+      if (patch.source === 'url' && patch.url) {
+        const sep = patch.url.includes('?') ? '&' : '?';
+        const res = await host.fetch(`${patch.url}${sep}t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        code = await res.text();
+      }
+
+      if (patch.type === 'js') {
+        const fn = new Function('LM', 'api', code);
+        const maybeCleanup = fn(LM, host.STLogManager);
+        if (typeof maybeCleanup === 'function') {
+          patchCleanups.set(patch.id, maybeCleanup);
+        }
+      } else {
+        injectStyle(styleId, code);
+      }
+    } catch (err) {
+      console.error(`[LogManager:patch] Failed to apply patch "${patch.name}":`, err);
+      toast('error', `补丁加载失败：${patch.name}`);
+    }
+  }
+
+  async function applyAllPatches() {
+    for (const patch of userPatches) {
+      if (patch.enabled) {
+        await applyPatch(patch);
+      }
+    }
+  }
+
+  async function addPatch({ name, type = 'css', source = 'inline', url = '', content = '', enabled = true }) {
+    const id = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const patch = {
+      id,
+      name: (name || '').trim() || (source === 'url' ? url.split('/').pop()?.split('?')[0] : 'Custom Patch'),
+      type: type === 'js' ? 'js' : 'css',
+      source: source === 'url' ? 'url' : 'inline',
+      url: String(url || '').trim(),
+      content: String(content || ''),
+      enabled: Boolean(enabled),
+    };
+    userPatches.push(patch);
+    persistPatches();
+    await applyPatch(patch);
+    notify();
+    return patch;
+  }
+
+  async function togglePatch(id) {
+    const patch = userPatches.find((p) => p.id === id);
+    if (!patch) return;
+    patch.enabled = !patch.enabled;
+    persistPatches();
+    await applyPatch(patch);
+    notify();
+  }
+
+  function removePatch(id) {
+    const idx = userPatches.findIndex((p) => p.id === id);
+    if (idx < 0) return;
+    if (patchCleanups.has(id)) {
+      try { patchCleanups.get(id)?.(); } catch {}
+      patchCleanups.delete(id);
+    }
+    removeStyle(PATCH_STYLE_PREFIX + id);
+    userPatches.splice(idx, 1);
+    persistPatches();
+    notify();
+  }
+
+  function destroy() {
+    for (const cleanup of patchCleanups.values()) {
+      try { cleanup?.(); } catch {}
+    }
+    patchCleanups.clear();
+    for (const id of [...appliedStyleIds]) {
+      removeStyle(id);
+    }
+    changeListeners.clear();
+  }
+
+  return {
+    initBase,
+    registerTheme,
+    listThemes,
+    getActiveTheme,
+    applyActiveTheme,
+    setTheme,
+    listPatches,
+    addPatch,
+    togglePatch,
+    removePatch,
+    applyAllPatches,
+    onChange,
+    destroy,
+  };
+})();

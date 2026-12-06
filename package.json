@@ -1,0 +1,14 @@
+{
+  "name": "st-logmanager",
+  "version": "1.0.0",
+  "description": "High-performance, editorial, themeable & hot-reloadable Chat Log Manager for SillyTavern via Tavern Helper",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cone97218-alt/logmanager.git"
+  },
+  "license": "MIT"
+}

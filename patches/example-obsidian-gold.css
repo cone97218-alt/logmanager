@@ -1,0 +1,20 @@
+/* Example CSS Patch: Obsidian & Champagne Gold Editorial Accent
+ * 可直接在「主题与补丁工坊」中粘贴本文件 URL 或复制内容作为内联 CSS 补丁热加载！
+ */
+#st-lm-root {
+  --lm-accent: #d4af37;
+  --lm-radius-shell: 20px;
+  --lm-radius-card: 14px;
+}
+
+#st-lm-root [data-lm-part="card"].is-pinned::before {
+  background: linear-gradient(180deg, #f3d57a, #b8860b) !important;
+}
+
+#st-lm-root [data-lm-part="card"].is-current .lm-card-active-dot {
+  color: #d4af37 !important;
+}
+
+#st-lm-root .lm-stat-num {
+  color: color-mix(in srgb, #d4af37 35%, var(--lm-ink)) !important;
+}
