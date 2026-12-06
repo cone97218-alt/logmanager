@@ -164,7 +164,9 @@ LM.renderer = (() => {
     const buckets = store.getTimelineBuckets();
     const toolbarHtml = buildToolbarHtml(s);
     const activeTheme = themeEngine.getActiveTheme();
-    const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
+    const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
+      ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
+      : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
     rootEl.dataset.insSub = s.insSubMode || 'ins';
     syncColorModeAttr();
@@ -445,22 +447,7 @@ LM.renderer = (() => {
       return;
     }
 
-    if (activeTheme?.groupByMonth && s.layout !== 'grid' && s.sort === 'recent') {
-      let lastMonth = '';
-      const htmlParts = [];
-      visible.forEach((item, idx) => {
-        const dayKey = LM.env.formatDayKey(item.timestamp);
-        const monthKey = dayKey ? dayKey.slice(0, 7).replace('-', ' · ') : '未归档';
-        if (monthKey !== lastMonth) {
-          lastMonth = monthKey;
-          htmlParts.push(`<div class="lm-month-divider"><span>${escapeHtml(monthKey)}</span></div>`);
-        }
-        htmlParts.push(renderCardHtml(item, idx, s));
-      });
-      feedEl.innerHTML = htmlParts.join('');
-    } else {
-      feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
-    }
+    feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
 
     if (s.editingFile) {
       const input = feedEl.querySelector('.lm-inline-input');

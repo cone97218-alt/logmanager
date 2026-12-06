@@ -66,38 +66,59 @@ LM.themes.picaComic = {
   flex-shrink: 0;
 }
 
-/* Hide redundant pill filter chips — Pica uses native Manga Category Strip */
-#st-lm-root[data-lm-theme="pica-comic"] .lm-filter-chips {
+/* Manga Volume Shelf (单行本卷数条) */
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vols {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vols::-webkit-scrollbar {
   display: none;
 }
 
-#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cats {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat {
-  flex: 1;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid rgba(237, 108, 158, 0.24);
-  background: rgba(237, 108, 158, 0.08);
-  color: var(--lm-accent);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol {
   display: inline-flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  gap: 5px;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  gap: 1px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--lm-line);
+  border-left: 4px solid var(--lm-accent);
+  background: var(--lm-recessed);
+  color: var(--lm-ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 
-#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat.is-active {
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol:hover {
+  transform: translateY(-1px);
+  border-color: var(--lm-accent);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol.is-active {
   background: var(--lm-solid);
   color: var(--lm-solid-ink);
   border-color: var(--lm-solid);
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol-d {
+  font-family: var(--lm-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol-c {
+  font-size: 9px;
+  opacity: 0.72;
+  line-height: 1.1;
 }
 
 #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
@@ -296,7 +317,17 @@ LM.themes.picaComic = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderTimeline({ buckets, activeKey, escapeHtml }) {
+      if (!buckets.length) return '';
+      const vols = buckets.slice().reverse().map((b, i) => `
+        <button type="button" class="lm-pica-vol ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 话">
+          <span class="lm-pica-vol-d">${escapeHtml(b.label)}</span>
+          <span class="lm-pica-vol-c">${b.count}话 · ${b.messages}P</span>
+        </button>
+      `).join('');
+      return `<div class="lm-pica-vols" aria-label="连载卷数">${vols}</div>`;
+    },
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-pica-topbar">
           <div class="lm-pica-brand">
@@ -310,11 +341,7 @@ LM.themes.picaComic = {
             <span>共收录 <strong>${stats.totalChats}</strong> 本 · <strong>${formatCompactNumber(stats.totalMessages)}P</strong></span>
             <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          <div class="lm-pica-cats">
-            <button type="button" class="lm-pica-cat ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">全部本子 (${stats.totalChats})</button>
-            <button type="button" class="lm-pica-cat ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">收藏 (${stats.pinnedCount})</button>
-            <button type="button" class="lm-pica-cat ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">长篇 (${stats.longCount})</button>
-          </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },

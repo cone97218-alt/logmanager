@@ -80,43 +80,87 @@ LM.themes.phHub = {
   border-radius: 4px;
 }
 
-/* Video-Player "Most Replayed" Orange Heat Scrubber Bar */
+/* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 18px;
-  padding: 2px 0 0;
-  border-bottom: 2px solid rgba(255, 144, 0, 0.25);
+  gap: 3px;
+  padding: 6px 8px 5px;
+  border-radius: 6px;
+  background: var(--lm-recessed);
+  border: 1px solid var(--lm-line);
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg {
-  flex: 1;
-  min-width: 8px;
-  height: 100%;
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap {
+  flex: 1 1 0;
+  min-width: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   padding: 0;
   border: none;
   background: transparent;
-  display: flex;
-  align-items: flex-end;
   cursor: pointer;
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg > span {
-  display: block;
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-heat {
+  height: 16px;
+  display: flex;
+  align-items: flex-end;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-heat-fill {
   width: 100%;
+  min-height: 3px;
   border-radius: 2px 2px 0 0;
-  background: color-mix(in srgb, #ff9000 34%, var(--lm-recessed));
-  transition: height 0.22s var(--lm-ease), background-color 0.16s ease;
+  background: rgba(255, 144, 0, 0.28);
+  transition: background-color 0.16s ease;
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg:hover > span {
-  background: rgba(255, 144, 0, 0.72);
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap:hover .lm-ph-heat-fill {
+  background: rgba(255, 144, 0, 0.65);
 }
 
-#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg.is-active > span {
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-heat-fill {
   background: #ff9000;
-  box-shadow: 0 0 8px rgba(255, 144, 0, 0.55);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-track {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--lm-line);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-track {
+  background: #ff9000;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-track::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff9000;
+  border: 1.5px solid #000;
+  transform: translateY(-50%);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ts {
+  font-family: var(--lm-mono);
+  font-size: 8.5px;
+  color: var(--lm-faint);
+  text-align: center;
+  white-space: nowrap;
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-ts {
+  color: #ff9000;
+  font-weight: 700;
 }
 
 #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -310,14 +354,22 @@ LM.themes.phHub = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
-      const scrubberHtml = buckets.length > 1
-        ? `<div class="lm-ph-scrubber" aria-label="热度进度条">${buckets.map((b) => {
-          const pct = Math.max(22, Math.round(b.ratio * 100));
-          const isAct = state.timelineBucket === b.key;
-          return `<button type="button" class="lm-ph-seg ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条"><span style="height:${pct}%"></span></button>`;
-        }).join('')}</div>`
-        : '';
+    renderTimeline({ buckets, activeKey, escapeHtml }) {
+      if (!buckets.length) return '';
+      const segs = buckets.map((b) => {
+        const h = Math.max(3, Math.round(3 + b.ratio * 13));
+        const active = activeKey === b.key;
+        return `
+          <button type="button" class="lm-ph-chap ${active ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} videos (${b.messages} msg)">
+            <span class="lm-ph-heat"><span class="lm-ph-heat-fill" style="height:${h}px"></span></span>
+            <span class="lm-ph-track"></span>
+            <span class="lm-ph-ts">${escapeHtml(b.label)}</span>
+          </button>
+        `;
+      }).join('');
+      return `<div class="lm-ph-scrubber" aria-label="Chapter Scrubber">${segs}</div>`;
+    },
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       return `
         <div class="lm-ph-top">
           <div class="lm-ph-brand">
@@ -330,7 +382,7 @@ LM.themes.phHub = {
           <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
           <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
-        ${scrubberHtml}
+        ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
     renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {

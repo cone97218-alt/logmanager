@@ -86,12 +86,47 @@ LM.themes.ao3Archive = {
   border-radius: 3px;
 }
 
-#st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
-  height: 24px;
+/* Authentic AO3 Inline Underlined Link Filter Box (Zero modern pills!) */
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-filterbox {
   font-family: var(--lm-serif);
-  font-size: 11px;
-  background: var(--lm-card);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--lm-muted);
+  padding: 5px 8px;
   border: 1px solid var(--lm-line);
+  background: var(--lm-card);
+  border-radius: 2px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-filter-lbl {
+  font-weight: 700;
+  color: var(--lm-ink);
+  margin-right: 6px;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  margin: 0 2px;
+  font-family: var(--lm-serif);
+  font-size: 11.5px;
+  color: var(--lm-ao3-link);
+  border-bottom: 1px dotted var(--lm-faint);
+  cursor: pointer;
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link:hover {
+  border-bottom-style: solid;
+  border-bottom-color: var(--lm-ao3-link);
+}
+
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  padding: 0 5px;
+  border-bottom: none;
+  border-radius: 2px;
 }
 
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
@@ -301,7 +336,17 @@ LM.themes.ao3Archive = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderTimeline({ buckets, activeKey, escapeHtml }) {
+      if (!buckets.length) return '';
+      const links = [
+        `<button type="button" class="lm-ao3-link ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">All Dates</button>`,
+        ...buckets.slice().reverse().map((b) =>
+          `<button type="button" class="lm-ao3-link ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}">${escapeHtml(b.label)} (${b.count})</button>`
+        ),
+      ].join(', ');
+      return `<div class="lm-ao3-filterbox"><span class="lm-ao3-filter-lbl">Dates:</span>${links}</div>`;
+    },
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-ao3-bar">
           <div class="lm-ao3-brand">
@@ -313,8 +358,9 @@ LM.themes.ao3Archive = {
         <div class="lm-ao3-heading">
           <div class="lm-ao3-heading-row">
             <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
-            <span style="font-size:11px;color:var(--lm-faint)">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+            <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },

@@ -61,7 +61,6 @@ LM.themeEngine = (() => {
       description: themeDef.description || '',
       icon: themeDef.icon || 'fa-solid fa-swatchbook',
       timelineVariant: themeDef.timelineVariant || 'pulse',
-      groupByMonth: Boolean(themeDef.groupByMonth),
       css: themeDef.css || '',
       slots: themeDef.slots || {},
     });

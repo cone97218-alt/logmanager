@@ -5,7 +5,7 @@ LM.themes.paperJournal = {
   name: 'Paper Journal',
   description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
   icon: 'fa-solid fa-book-open',
-  groupByMonth: true,
+  timelineVariant: 'tabs',
   css: `
 #st-lm-root[data-lm-theme="paper-journal"] {
   --lm-radius-shell: 20px;
@@ -61,7 +61,7 @@ LM.themes.paperJournal = {
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-  padding: 14px 18px 12px;
+  padding: 14px 18px 0;
   border-bottom: 1px double var(--lm-line-strong);
   display: flex;
   flex-direction: column;
@@ -69,25 +69,48 @@ LM.themes.paperJournal = {
   flex-shrink: 0;
 }
 
-/* In-Feed Diary Month Chapter Dividers */
-#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider {
+/* Postage-Stamp / Red Ink Date Chops (手账日期印章) */
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamps {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 8px 2px 2px;
-  font-family: var(--lm-serif);
-  font-style: italic;
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  color: var(--lm-accent);
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 10px;
 }
 
-#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::before,
-#st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: repeating-linear-gradient(90deg, var(--lm-line-strong) 0, var(--lm-line-strong) 3px, transparent 3px, transparent 7px);
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamps::-webkit-scrollbar {
+  display: none;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  border: 1px dashed var(--lm-line-strong);
+  background: var(--lm-card);
+  color: var(--lm-muted);
+  font-family: var(--lm-serif);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s var(--lm-ease), color 0.16s ease, border-color 0.16s ease;
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp:hover {
+  color: var(--lm-accent);
+  border-color: var(--lm-accent);
+}
+
+#st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp.is-active {
+  color: var(--lm-accent);
+  border: 1.5px solid var(--lm-accent);
+  background: color-mix(in srgb, var(--lm-accent) 10%, var(--lm-card));
+  font-weight: 700;
+  transform: rotate(-3deg);
 }
 
 #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
@@ -169,7 +192,14 @@ LM.themes.paperJournal = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+    renderTimeline({ buckets, activeKey, escapeHtml }) {
+      if (!buckets.length) return '';
+      const stamps = buckets.slice().reverse().map((b) =>
+        `<button type="button" class="lm-pj-stamp ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 卷">${escapeHtml(b.label)} · ${b.count}卷</button>`
+      ).join('');
+      return `<div class="lm-pj-stamps" aria-label="日期印章">${stamps}</div>`;
+    },
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
       return `
         <div class="lm-pj-top">
           <div class="lm-pj-title-block">
@@ -182,6 +212,7 @@ LM.themes.paperJournal = {
           <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
           <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
         </div>
+        ${buckets.length > 1 ? timelineHtml : ''}
       `;
     },
   },

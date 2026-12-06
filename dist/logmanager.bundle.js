@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.6.0+4373cb755a
- * Built: 2026-12-06T17:05:46.150Z
+ * ST LogManager v1.5.1+f4bb359eed
+ * Built: 2026-12-06T17:16:45.061Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.6.0",
-    BUILD_HASH: "4373cb755a",
-    BUILD_TIME: "2026-12-06T17:05:46.150Z",
+    VERSION: "1.5.1",
+    BUILD_HASH: "f4bb359eed",
+    BUILD_TIME: "2026-12-06T17:16:45.061Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2669,7 +2669,6 @@
         description: themeDef.description || '',
         icon: themeDef.icon || 'fa-solid fa-swatchbook',
         timelineVariant: themeDef.timelineVariant || 'pulse',
-        groupByMonth: Boolean(themeDef.groupByMonth),
         css: themeDef.css || '',
         slots: themeDef.slots || {},
       });
@@ -3589,61 +3588,52 @@
     background: var(--lm-bg);
   }
 
-  /* Hide redundant pill filter chips in controls — X uses native Profile Tabs in Hero */
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-filter-chips {
+  /* Twitter/X Trending #Hashtag Date Strip */
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trends {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 6px 0 2px;
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trends::-webkit-scrollbar {
     display: none;
   }
 
-  /* Authentic Twitter/X Profile Tabs (Posts / Pinned / Long) */
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    margin: 6px -16px -12px;
-    border-top: 1px solid var(--lm-line);
-  }
-
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
-    position: relative;
-    height: 40px;
-    border: none;
-    background: transparent;
-    color: var(--lm-muted);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 5px;
-    transition: background-color 0.16s ease, color 0.16s ease;
-  }
-
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
-    background: var(--lm-pill);
-    color: var(--lm-ink);
-  }
-
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
-    color: var(--lm-ink);
-    font-weight: 700;
-  }
-
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 52px;
-    height: 3.5px;
+    gap: 4px;
+    padding: 4px 10px;
     border-radius: 999px;
-    background: var(--lm-x-blue);
+    border: 1px solid var(--lm-line);
+    background: var(--lm-recessed);
+    color: var(--lm-x-blue);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
 
-  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab-n {
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend:hover {
+    background: var(--lm-x-blue-soft);
+    border-color: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend.is-active {
+    background: var(--lm-x-blue);
+    color: #ffffff;
+    border-color: var(--lm-x-blue);
+  }
+
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend-n {
     font-family: var(--lm-mono);
-    font-size: 10.5px;
-    opacity: 0.7;
+    font-size: 10px;
+    opacity: 0.72;
   }
 
   #st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
@@ -3921,7 +3911,17 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const chips = [
+          `<button type="button" class="lm-x-trend ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">#All</button>`,
+          ...buckets.slice().reverse().map((b) =>
+            `<button type="button" class="lm-x-trend ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} posts">#${escapeHtml(b.label)}<span class="lm-x-trend-n">${b.count}</span></button>`
+          ),
+        ].join('');
+        return `<div class="lm-x-trends" aria-label="Trending Dates">${chips}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
         const avaSrc = ctx.avatarUrl || '';
         const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -3946,11 +3946,7 @@
               <span class="lm-x-verified">${icons.render('verified')}</span>
               <span class="lm-x-handle">${escapeHtml(handle)}</span>
             </div>
-            <div class="lm-x-tabs" role="tablist">
-              <button type="button" class="lm-x-tab ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span class="lm-x-tab-n">${stats.totalChats}</span></button>
-              <button type="button" class="lm-x-tab ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span class="lm-x-tab-n">${stats.pinnedCount}</span></button>
-              <button type="button" class="lm-x-tab ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Articles <span class="lm-x-tab-n">${stats.longCount}</span></button>
-            </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -4088,43 +4084,87 @@
     border-radius: 4px;
   }
 
-  /* Video-Player "Most Replayed" Orange Heat Scrubber Bar */
+  /* Video Player Chapter Scrubber Bar (Pornhub Most-Replayed style!) */
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-scrubber {
     display: flex;
     align-items: flex-end;
-    gap: 2px;
-    height: 18px;
-    padding: 2px 0 0;
-    border-bottom: 2px solid rgba(255, 144, 0, 0.25);
+    gap: 3px;
+    padding: 6px 8px 5px;
+    border-radius: 6px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg {
-    flex: 1;
-    min-width: 8px;
-    height: 100%;
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap {
+    flex: 1 1 0;
+    min-width: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
     padding: 0;
     border: none;
     background: transparent;
-    display: flex;
-    align-items: flex-end;
     cursor: pointer;
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg > span {
-    display: block;
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-heat {
+    height: 16px;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-heat-fill {
     width: 100%;
+    min-height: 3px;
     border-radius: 2px 2px 0 0;
-    background: color-mix(in srgb, #ff9000 34%, var(--lm-recessed));
-    transition: height 0.22s var(--lm-ease), background-color 0.16s ease;
+    background: rgba(255, 144, 0, 0.28);
+    transition: background-color 0.16s ease;
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg:hover > span {
-    background: rgba(255, 144, 0, 0.72);
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap:hover .lm-ph-heat-fill {
+    background: rgba(255, 144, 0, 0.65);
   }
 
-  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-seg.is-active > span {
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-heat-fill {
     background: #ff9000;
-    box-shadow: 0 0 8px rgba(255, 144, 0, 0.55);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-track {
+    position: relative;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--lm-line);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-track {
+    background: #ff9000;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-track::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff9000;
+    border: 1.5px solid #000;
+    transform: translateY(-50%);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-ts {
+    font-family: var(--lm-mono);
+    font-size: 8.5px;
+    color: var(--lm-faint);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-chap.is-active .lm-ph-ts {
+    color: #ff9000;
+    font-weight: 700;
   }
 
   #st-lm-root[data-lm-theme="ph-hub"] .lm-ph-top {
@@ -4318,14 +4358,22 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
-        const scrubberHtml = buckets.length > 1
-          ? `<div class="lm-ph-scrubber" aria-label="热度进度条">${buckets.map((b) => {
-            const pct = Math.max(22, Math.round(b.ratio * 100));
-            const isAct = state.timelineBucket === b.key;
-            return `<button type="button" class="lm-ph-seg ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 档 / ${b.messages} 条"><span style="height:${pct}%"></span></button>`;
-          }).join('')}</div>`
-          : '';
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const segs = buckets.map((b) => {
+          const h = Math.max(3, Math.round(3 + b.ratio * 13));
+          const active = activeKey === b.key;
+          return `
+            <button type="button" class="lm-ph-chap ${active ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} videos (${b.messages} msg)">
+              <span class="lm-ph-heat"><span class="lm-ph-heat-fill" style="height:${h}px"></span></span>
+              <span class="lm-ph-track"></span>
+              <span class="lm-ph-ts">${escapeHtml(b.label)}</span>
+            </button>
+          `;
+        }).join('');
+        return `<div class="lm-ph-scrubber" aria-label="Chapter Scrubber">${segs}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         return `
           <div class="lm-ph-top">
             <div class="lm-ph-brand">
@@ -4338,7 +4386,7 @@
             <span class="lm-ph-tag-pill">${icons.render('verified')} VERIFIED CHANNEL</span>
             <span>${stats.totalChats} VIDEOS · ${formatCompactNumber(stats.totalMessages)} MSG · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
-          ${scrubberHtml}
+          ${buckets.length > 1 ? timelineHtml : ''}
         `;
       },
       renderCard({ item, idx, isCurrent, isPinned, isSelected, isEditing, isFocused, state, escapeHtml, formatCompactDate, icons }) {
@@ -4398,7 +4446,7 @@
     name: 'Paper Journal',
     description: '复古手账信笺 · 暖纸墨香衬线体 · 火漆红书签印记',
     icon: 'fa-solid fa-book-open',
-    groupByMonth: true,
+    timelineVariant: 'tabs',
     css: `
   #st-lm-root[data-lm-theme="paper-journal"] {
     --lm-radius-shell: 20px;
@@ -4454,7 +4502,7 @@
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] [data-lm-part="hero"] {
-    padding: 14px 18px 12px;
+    padding: 14px 18px 0;
     border-bottom: 1px double var(--lm-line-strong);
     display: flex;
     flex-direction: column;
@@ -4462,25 +4510,48 @@
     flex-shrink: 0;
   }
 
-  /* In-Feed Diary Month Chapter Dividers */
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider {
+  /* Postage-Stamp / Red Ink Date Chops (手账日期印章) */
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamps {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 8px 2px 2px;
-    font-family: var(--lm-serif);
-    font-style: italic;
-    font-size: 11.5px;
-    letter-spacing: 0.08em;
-    color: var(--lm-accent);
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px 2px 10px;
   }
 
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::before,
-  #st-lm-root[data-lm-theme="paper-journal"] .lm-month-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: repeating-linear-gradient(90deg, var(--lm-line-strong) 0, var(--lm-line-strong) 3px, transparent 3px, transparent 7px);
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamps::-webkit-scrollbar {
+    display: none;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    border: 1px dashed var(--lm-line-strong);
+    background: var(--lm-card);
+    color: var(--lm-muted);
+    font-family: var(--lm-serif);
+    font-size: 11px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.18s var(--lm-ease), color 0.16s ease, border-color 0.16s ease;
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp:hover {
+    color: var(--lm-accent);
+    border-color: var(--lm-accent);
+  }
+
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-pj-stamp.is-active {
+    color: var(--lm-accent);
+    border: 1.5px solid var(--lm-accent);
+    background: color-mix(in srgb, var(--lm-accent) 10%, var(--lm-card));
+    font-weight: 700;
+    transform: rotate(-3deg);
   }
 
   #st-lm-root[data-lm-theme="paper-journal"] .lm-search-box {
@@ -4562,7 +4633,14 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const stamps = buckets.slice().reverse().map((b) =>
+          `<button type="button" class="lm-pj-stamp ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 卷">${escapeHtml(b.label)} · ${b.count}卷</button>`
+        ).join('');
+        return `<div class="lm-pj-stamps" aria-label="日期印章">${stamps}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-pj-top">
             <div class="lm-pj-title-block">
@@ -4575,6 +4653,7 @@
             <span>共收录 ${stats.totalChats} 卷 · ${formatCompactNumber(stats.totalMessages)} 段对话</span>
             <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
           </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         `;
       },
     },
@@ -4649,38 +4728,59 @@
     flex-shrink: 0;
   }
 
-  /* Hide redundant pill filter chips — Pica uses native Manga Category Strip */
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-filter-chips {
+  /* Manga Volume Shelf (单行本卷数条) */
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vols {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vols::-webkit-scrollbar {
     display: none;
   }
 
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cats {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat {
-    flex: 1;
-    height: 30px;
-    border-radius: 8px;
-    border: 1px solid rgba(237, 108, 158, 0.24);
-    background: rgba(237, 108, 158, 0.08);
-    color: var(--lm-accent);
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol {
     display: inline-flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: center;
-    gap: 5px;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    gap: 1px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--lm-line);
+    border-left: 4px solid var(--lm-accent);
+    background: var(--lm-recessed);
+    color: var(--lm-ink);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
   }
 
-  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-cat.is-active {
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol:hover {
+    transform: translateY(-1px);
+    border-color: var(--lm-accent);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol-d {
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-vol-c {
+    font-size: 9px;
+    opacity: 0.72;
+    line-height: 1.1;
   }
 
   #st-lm-root[data-lm-theme="pica-comic"] .lm-pica-stats {
@@ -4879,7 +4979,17 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const vols = buckets.slice().reverse().map((b, i) => `
+          <button type="button" class="lm-pica-vol ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} 话">
+            <span class="lm-pica-vol-d">${escapeHtml(b.label)}</span>
+            <span class="lm-pica-vol-c">${b.count}话 · ${b.messages}P</span>
+          </button>
+        `).join('');
+        return `<div class="lm-pica-vols" aria-label="连载卷数">${vols}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-pica-topbar">
             <div class="lm-pica-brand">
@@ -4893,11 +5003,7 @@
               <span>共收录 <strong>${stats.totalChats}</strong> 本 · <strong>${formatCompactNumber(stats.totalMessages)}P</strong></span>
               <span>${escapeHtml(formatBytes(stats.totalBytes))}</span>
             </div>
-            <div class="lm-pica-cats">
-              <button type="button" class="lm-pica-cat ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">全部本子 (${stats.totalChats})</button>
-              <button type="button" class="lm-pica-cat ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">收藏 (${stats.pinnedCount})</button>
-              <button type="button" class="lm-pica-cat ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">长篇 (${stats.longCount})</button>
-            </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -5039,40 +5145,97 @@
     border-radius: 2px;
   }
 
-  /* Inline Academic Citation-Style Mini Histogram */
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-spark {
-    display: inline-flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 20px;
-    padding-bottom: 1px;
-    border-bottom: 1px solid var(--lm-line-strong);
+  /* Fig. 1 — Scientific Publication Histogram (sharp 0px bars, dotted gridline, academic baseline) */
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-fig {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--lm-line);
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar {
-    width: 6px;
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-fig-cap {
+    font-family: var(--lm-serif);
+    font-size: 10px;
+    color: var(--lm-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-fig-cap strong {
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-hist {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 36px;
+    padding: 4px 2px 0;
+    border-bottom: 1.5px solid var(--lm-ink);
+    background: linear-gradient(to bottom, transparent 48%, var(--lm-line) 49%, transparent 50%);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-hist::-webkit-scrollbar {
+    display: none;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-col {
+    flex: 1 0 28px;
+    max-width: 48px;
     height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
     padding: 0;
     border: none;
     background: transparent;
-    display: inline-flex;
-    align-items: flex-end;
     cursor: pointer;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar > span {
-    display: block;
-    width: 100%;
-    background: color-mix(in srgb, var(--lm-ink) 32%, transparent);
-    transition: background-color 0.16s ease;
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar {
+    width: 60%;
+    min-height: 3px;
+    border-radius: 0;
+    background: var(--lm-ink);
+    opacity: 0.32;
+    transition: opacity 0.16s ease, background-color 0.16s ease;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar:hover > span {
-    background: var(--lm-nat-link);
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-col:hover .lm-nat-bar {
+    opacity: 0.72;
   }
 
-  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-bar.is-active > span {
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-col.is-active .lm-nat-bar {
     background: var(--lm-accent);
+    opacity: 1;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-dates {
+    display: flex;
+    gap: 6px;
+    padding: 0 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-date-lbl {
+    flex: 1 0 28px;
+    max-width: 48px;
+    text-align: center;
+    font-family: var(--lm-mono);
+    font-size: 8.5px;
+    color: var(--lm-faint);
+  }
+
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-date-lbl.is-active {
+    color: var(--lm-accent);
+    font-weight: 700;
   }
 
   #st-lm-root[data-lm-theme="nature-journal"] .lm-nat-logo {
@@ -5228,15 +5391,25 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, buckets, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const cols = buckets.map((b) => {
+          const h = Math.max(3, Math.round(3 + b.ratio * 24));
+          return `<button type="button" class="lm-nat-col ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} articles (${b.messages} citations)"><span class="lm-nat-bar" style="height:${h}px"></span></button>`;
+        }).join('');
+        const labels = buckets.map((b) =>
+          `<span class="lm-nat-date-lbl ${activeKey === b.key ? 'is-active' : ''}">${escapeHtml(b.label)}</span>`
+        ).join('');
+        return `
+          <div class="lm-nat-fig" aria-label="Publication Distribution">
+            <div class="lm-nat-fig-cap"><span><strong>Fig. 1</strong> · Archive distribution by date</span><span>${activeKey ? `Filtered: ${escapeHtml(activeKey)}` : 'Click bar to filter'}</span></div>
+            <div class="lm-nat-hist">${cols}</div>
+            <div class="lm-nat-dates">${labels}</div>
+          </div>
+        `;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         const year = new Date().getFullYear();
-        const sparkHtml = buckets.length > 1
-          ? `<div class="lm-nat-spark" aria-label="发表分布">${buckets.map((b) => {
-            const pct = Math.max(20, Math.round(b.ratio * 100));
-            const isAct = state.timelineBucket === b.key;
-            return `<button type="button" class="lm-nat-bar ${isAct ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} articles"><span style="height:${pct}%"></span></button>`;
-          }).join('')}</div>`
-          : '';
         return `
           <div class="lm-nat-strip">
             <span>NATURE PORTFOLIO · ARCHIVE</span>
@@ -5251,9 +5424,10 @@
               ${toolbarHtml}
             </div>
             <div class="lm-nat-metrics">
-              <span>Articles: ${stats.totalChats} · Citations: ${formatCompactNumber(stats.totalMessages)} · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
-              ${sparkHtml}
+              <span>Articles: ${stats.totalChats} · Citations (msg): ${formatCompactNumber(stats.totalMessages)}</span>
+              <span>Dataset: ${escapeHtml(formatBytes(stats.totalBytes))}</span>
             </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -5390,12 +5564,47 @@
     border-radius: 3px;
   }
 
-  #st-lm-root[data-lm-theme="ao3-archive"] .lm-tl-tab {
-    height: 24px;
+  /* Authentic AO3 Inline Underlined Link Filter Box (Zero modern pills!) */
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-filterbox {
     font-family: var(--lm-serif);
-    font-size: 11px;
-    background: var(--lm-card);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--lm-muted);
+    padding: 5px 8px;
     border: 1px solid var(--lm-line);
+    background: var(--lm-card);
+    border-radius: 2px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-filter-lbl {
+    font-weight: 700;
+    color: var(--lm-ink);
+    margin-right: 6px;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link {
+    border: none;
+    background: transparent;
+    padding: 0 2px;
+    margin: 0 2px;
+    font-family: var(--lm-serif);
+    font-size: 11.5px;
+    color: var(--lm-ao3-link);
+    border-bottom: 1px dotted var(--lm-faint);
+    cursor: pointer;
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link:hover {
+    border-bottom-style: solid;
+    border-bottom-color: var(--lm-ao3-link);
+  }
+
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-link.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    padding: 0 5px;
+    border-bottom: none;
+    border-radius: 2px;
   }
 
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-ao3-bar {
@@ -5605,7 +5814,17 @@
   }
   `,
     slots: {
-      renderHero({ ctx, stats, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber }) {
+      renderTimeline({ buckets, activeKey, escapeHtml }) {
+        if (!buckets.length) return '';
+        const links = [
+          `<button type="button" class="lm-ao3-link ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">All Dates</button>`,
+          ...buckets.slice().reverse().map((b) =>
+            `<button type="button" class="lm-ao3-link ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}">${escapeHtml(b.label)} (${b.count})</button>`
+          ),
+        ].join(', ');
+        return `<div class="lm-ao3-filterbox"><span class="lm-ao3-filter-lbl">Dates:</span>${links}</div>`;
+      },
+      renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber }) {
         return `
           <div class="lm-ao3-bar">
             <div class="lm-ao3-brand">
@@ -5617,8 +5836,9 @@
           <div class="lm-ao3-heading">
             <div class="lm-ao3-heading-row">
               <span><strong>${stats.totalChats}</strong> Works in ${escapeHtml(ctx.name)}</span>
-              <span style="font-size:11px;color:var(--lm-faint)">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
+              <span style="font-size:11px;color:#666">${formatCompactNumber(stats.totalMessages)} Msgs · ${escapeHtml(formatBytes(stats.totalBytes))}</span>
             </div>
+            ${buckets.length > 1 ? timelineHtml : ''}
           </div>
         `;
       },
@@ -5847,7 +6067,9 @@
       const buckets = store.getTimelineBuckets();
       const toolbarHtml = buildToolbarHtml(s);
       const activeTheme = themeEngine.getActiveTheme();
-      const timelineHtml = buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
+      const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
+        ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
+        : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
       rootEl.dataset.insSub = s.insSubMode || 'ins';
       syncColorModeAttr();
@@ -6128,22 +6350,7 @@
         return;
       }
 
-      if (activeTheme?.groupByMonth && s.layout !== 'grid' && s.sort === 'recent') {
-        let lastMonth = '';
-        const htmlParts = [];
-        visible.forEach((item, idx) => {
-          const dayKey = LM.env.formatDayKey(item.timestamp);
-          const monthKey = dayKey ? dayKey.slice(0, 7).replace('-', ' · ') : '未归档';
-          if (monthKey !== lastMonth) {
-            lastMonth = monthKey;
-            htmlParts.push(`<div class="lm-month-divider"><span>${escapeHtml(monthKey)}</span></div>`);
-          }
-          htmlParts.push(renderCardHtml(item, idx, s));
-        });
-        feedEl.innerHTML = htmlParts.join('');
-      } else {
-        feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
-      }
+      feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
 
       if (s.editingFile) {
         const input = feedEl.querySelector('.lm-inline-input');

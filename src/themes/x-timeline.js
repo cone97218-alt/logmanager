@@ -53,61 +53,52 @@ LM.themes.xTimeline = {
   background: var(--lm-bg);
 }
 
-/* Hide redundant pill filter chips in controls — X uses native Profile Tabs in Hero */
-#st-lm-root[data-lm-theme="x-timeline"] .lm-filter-chips {
+/* Twitter/X Trending #Hashtag Date Strip */
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trends {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 0 2px;
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trends::-webkit-scrollbar {
   display: none;
 }
 
-/* Authentic Twitter/X Profile Tabs (Posts / Pinned / Long) */
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 6px -16px -12px;
-  border-top: 1px solid var(--lm-line);
-}
-
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab {
-  position: relative;
-  height: 40px;
-  border: none;
-  background: transparent;
-  color: var(--lm-muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab:hover {
-  background: var(--lm-pill);
-  color: var(--lm-ink);
-}
-
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active {
-  color: var(--lm-ink);
-  font-weight: 700;
-}
-
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab.is-active::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 52px;
-  height: 3.5px;
+  gap: 4px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--lm-x-blue);
+  border: 1px solid var(--lm-line);
+  background: var(--lm-recessed);
+  color: var(--lm-x-blue);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-#st-lm-root[data-lm-theme="x-timeline"] .lm-x-tab-n {
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend:hover {
+  background: var(--lm-x-blue-soft);
+  border-color: var(--lm-x-blue);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend.is-active {
+  background: var(--lm-x-blue);
+  color: #ffffff;
+  border-color: var(--lm-x-blue);
+}
+
+#st-lm-root[data-lm-theme="x-timeline"] .lm-x-trend-n {
   font-family: var(--lm-mono);
-  font-size: 10.5px;
-  opacity: 0.7;
+  font-size: 10px;
+  opacity: 0.72;
 }
 
 #st-lm-root[data-lm-theme="x-timeline"] .lm-search-box:focus-within {
@@ -385,7 +376,17 @@ LM.themes.xTimeline = {
 }
 `,
   slots: {
-    renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
+    renderTimeline({ buckets, activeKey, escapeHtml }) {
+      if (!buckets.length) return '';
+      const chips = [
+        `<button type="button" class="lm-x-trend ${!activeKey ? 'is-active' : ''}" data-action="timeline" data-bucket="">#All</button>`,
+        ...buckets.slice().reverse().map((b) =>
+          `<button type="button" class="lm-x-trend ${activeKey === b.key ? 'is-active' : ''}" data-action="timeline" data-bucket="${escapeHtml(b.key)}" title="${escapeHtml(b.key)} · ${b.count} posts">#${escapeHtml(b.label)}<span class="lm-x-trend-n">${b.count}</span></button>`
+        ),
+      ].join('');
+      return `<div class="lm-x-trends" aria-label="Trending Dates">${chips}</div>`;
+    },
+    renderHero({ ctx, stats, buckets, toolbarHtml, timelineHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       const coverSrc = ctx.hdAvatarUrl || ctx.avatarUrl || '';
       const avaSrc = ctx.avatarUrl || '';
       const handle = '@' + (ctx.name || 'archive').toLowerCase().replace(/\s+/g, '_');
@@ -410,11 +411,7 @@ LM.themes.xTimeline = {
             <span class="lm-x-verified">${icons.render('verified')}</span>
             <span class="lm-x-handle">${escapeHtml(handle)}</span>
           </div>
-          <div class="lm-x-tabs" role="tablist">
-            <button type="button" class="lm-x-tab ${state.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all">Posts <span class="lm-x-tab-n">${stats.totalChats}</span></button>
-            <button type="button" class="lm-x-tab ${state.filter === 'pinned' ? 'is-active' : ''}" data-action="filter" data-filter="pinned">Highlights <span class="lm-x-tab-n">${stats.pinnedCount}</span></button>
-            <button type="button" class="lm-x-tab ${state.filter === 'long' ? 'is-active' : ''}" data-action="filter" data-filter="long">Articles <span class="lm-x-tab-n">${stats.longCount}</span></button>
-          </div>
+          ${buckets.length > 1 ? timelineHtml : ''}
         </div>
       `;
     },
