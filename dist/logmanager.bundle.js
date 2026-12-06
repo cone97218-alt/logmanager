@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.3.1+0455a0ef2b
- * Built: 2026-12-06T15:49:57.749Z
+ * ST LogManager v1.3.2+0b2d80cd5d
+ * Built: 2026-12-06T15:56:16.877Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.3.1",
-    BUILD_HASH: "0455a0ef2b",
-    BUILD_TIME: "2026-12-06T15:49:57.749Z",
+    VERSION: "1.3.2",
+    BUILD_HASH: "0b2d80cd5d",
+    BUILD_TIME: "2026-12-06T15:56:16.877Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1895,11 +1895,24 @@
     background: rgba(239, 68, 68, 0.12);
   }
 
-  /* Live Message Peek Drawer */
-  #st-lm-root [data-lm-part="peek"] {
-    width: 360px;
-    max-width: 44%;
+  /* Live Message Peek Drawer (Desktop Split-Pane + Mobile Full-Sheet) */
+  #st-lm-root [data-lm-part="peek-slot"] {
+    display: none;
     flex-shrink: 0;
+  }
+
+  #st-lm-root [data-lm-part="peek-slot"].is-visible {
+    display: flex;
+    flex: 0 0 46%;
+    width: 46%;
+    min-width: 340px;
+    max-width: 520px;
+    height: 100%;
+  }
+
+  #st-lm-root [data-lm-part="peek"] {
+    width: 100%;
+    height: 100%;
     border-left: 1px solid var(--lm-line);
     background: var(--lm-drawer-bg);
     backdrop-filter: blur(34px);
@@ -1907,72 +1920,102 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: lmSlideInRight 0.22s var(--lm-ease);
+    animation: lmSlideInRight 0.2s var(--lm-ease);
   }
 
   #st-lm-root .lm-peek-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 12px 14px;
+    gap: 10px;
+    padding: 13px 16px;
     border-bottom: 1px solid var(--lm-line);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-peek-head-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
   }
 
   #st-lm-root .lm-peek-title {
     font-family: var(--lm-serif);
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 600;
+    color: var(--lm-ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  #st-lm-root .lm-peek-sub {
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    color: var(--lm-faint);
+  }
+
   #st-lm-root .lm-peek-body {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--lm-line-strong) transparent;
   }
 
   #st-lm-root .lm-peek-msg {
-    padding: 10px 12px;
+    padding: 12px 14px;
     border-radius: 14px;
     background: var(--lm-recessed);
     border: 1px solid var(--lm-line);
-    font-size: 12px;
-    line-height: 1.55;
+    font-size: 12.8px;
+    line-height: 1.62;
   }
 
   #st-lm-root .lm-peek-msg.is-user {
-    background: color-mix(in srgb, var(--lm-ink) 7%, transparent);
+    background: color-mix(in srgb, var(--lm-ink) 6.5%, var(--lm-recessed));
+    border-color: var(--lm-line-strong);
   }
 
   #st-lm-root .lm-peek-msg-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    margin-bottom: 4px;
+    gap: 8px;
+    margin-bottom: 6px;
     font-family: var(--lm-mono);
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--lm-faint);
   }
 
   #st-lm-root .lm-peek-msg-name {
+    font-family: var(--lm-sans);
+    font-size: 11.5px;
     font-weight: 700;
     color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-peek-msg-date {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
   }
 
   #st-lm-root .lm-peek-msg-text {
-    color: var(--lm-muted);
+    color: color-mix(in srgb, var(--lm-ink) 78%, transparent);
     white-space: pre-wrap;
     word-break: break-word;
     display: -webkit-box;
-    -webkit-line-clamp: 6;
+    -webkit-line-clamp: 10;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
@@ -2370,12 +2413,17 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
-    #st-lm-root [data-lm-part="peek"] {
+    #st-lm-root [data-lm-part="peek-slot"].is-visible {
       position: absolute;
       inset: 0;
+      flex: none;
       width: 100%;
+      min-width: 0;
       max-width: 100%;
+      height: 100%;
       z-index: 22;
+    }
+    #st-lm-root [data-lm-part="peek"] {
       border-left: none;
     }
     #st-lm-root [data-lm-part="studio"],
@@ -4746,59 +4794,83 @@
       const s = store.state;
       const isMobile = host.innerWidth <= 720;
       const shouldShow = Boolean(s.peekFile) || (s.layout === 'split' && !isMobile);
+
       if (!shouldShow) {
+        slot.classList.remove('is-visible');
         slot.innerHTML = '';
         return;
       }
 
-      if (!s.peekFile) {
+      slot.classList.add('is-visible');
+
+      // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
+      let aside = slot.querySelector('[data-lm-part="peek"]');
+      if (!aside) {
         slot.innerHTML = `
           <aside data-lm-part="peek">
             <div class="lm-peek-head">
-              <span class="lm-peek-title">剧情速览</span>
-              <button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭预览">${icons.render('close')}</button>
-            </div>
-            <div class="lm-peek-body">
-              <div class="lm-empty" style="border:none">
-                ${icons.render('peek')}
-                <span>点选存档即可速览末尾对话</span>
+              <div class="lm-peek-head-left">
+                <span class="lm-peek-title"></span>
+                <span class="lm-peek-sub"></span>
               </div>
+              <div class="lm-peek-actions" style="display:inline-flex;gap:4px;flex-shrink:0"></div>
             </div>
+            <div class="lm-peek-body"></div>
           </aside>
+        `;
+        aside = slot.querySelector('[data-lm-part="peek"]');
+      }
+
+      const titleEl = aside.querySelector('.lm-peek-title');
+      const subEl = aside.querySelector('.lm-peek-sub');
+      const actionsEl = aside.querySelector('.lm-peek-actions');
+      const bodyEl = aside.querySelector('.lm-peek-body');
+
+      if (!s.peekFile) {
+        titleEl.textContent = '剧情速览';
+        titleEl.title = '剧情速览';
+        subEl.textContent = '选择左侧任意存档即可预览';
+        actionsEl.innerHTML = `<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭预览">${icons.render('close')}</button>`;
+        bodyEl.innerHTML = `
+          <div class="lm-empty" style="border:none;margin:auto 0">
+            ${icons.render('peek')}
+            <span>点选左侧存档即可速览末尾对话</span>
+          </div>
         `;
         return;
       }
 
-      const bodyHtml = s.peekLoading
-        ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
-        : (s.peekData?.messages?.length
-          ? s.peekData.messages.map((m) => `
-            <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
-              <div class="lm-peek-msg-head">
-                <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
-                <span>${escapeHtml(m.sendDate)}</span>
-              </div>
-              <div class="lm-peek-msg-text">${escapeHtml(m.mes)}</div>
-            </div>
-          `).join('')
-          : `<div class="lm-empty" style="border:none">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
+      titleEl.textContent = s.peekFile;
+      titleEl.title = s.peekFile;
+      subEl.textContent = s.peekLoading
+        ? '正在读取对话正文…'
+        : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : '');
 
       const primaryAction = s.peekIsBackup
         ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
         : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>`;
 
-      slot.innerHTML = `
-        <aside data-lm-part="peek">
-          <div class="lm-peek-head">
-            <span class="lm-peek-title" title="${escapeHtml(s.peekFile)}">${escapeHtml(s.peekFile)}</span>
-            <div style="display:inline-flex;gap:4px">
-              ${primaryAction}
-              <button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>
-            </div>
-          </div>
-          <div class="lm-peek-body">${bodyHtml}</div>
-        </aside>
-      `;
+      actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
+
+      const bodyHtml = s.peekLoading
+        ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+        : (s.peekData?.messages?.length
+          ? s.peekData.messages.map((m) => {
+            const ts = LM.env.parseTimestamp(m.sendDate);
+            const dateLabel = ts ? formatCompactDate(ts) : (m.sendDate || '');
+            return `
+              <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
+                <div class="lm-peek-msg-head">
+                  <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
+                  <span class="lm-peek-msg-date">${escapeHtml(dateLabel)}</span>
+                </div>
+                <div class="lm-peek-msg-text">${escapeHtml(m.mes)}</div>
+              </div>
+            `;
+          }).join('')
+          : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
+
+      bodyEl.innerHTML = bodyHtml;
     }
 
     function renderBatchDock() {
