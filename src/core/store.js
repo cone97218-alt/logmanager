@@ -56,6 +56,7 @@ LM.store = (() => {
     insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
     colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
     hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
+    confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -82,6 +83,7 @@ LM.store = (() => {
       insSubMode: state.insSubMode,
       colorMode: state.colorMode,
       hideScrollbars: state.hideScrollbars,
+      confirmBeforeSwitch: state.confirmBeforeSwitch,
       toolbarExpanded: state.toolbarExpanded,
     });
   }

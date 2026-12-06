@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.7.1+21de68c8c7
- * Built: 2026-12-06T19:22:24.262Z
+ * ST LogManager v1.7.2+0cef295d81
+ * Built: 2026-12-06T19:26:11.184Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.7.1",
-    BUILD_HASH: "21de68c8c7",
-    BUILD_TIME: "2026-12-06T19:22:24.262Z",
+    VERSION: "1.7.2",
+    BUILD_HASH: "0cef295d81",
+    BUILD_TIME: "2026-12-06T19:26:11.184Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -194,13 +194,14 @@
   })();
 
   // === MODULE: core/covers.js ===
-  // High-performance per-chat custom cover storage: IndexedDB + Canvas WebP compression + In-Memory ObjectURL cache
+  // High-performance per-chat custom cover storage: IndexedDB + Lossless direct Blob (<=2MB) + High-Res WebP fallback + ObjectURL cache
   LM.covers = (() => {
     const { host, doc } = LM.env;
     const DB_NAME = 'st-logmanager-covers-v1';
     const STORE_NAME = 'covers';
-    const MAX_DIM = 480;
-    const QUALITY = 0.82;
+    const MAX_DIRECT_BYTES = 2 * 1024 * 1024; // <= 2MB stored 100% lossless as original Blob (preserves GIFs too)
+    const MAX_DIM = 1600;                     // Only oversized >2MB photos are gently downscaled to 1600px Retina-crisp
+    const QUALITY = 0.92;
 
     let dbPromise = null;
     const urlCache = new Map(); // key: `${entityKey}::${fileName}` -> string (ObjectURL or remote URL)
@@ -230,7 +231,12 @@
       return dbPromise;
     }
 
-    async function compressImageFile(file) {
+    async function prepareImageBlob(file) {
+      // Store original image losslessly when <= 2MB or animated GIF (zero re-encoding quality loss)
+      if (file.size <= MAX_DIRECT_BYTES || file.type === 'image/gif') {
+        return file;
+      }
+
       const imgUrl = host.URL.createObjectURL(file);
       try {
         const img = await new Promise((resolve, reject) => {
@@ -248,6 +254,8 @@
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
 
         const blob = await new Promise((resolve) => {
@@ -256,8 +264,9 @@
             canvas.toBlob((b2) => resolve(b2), 'image/jpeg', QUALITY);
           }, 'image/webp', QUALITY);
         });
-        if (!blob) throw new Error('图片压缩失败');
-        return blob;
+        if (!blob) return file;
+        // If re-encoded blob isn't smaller than original, keep original file losslessly
+        return blob.size < file.size ? blob : file;
       } finally {
         host.URL.revokeObjectURL(imgUrl);
       }
@@ -308,7 +317,7 @@
     }
 
     async function setFromFile(entityKey, fileName, file) {
-      const blob = await compressImageFile(file);
+      const blob = await prepareImageBlob(file);
       const key = makeKey(entityKey, fileName);
       const db = await openDb();
       await new Promise((resolve, reject) => {
@@ -1119,6 +1128,7 @@
       insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
       colorMode: savedPrefs.colorMode || 'auto', // 'auto' | 'light' | 'dark'
       hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
+      confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1145,6 +1155,7 @@
         insSubMode: state.insSubMode,
         colorMode: state.colorMode,
         hideScrollbars: state.hideScrollbars,
+        confirmBeforeSwitch: state.confirmBeforeSwitch,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -6860,27 +6871,54 @@
   }
 
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] {
-    --lm-ink: #e5efec;
-    --lm-muted: #98aca6;
-    --lm-faint: #6c7f7a;
-    --lm-accent: #36b893;
-    --lm-jj-green: #1e7c61;
-    --lm-jj-green-deep: #36b893;
-    --lm-jj-flower: #f06a6a;
-    --lm-bg: #101715;
-    --lm-glass: #16201d;
-    --lm-drawer-bg: #141d1a;
-    --lm-card: #182320;
-    --lm-card-solid: #101715;
-    --lm-card-hover: #1e2c28;
-    --lm-recessed: #1c2824;
-    --lm-pill: rgba(54, 184, 147, 0.12);
-    --lm-pill-hover: rgba(54, 184, 147, 0.22);
-    --lm-line: #253430;
-    --lm-line-strong: rgba(54, 184, 147, 0.42);
-    --lm-solid: #36b893;
-    --lm-solid-ink: #0c1512;
-    --lm-jj-sky: linear-gradient(180deg, rgba(54, 184, 147, 0.16) 0%, rgba(16, 23, 21, 0) 100%);
+    --lm-ink: #b8bab9;
+    --lm-muted: #808482;
+    --lm-faint: #585c5a;
+    --lm-accent: #3a9b82;
+    --lm-jj-green: #141414;
+    --lm-jj-green-deep: #3a9b82;
+    --lm-jj-flower: #d9382e;
+    --lm-jj-orange: #e06a2c;
+    --lm-jj-update: #658b35;
+    --lm-jj-pink: #c96488;
+    --lm-bg: #141414;
+    --lm-glass: #1b1c1b;
+    --lm-drawer-bg: #181918;
+    --lm-card: #1b1c1b;
+    --lm-card-solid: #141414;
+    --lm-card-hover: #222423;
+    --lm-recessed: #171817;
+    --lm-pill: rgba(58, 155, 130, 0.14);
+    --lm-pill-hover: rgba(58, 155, 130, 0.24);
+    --lm-line: rgba(255, 255, 255, 0.08);
+    --lm-line-strong: #276d5b;
+    --lm-solid: #3a9b82;
+    --lm-solid-ink: #101413;
+    --lm-jj-sky: #1b1c1b;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar {
+    border-bottom: 1px solid #245f50;
+    color: #c8cac9;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-top-name {
+    color: #c8cac9;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar [data-lm-part="toolbar"] {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn {
+    color: #b8bab9;
+  }
+
+  #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn.is-active {
+    background: #3a9b82;
+    color: #101413;
+    border-color: #3a9b82;
   }
 
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="shell"] {
@@ -7910,9 +7948,57 @@
       const coverSrc = customCover || store.state.ctx.avatarUrl || '';
       const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
 
+      const coverRowHtml = `
+        ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
+        <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
+          <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
+          <div style="font-size:10px;opacity:0.75">原画本地存储 · 秒级加载</div>
+        </div>
+        <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
+        <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
+        ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
+      `;
+
+      const gridHtml = `
+        <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render('peek')}</span>
+          <span>速览</span>
+        </button>
+        <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
+          <span>${isPinned ? '取消置顶' : '置顶'}</span>
+        </button>
+        <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render('rename')}</span>
+          <span>重命名</span>
+        </button>
+        <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
+          <span>JSONL</span>
+        </button>
+        <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
+          <span>TXT</span>
+        </button>
+        <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
+          <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
+          <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
+        </button>
+      `;
+
+      // Update in-place when sheet is already open for the same file (zero slide-down/slide-up flash!)
+      const existingSheet = slot.querySelector('[data-lm-part="sheet"]');
+      if (existingSheet && existingSheet.dataset.sheetFile === file) {
+        const coverRow = existingSheet.querySelector('.lm-sheet-cover-row');
+        const gridEl = existingSheet.querySelector('.lm-sheet-grid');
+        if (coverRow) coverRow.innerHTML = coverRowHtml;
+        if (gridEl) gridEl.innerHTML = gridHtml;
+        return;
+      }
+
       slot.innerHTML = `
         <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
-        <div data-lm-part="sheet" role="dialog" aria-label="存档操作">
+        <div data-lm-part="sheet" data-sheet-file="${escapeHtml(file)}" role="dialog" aria-label="存档操作">
           <div class="lm-sheet-handle"></div>
           <div class="lm-sheet-header">
             <div style="min-width:0">
@@ -7921,42 +8007,8 @@
             </div>
             <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
           </div>
-          <div class="lm-sheet-cover-row">
-            ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
-            <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
-              <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
-              <div style="font-size:10px;opacity:0.75">本地压缩存储 · 秒级加载</div>
-            </div>
-            <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
-            <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
-            ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
-          </div>
-          <div class="lm-sheet-grid">
-            <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render('peek')}</span>
-              <span>速览</span>
-            </button>
-            <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
-              <span>${isPinned ? '取消置顶' : '置顶'}</span>
-            </button>
-            <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render('rename')}</span>
-              <span>重命名</span>
-            </button>
-            <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
-              <span>JSONL</span>
-            </button>
-            <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
-              <span>TXT</span>
-            </button>
-            <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
-              <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
-              <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
-            </button>
-          </div>
+          <div class="lm-sheet-cover-row">${coverRowHtml}</div>
+          <div class="lm-sheet-grid">${gridHtml}</div>
         </div>
       `;
     }
@@ -8215,12 +8267,17 @@
         const themeList = existingAside.querySelector('.lm-theme-list');
         const patchList = existingAside.querySelector('.lm-patch-list');
         const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
+        const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
         if (scrollSwitch) {
           scrollSwitch.classList.toggle('is-on', Boolean(s.hideScrollbars));
           scrollSwitch.setAttribute('aria-checked', String(Boolean(s.hideScrollbars)));
+        }
+        if (confirmSwitch) {
+          confirmSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeSwitch));
+          confirmSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeSwitch)));
         }
         return;
       }
@@ -8243,13 +8300,22 @@
             </div>
 
             <div>
-              <div class="lm-studio-section-title">Display · 显示偏好</div>
-              <div class="lm-pref-row">
-                <div class="lm-pref-info">
-                  <span class="lm-pref-title">隐藏全局滚动条</span>
-                  <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+              <div class="lm-studio-section-title">Display · 显示与交互偏好</div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">隐藏全局滚动条</span>
+                    <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
                 </div>
-                <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">跳转聊天前二次确认</span>
+                    <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
+                </div>
               </div>
             </div>
 
@@ -8574,6 +8640,10 @@
               if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
               break;
             }
+            case 'toggle-confirm-switch': {
+              store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+              break;
+            }
             case 'refresh':
               btn.classList.add('is-spinning');
               if (e.shiftKey) {
@@ -8768,6 +8838,9 @@
               break;
             }
             case 'open-peeked':
+              if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
+                if (!host.confirm(`确定切换到聊天记录「${file}」吗？`)) break;
+              }
               close();
               await bridge.openChat(s.ctx, file);
               break;
@@ -8887,6 +8960,10 @@
               void openPeek(fileName);
               return;
             }
+          }
+
+          if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
+            if (!host.confirm(`确定切换到聊天记录「${fileName}」吗？`)) return;
           }
 
           close();

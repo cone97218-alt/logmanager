@@ -1,10 +1,11 @@
-// High-performance per-chat custom cover storage: IndexedDB + Canvas WebP compression + In-Memory ObjectURL cache
+// High-performance per-chat custom cover storage: IndexedDB + Lossless direct Blob (<=2MB) + High-Res WebP fallback + ObjectURL cache
 LM.covers = (() => {
   const { host, doc } = LM.env;
   const DB_NAME = 'st-logmanager-covers-v1';
   const STORE_NAME = 'covers';
-  const MAX_DIM = 480;
-  const QUALITY = 0.82;
+  const MAX_DIRECT_BYTES = 2 * 1024 * 1024; // <= 2MB stored 100% lossless as original Blob (preserves GIFs too)
+  const MAX_DIM = 1600;                     // Only oversized >2MB photos are gently downscaled to 1600px Retina-crisp
+  const QUALITY = 0.92;
 
   let dbPromise = null;
   const urlCache = new Map(); // key: `${entityKey}::${fileName}` -> string (ObjectURL or remote URL)
@@ -34,7 +35,12 @@ LM.covers = (() => {
     return dbPromise;
   }
 
-  async function compressImageFile(file) {
+  async function prepareImageBlob(file) {
+    // Store original image losslessly when <= 2MB or animated GIF (zero re-encoding quality loss)
+    if (file.size <= MAX_DIRECT_BYTES || file.type === 'image/gif') {
+      return file;
+    }
+
     const imgUrl = host.URL.createObjectURL(file);
     try {
       const img = await new Promise((resolve, reject) => {
@@ -52,6 +58,8 @@ LM.covers = (() => {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, w, h);
 
       const blob = await new Promise((resolve) => {
@@ -60,8 +68,9 @@ LM.covers = (() => {
           canvas.toBlob((b2) => resolve(b2), 'image/jpeg', QUALITY);
         }, 'image/webp', QUALITY);
       });
-      if (!blob) throw new Error('图片压缩失败');
-      return blob;
+      if (!blob) return file;
+      // If re-encoded blob isn't smaller than original, keep original file losslessly
+      return blob.size < file.size ? blob : file;
     } finally {
       host.URL.revokeObjectURL(imgUrl);
     }
@@ -112,7 +121,7 @@ LM.covers = (() => {
   }
 
   async function setFromFile(entityKey, fileName, file) {
-    const blob = await compressImageFile(file);
+    const blob = await prepareImageBlob(file);
     const key = makeKey(entityKey, fileName);
     const db = await openDb();
     await new Promise((resolve, reject) => {

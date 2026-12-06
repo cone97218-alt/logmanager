@@ -496,9 +496,57 @@ LM.renderer = (() => {
     const coverSrc = customCover || store.state.ctx.avatarUrl || '';
     const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
 
+    const coverRowHtml = `
+      ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
+      <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
+        <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
+        <div style="font-size:10px;opacity:0.75">原画本地存储 · 秒级加载</div>
+      </div>
+      <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
+      <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
+      ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
+    `;
+
+    const gridHtml = `
+      <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render('peek')}</span>
+        <span>速览</span>
+      </button>
+      <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
+        <span>${isPinned ? '取消置顶' : '置顶'}</span>
+      </button>
+      <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render('rename')}</span>
+        <span>重命名</span>
+      </button>
+      <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
+        <span>JSONL</span>
+      </button>
+      <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
+        <span>TXT</span>
+      </button>
+      <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
+        <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
+        <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
+      </button>
+    `;
+
+    // Update in-place when sheet is already open for the same file (zero slide-down/slide-up flash!)
+    const existingSheet = slot.querySelector('[data-lm-part="sheet"]');
+    if (existingSheet && existingSheet.dataset.sheetFile === file) {
+      const coverRow = existingSheet.querySelector('.lm-sheet-cover-row');
+      const gridEl = existingSheet.querySelector('.lm-sheet-grid');
+      if (coverRow) coverRow.innerHTML = coverRowHtml;
+      if (gridEl) gridEl.innerHTML = gridHtml;
+      return;
+    }
+
     slot.innerHTML = `
       <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
-      <div data-lm-part="sheet" role="dialog" aria-label="存档操作">
+      <div data-lm-part="sheet" data-sheet-file="${escapeHtml(file)}" role="dialog" aria-label="存档操作">
         <div class="lm-sheet-handle"></div>
         <div class="lm-sheet-header">
           <div style="min-width:0">
@@ -507,42 +555,8 @@ LM.renderer = (() => {
           </div>
           <button type="button" class="lm-icon-btn" data-action="close-sheet" aria-label="关闭">${icons.render('close')}</button>
         </div>
-        <div class="lm-sheet-cover-row">
-          ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
-          <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
-            <div style="font-weight:600;color:var(--lm-ink)">${customCover ? '已设专属封面' : '默认角色封面'}</div>
-            <div style="font-size:10px;opacity:0.75">本地压缩存储 · 秒级加载</div>
-          </div>
-          <button type="button" class="lm-icon-btn" data-action="set-cover-file" data-file="${escapeHtml(file)}" title="从相册/本地选图">${icons.render('cover')}</button>
-          <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
-          ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
-        </div>
-        <div class="lm-sheet-grid">
-          <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render('peek')}</span>
-            <span>速览</span>
-          </button>
-          <button type="button" class="lm-sheet-tile ${isPinned ? 'is-active' : ''}" data-action="sheet-pin" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render(isPinned ? 'bookmarkSolid' : 'bookmark')}</span>
-            <span>${isPinned ? '取消置顶' : '置顶'}</span>
-          </button>
-          <button type="button" class="lm-sheet-tile" data-action="sheet-rename" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render('rename')}</span>
-            <span>重命名</span>
-          </button>
-          <button type="button" class="lm-sheet-tile" data-action="sheet-export-jsonl" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render('exportJsonl')}</span>
-            <span>JSONL</span>
-          </button>
-          <button type="button" class="lm-sheet-tile" data-action="sheet-export-txt" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render('exportTxt')}</span>
-            <span>TXT</span>
-          </button>
-          <button type="button" class="lm-sheet-tile is-danger" data-action="${sheetConfirmDelete ? 'sheet-delete-confirm' : 'sheet-delete-arm'}" data-file="${escapeHtml(file)}">
-            <span class="lm-icon-medallion">${icons.render(sheetConfirmDelete ? 'check' : 'delete')}</span>
-            <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
-          </button>
-        </div>
+        <div class="lm-sheet-cover-row">${coverRowHtml}</div>
+        <div class="lm-sheet-grid">${gridHtml}</div>
       </div>
     `;
   }
@@ -801,12 +815,17 @@ LM.renderer = (() => {
       const themeList = existingAside.querySelector('.lm-theme-list');
       const patchList = existingAside.querySelector('.lm-patch-list');
       const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
+      const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
       if (scrollSwitch) {
         scrollSwitch.classList.toggle('is-on', Boolean(s.hideScrollbars));
         scrollSwitch.setAttribute('aria-checked', String(Boolean(s.hideScrollbars)));
+      }
+      if (confirmSwitch) {
+        confirmSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeSwitch));
+        confirmSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeSwitch)));
       }
       return;
     }
@@ -829,13 +848,22 @@ LM.renderer = (() => {
           </div>
 
           <div>
-            <div class="lm-studio-section-title">Display · 显示偏好</div>
-            <div class="lm-pref-row">
-              <div class="lm-pref-info">
-                <span class="lm-pref-title">隐藏全局滚动条</span>
-                <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+            <div class="lm-studio-section-title">Display · 显示与交互偏好</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">隐藏全局滚动条</span>
+                  <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
               </div>
-              <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">跳转聊天前二次确认</span>
+                  <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
+              </div>
             </div>
           </div>
 
@@ -1160,6 +1188,10 @@ LM.renderer = (() => {
             if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
             break;
           }
+          case 'toggle-confirm-switch': {
+            store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+            break;
+          }
           case 'refresh':
             btn.classList.add('is-spinning');
             if (e.shiftKey) {
@@ -1354,6 +1386,9 @@ LM.renderer = (() => {
             break;
           }
           case 'open-peeked':
+            if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
+              if (!host.confirm(`确定切换到聊天记录「${file}」吗？`)) break;
+            }
             close();
             await bridge.openChat(s.ctx, file);
             break;
@@ -1473,6 +1508,10 @@ LM.renderer = (() => {
             void openPeek(fileName);
             return;
           }
+        }
+
+        if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
+          if (!host.confirm(`确定切换到聊天记录「${fileName}」吗？`)) return;
         }
 
         close();

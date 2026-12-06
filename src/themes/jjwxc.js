@@ -41,27 +41,54 @@ LM.themes.jjwxc = {
 }
 
 #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] {
-  --lm-ink: #e5efec;
-  --lm-muted: #98aca6;
-  --lm-faint: #6c7f7a;
-  --lm-accent: #36b893;
-  --lm-jj-green: #1e7c61;
-  --lm-jj-green-deep: #36b893;
-  --lm-jj-flower: #f06a6a;
-  --lm-bg: #101715;
-  --lm-glass: #16201d;
-  --lm-drawer-bg: #141d1a;
-  --lm-card: #182320;
-  --lm-card-solid: #101715;
-  --lm-card-hover: #1e2c28;
-  --lm-recessed: #1c2824;
-  --lm-pill: rgba(54, 184, 147, 0.12);
-  --lm-pill-hover: rgba(54, 184, 147, 0.22);
-  --lm-line: #253430;
-  --lm-line-strong: rgba(54, 184, 147, 0.42);
-  --lm-solid: #36b893;
-  --lm-solid-ink: #0c1512;
-  --lm-jj-sky: linear-gradient(180deg, rgba(54, 184, 147, 0.16) 0%, rgba(16, 23, 21, 0) 100%);
+  --lm-ink: #b8bab9;
+  --lm-muted: #808482;
+  --lm-faint: #585c5a;
+  --lm-accent: #3a9b82;
+  --lm-jj-green: #141414;
+  --lm-jj-green-deep: #3a9b82;
+  --lm-jj-flower: #d9382e;
+  --lm-jj-orange: #e06a2c;
+  --lm-jj-update: #658b35;
+  --lm-jj-pink: #c96488;
+  --lm-bg: #141414;
+  --lm-glass: #1b1c1b;
+  --lm-drawer-bg: #181918;
+  --lm-card: #1b1c1b;
+  --lm-card-solid: #141414;
+  --lm-card-hover: #222423;
+  --lm-recessed: #171817;
+  --lm-pill: rgba(58, 155, 130, 0.14);
+  --lm-pill-hover: rgba(58, 155, 130, 0.24);
+  --lm-line: rgba(255, 255, 255, 0.08);
+  --lm-line-strong: #276d5b;
+  --lm-solid: #3a9b82;
+  --lm-solid-ink: #101413;
+  --lm-jj-sky: #1b1c1b;
+}
+
+#st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar {
+  border-bottom: 1px solid #245f50;
+  color: #c8cac9;
+}
+
+#st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-top-name {
+  color: #c8cac9;
+}
+
+#st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar [data-lm-part="toolbar"] {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+#st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn {
+  color: #b8bab9;
+}
+
+#st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn.is-active {
+  background: #3a9b82;
+  color: #101413;
+  border-color: #3a9b82;
 }
 
 #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="shell"] {
