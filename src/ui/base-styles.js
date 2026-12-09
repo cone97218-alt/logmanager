@@ -1624,9 +1624,9 @@ LM.baseStyles = (() => {
 #st-lm-root .lm-pick-row {
   position: relative;
   display: grid;
-  grid-template-columns: 24px 44px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   width: 100%;
   padding: 9px 10px;
   border: none;

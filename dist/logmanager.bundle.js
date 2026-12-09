@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.8.0+d5f2dff266
- * Built: 2026-12-09T10:23:28.679Z
+ * ST LogManager v1.8.1+d44b6bf261
+ * Built: 2026-12-09T10:33:39.244Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.8.0",
-    BUILD_HASH: "d5f2dff266",
-    BUILD_TIME: "2026-12-09T10:23:28.679Z",
+    VERSION: "1.8.1",
+    BUILD_HASH: "d44b6bf261",
+    BUILD_TIME: "2026-12-09T10:33:39.244Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -3300,9 +3300,9 @@
   #st-lm-root .lm-pick-row {
     position: relative;
     display: grid;
-    grid-template-columns: 24px 44px minmax(0, 1fr) auto;
+    grid-template-columns: 18px 44px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 11px;
+    gap: 8px;
     width: 100%;
     padding: 9px 10px;
     border: none;
