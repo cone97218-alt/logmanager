@@ -249,16 +249,21 @@ LM.bridge = (() => {
 
     const read = (entity) => {
       const raw = entity.raw || {};
-      if (field === 'create_date' || field === 'date_added') return parseTimestamp(raw[field]) || 0;
+      // Missing dates resolve to moment.invalid() in ST, i.e. "equal to everything"
+      if (field === 'create_date' || field === 'date_added') {
+        const ts = parseTimestamp(raw[field]);
+        return ts > 0 ? ts : NaN;
+      }
       const v = raw[field];
-      return v === undefined || v === null ? '' : v;
+      return v === undefined || v === null ? NaN : v;
     };
 
     const base = (x, y) => {
       const a = read(x);
       const b = read(y);
-      // ST: create_date is always compared newest-first
-      if (field === 'create_date') return (b || 0) - (a || 0);
+      if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+      // create_date/date_added are plain timestamps: asc = oldest first (ST's "Oldest")
+      if (field === 'create_date' || field === 'date_added') return a - b;
       if (rule === 'boolean') {
         const at = a === true || a === 'true';
         const bt = b === true || b === 'true';
@@ -270,7 +275,7 @@ LM.bridge = (() => {
         return a < b ? -1 : 1;
       }
       if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
-      return (a || 0) - (b || 0);
+      return a - b;
     };
 
     const ascending = order === 'asc';

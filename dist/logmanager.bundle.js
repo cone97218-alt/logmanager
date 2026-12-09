@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.9.1+996486a42e
- * Built: 2026-12-09T10:50:47.811Z
+ * ST LogManager v1.9.2+af03ab3a0c
+ * Built: 2026-12-09T22:43:11.534Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.9.1",
-    BUILD_HASH: "996486a42e",
-    BUILD_TIME: "2026-12-09T10:50:47.811Z",
+    VERSION: "1.9.2",
+    BUILD_HASH: "af03ab3a0c",
+    BUILD_TIME: "2026-12-09T22:43:11.534Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -745,16 +745,21 @@
 
       const read = (entity) => {
         const raw = entity.raw || {};
-        if (field === 'create_date' || field === 'date_added') return parseTimestamp(raw[field]) || 0;
+        // Missing dates resolve to moment.invalid() in ST, i.e. "equal to everything"
+        if (field === 'create_date' || field === 'date_added') {
+          const ts = parseTimestamp(raw[field]);
+          return ts > 0 ? ts : NaN;
+        }
         const v = raw[field];
-        return v === undefined || v === null ? '' : v;
+        return v === undefined || v === null ? NaN : v;
       };
 
       const base = (x, y) => {
         const a = read(x);
         const b = read(y);
-        // ST: create_date is always compared newest-first
-        if (field === 'create_date') return (b || 0) - (a || 0);
+        if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+        // create_date/date_added are plain timestamps: asc = oldest first (ST's "Oldest")
+        if (field === 'create_date' || field === 'date_added') return a - b;
         if (rule === 'boolean') {
           const at = a === true || a === 'true';
           const bt = b === true || b === 'true';
@@ -766,7 +771,7 @@
           return a < b ? -1 : 1;
         }
         if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
-        return (a || 0) - (b || 0);
+        return a - b;
       };
 
       const ascending = order === 'asc';
