@@ -746,7 +746,10 @@ LM.renderer = (() => {
           ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
           : icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
         <span class="lm-pick-main">
-          <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+          <span class="lm-pick-name-row">
+            <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+            ${entity.fav ? `<i class="lm-pick-star fa-solid fa-star" title="已收藏" aria-label="收藏"></i>` : ''}
+          </span>
           <span class="lm-pick-sub">${escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
         </span>
         ${isSession
@@ -774,7 +777,12 @@ LM.renderer = (() => {
     const activeTheme = themeEngine.getActiveTheme();
     const all = Array.isArray(s.entities) ? s.entities : [];
     const q = s.pickerQuery.trim().toLowerCase();
-    const list = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
+    const favCount = all.filter((e) => e.fav).length;
+    const list = all.filter((e) => {
+      if (s.pickerFavOnly && !e.fav) return false;
+      if (!q) return true;
+      return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
+    });
     const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
 
     // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
@@ -795,6 +803,7 @@ LM.renderer = (() => {
             <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
             <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
           </div>
+          <div class="lm-picker-chips"></div>
           <div class="lm-picker-return-slot"></div>
           <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
           <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
@@ -813,17 +822,27 @@ LM.renderer = (() => {
         </button>` : '';
     }
 
+    const chipsEl = card.querySelector('.lm-picker-chips');
+    if (chipsEl) {
+      chipsEl.innerHTML = favCount
+        ? `<button type="button" class="lm-pick-chip ${s.pickerFavOnly ? '' : 'is-active'}" data-action="picker-fav-filter" data-fav="0">全部 <b>${all.length}</b></button>
+           <button type="button" class="lm-pick-chip ${s.pickerFavOnly ? 'is-active' : ''}" data-action="picker-fav-filter" data-fav="1"><i class="fa-fw fa-solid fa-star" aria-hidden="true"></i>收藏 <b>${favCount}</b></button>`
+        : '';
+    }
+
     const listEl = card.querySelector('[data-lm-part="picker-list"]');
     if (listEl) {
       listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
         ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml, icons })
         : (list.length
           ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
-          : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : '还没有任何角色'}</span></div>`);
+          : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
     }
 
     const countEl = card.querySelector('.lm-picker-count');
-    if (countEl) countEl.textContent = `${all.length} 个角色 / 群组`;
+    if (countEl) countEl.textContent = s.pickerFavOnly
+      ? `收藏 ${favCount} · 共 ${all.length}`
+      : `${all.length} 个角色 / 群组`;
     const clearBtn = card.querySelector('.lm-picker-clear');
     if (clearBtn) clearBtn.style.display = q ? '' : 'none';
   }
@@ -837,6 +856,7 @@ LM.renderer = (() => {
       ctx,
       pickerOpen: false,
       pickerQuery: '',
+      pickerFavOnly: false,
       query: '',
       deepResults: null,
       timelineBucket: null,
@@ -1508,18 +1528,26 @@ LM.renderer = (() => {
             close();
             break;
           case 'open-picker':
-            store.update({ pickerOpen: true, pickerQuery: '', entities: bridge.listEntities() }, 'picker');
+            store.update({
+              pickerOpen: true,
+              pickerQuery: '',
+              pickerFavOnly: false,
+              entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+            }, 'picker');
             break;
           case 'close-picker':
-            store.update({ pickerOpen: false, pickerQuery: '' }, 'picker');
+            store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker');
             break;
           case 'clear-picker-query':
             store.update({ pickerQuery: '' }, 'picker');
             break;
+          case 'picker-fav-filter':
+            store.update({ pickerFavOnly: btn.dataset.fav === '1' }, 'picker');
+            break;
           case 'pick-entity': {
             const entity = (s.entities || []).find((e) => e.key === btn.dataset.key);
             if (!entity) break;
-            if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); break; }
+            if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker'); break; }
             setViewEntity(entity);
             break;
           }
@@ -1532,6 +1560,7 @@ LM.renderer = (() => {
               sessionCtx: homeCtx,
               pickerOpen: false,
               pickerQuery: '',
+              pickerFavOnly: false,
               query: '',
               deepResults: null,
               timelineBucket: null,
@@ -2085,7 +2114,7 @@ LM.renderer = (() => {
       if (e.key === 'Escape') {
         e.preventDefault();
         if (confirmResolver) { closeConfirmDialog(false); return; }
-        if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); return; }
+        if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker'); return; }
         if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
         if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
         if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }

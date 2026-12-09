@@ -135,6 +135,8 @@ LM.bridge = (() => {
         lastChat: c.chat || '',
         tags: Array.isArray(c.tags) ? c.tags.filter(Boolean).slice(0, 3) : [],
         memberCount: 0,
+        fav: c.fav === true || c.fav === 'true',
+        raw: c,
       });
     });
     const groups = Array.isArray(ctx.groups) ? ctx.groups : [];
@@ -153,6 +155,8 @@ LM.bridge = (() => {
         lastChat: g.chat_id || '',
         tags: [],
         memberCount: Array.isArray(g.members) ? g.members.length : 0,
+        fav: false,
+        raw: g,
       });
     });
     return out;
@@ -195,6 +199,64 @@ LM.bridge = (() => {
       return true;
     }
     throw new Error('当前酒馆版本不支持切换角色');
+  }
+
+  /**
+   * Mirror SillyTavern's own character ordering (power-user.js sortFunc/compareFunc),
+   * read live from ctx.powerUserSettings so changing the sort in ST immediately applies here.
+   */
+  function getSortSettings() {
+    const pu = getContext()?.powerUserSettings || {};
+    return {
+      field: pu.sort_field || 'name',
+      order: pu.sort_order || 'asc',
+      rule: pu.sort_rule || '',
+    };
+  }
+
+  function sortEntitiesLikeSt(list) {
+    const { field, order, rule } = getSortSettings();
+    const arr = [...(list || [])];
+
+    // ST reshuffles on every reprint; we shuffle on every picker open
+    if (order === 'random') {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    const read = (entity) => {
+      const raw = entity.raw || {};
+      if (field === 'create_date' || field === 'date_added') {
+        return parseTimestamp(raw[field]) || 0;
+      }
+      const v = raw[field];
+      return v === undefined || v === null ? '' : v;
+    };
+
+    const compare = (x, y) => {
+      const a = read(x);
+      const b = read(y);
+      // ST: create_date is always compared newest-first
+      if (field === 'create_date') return (b || 0) - (a || 0);
+      if (rule === 'boolean') {
+        const at = a === true || a === 'true';
+        const bt = b === true || b === 'true';
+        if (at) return 1;
+        if (bt) return -1;
+        if (a && !b) return -1;
+        if (!a && b) return 1;
+        if (a === b) return 0;
+        return a < b ? -1 : 1;
+      }
+      if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
+      return (a || 0) - (b || 0);
+    };
+
+    arr.sort((x, y) => (order === 'asc' ? compare(x, y) : compare(y, x)));
+    return arr;
   }
 
   async function ensureCharacterSelected() {
@@ -651,6 +713,8 @@ LM.bridge = (() => {
     getContext,
     getActiveContext,
     listEntities,
+    sortEntitiesLikeSt,
+    getSortSettings,
     contextForEntity,
     switchToEntity,
     ensureCharacterSelected,

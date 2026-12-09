@@ -54,6 +54,7 @@ LM.store = (() => {
     backupsQuery: '',
     pickerOpen: false,     // Cross-character switcher layer
     pickerQuery: '',
+    pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
     entities: null,        // Flat in-memory entity list (characters + groups), lazy-filled on first open
     studioOpen: false,     // Theme & Patch Studio drawer
     insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)

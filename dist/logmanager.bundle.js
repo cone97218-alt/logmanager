@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.8.1+d44b6bf261
- * Built: 2026-12-09T10:33:39.244Z
+ * ST LogManager v1.9.0+5cb3737d91
+ * Built: 2026-12-09T10:40:39.248Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.8.1",
-    BUILD_HASH: "d44b6bf261",
-    BUILD_TIME: "2026-12-09T10:33:39.244Z",
+    VERSION: "1.9.0",
+    BUILD_HASH: "5cb3737d91",
+    BUILD_TIME: "2026-12-09T10:40:39.248Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -631,6 +631,8 @@
           lastChat: c.chat || '',
           tags: Array.isArray(c.tags) ? c.tags.filter(Boolean).slice(0, 3) : [],
           memberCount: 0,
+          fav: c.fav === true || c.fav === 'true',
+          raw: c,
         });
       });
       const groups = Array.isArray(ctx.groups) ? ctx.groups : [];
@@ -649,6 +651,8 @@
           lastChat: g.chat_id || '',
           tags: [],
           memberCount: Array.isArray(g.members) ? g.members.length : 0,
+          fav: false,
+          raw: g,
         });
       });
       return out;
@@ -691,6 +695,64 @@
         return true;
       }
       throw new Error('当前酒馆版本不支持切换角色');
+    }
+
+    /**
+     * Mirror SillyTavern's own character ordering (power-user.js sortFunc/compareFunc),
+     * read live from ctx.powerUserSettings so changing the sort in ST immediately applies here.
+     */
+    function getSortSettings() {
+      const pu = getContext()?.powerUserSettings || {};
+      return {
+        field: pu.sort_field || 'name',
+        order: pu.sort_order || 'asc',
+        rule: pu.sort_rule || '',
+      };
+    }
+
+    function sortEntitiesLikeSt(list) {
+      const { field, order, rule } = getSortSettings();
+      const arr = [...(list || [])];
+
+      // ST reshuffles on every reprint; we shuffle on every picker open
+      if (order === 'random') {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      const read = (entity) => {
+        const raw = entity.raw || {};
+        if (field === 'create_date' || field === 'date_added') {
+          return parseTimestamp(raw[field]) || 0;
+        }
+        const v = raw[field];
+        return v === undefined || v === null ? '' : v;
+      };
+
+      const compare = (x, y) => {
+        const a = read(x);
+        const b = read(y);
+        // ST: create_date is always compared newest-first
+        if (field === 'create_date') return (b || 0) - (a || 0);
+        if (rule === 'boolean') {
+          const at = a === true || a === 'true';
+          const bt = b === true || b === 'true';
+          if (at) return 1;
+          if (bt) return -1;
+          if (a && !b) return -1;
+          if (!a && b) return 1;
+          if (a === b) return 0;
+          return a < b ? -1 : 1;
+        }
+        if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
+        return (a || 0) - (b || 0);
+      };
+
+      arr.sort((x, y) => (order === 'asc' ? compare(x, y) : compare(y, x)));
+      return arr;
     }
 
     async function ensureCharacterSelected() {
@@ -1147,6 +1209,8 @@
       getContext,
       getActiveContext,
       listEntities,
+      sortEntitiesLikeSt,
+      getSortSettings,
       contextForEntity,
       switchToEntity,
       ensureCharacterSelected,
@@ -1226,6 +1290,7 @@
       backupsQuery: '',
       pickerOpen: false,     // Cross-character switcher layer
       pickerQuery: '',
+      pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
       entities: null,        // Flat in-memory entity list (characters + groups), lazy-filled on first open
       studioOpen: false,     // Theme & Patch Studio drawer
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
@@ -3381,6 +3446,75 @@
     flex-direction: column;
     gap: 3px;
     min-width: 0;
+  }
+
+  #st-lm-root .lm-pick-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  #st-lm-root .lm-pick-name {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  #st-lm-root .lm-pick-star {
+    flex-shrink: 0;
+    font-size: 8px;
+    color: color-mix(in srgb, #e0b162 76%, var(--lm-ink));
+    opacity: 0.95;
+  }
+
+  /* Favourites filter — only rendered when the tavern actually has favourites */
+  #st-lm-root .lm-picker-chips {
+    display: flex;
+    gap: 6px;
+    padding: 0 16px 9px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-chips:empty {
+    display: none;
+  }
+
+  #st-lm-root .lm-pick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--lm-line);
+    background: transparent;
+    color: var(--lm-muted);
+    font-family: var(--lm-sans);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  #st-lm-root .lm-pick-chip b {
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    opacity: 0.7;
+  }
+
+  #st-lm-root .lm-pick-chip i {
+    font-size: 9px;
+  }
+
+  #st-lm-root .lm-pick-chip.is-active {
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    border-color: var(--lm-solid);
+  }
+
+  #st-lm-root .lm-pick-chip.is-active b {
+    opacity: 0.6;
   }
 
   #st-lm-root .lm-pick-name {
@@ -8106,7 +8240,7 @@
       host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
     } = LM.env;
     const { icons, store, bridge, themeEngine, hotReload } = LM;
-
+  
     const ROOT_ID = 'st-lm-root';
     const LAST_VIEW_KEY = 'last-view-v1';
     const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
@@ -8119,13 +8253,13 @@
     const darkMedia = typeof host.matchMedia === 'function'
       ? host.matchMedia('(prefers-color-scheme: dark)')
       : null;
-
+  
     function resolveEffectiveMode(pref = store.state.colorMode) {
       if (pref === 'dark') return 'dark';
       if (pref === 'light') return 'light';
       return darkMedia?.matches ? 'dark' : 'light';
     }
-
+  
     function syncColorModeAttr() {
       if (!rootEl) return;
       rootEl.dataset.lmMode = resolveEffectiveMode();
@@ -8136,7 +8270,7 @@
       size: { icon: 'sortSize', title: '排序：文件大小（点击切换）' },
       name: { icon: 'sortName', title: '排序：文件名称（点击切换）' },
     };
-
+  
     let rootEl = null;
     let fileInputEl = null;
     let coverInputEl = null;
@@ -8150,7 +8284,7 @@
     let pendingBackupDelete = null;
     let sheetConfirmDelete = false;
     let dragDepth = 0;
-
+  
     const triggerDeepSearch = debounce(async (query) => {
       const s = store.state;
       if (!s.open || !s.deepSearch || !query.trim()) {
@@ -8171,15 +8305,15 @@
         toast('error', '全文检索失败');
       }
     }, 420);
-
+  
     function ensureRoot() {
       if (rootEl && rootEl.isConnected) return rootEl;
       doc.getElementById(ROOT_ID)?.remove();
-
+  
       uiAbort?.abort();
       uiAbort = new host.AbortController();
       const { signal } = uiAbort;
-
+  
       rootEl = doc.createElement('div');
       rootEl.id = ROOT_ID;
       rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
@@ -8216,11 +8350,11 @@
       doc.body.appendChild(rootEl);
       fileInputEl = rootEl.querySelector('#st-lm-file-input');
       coverInputEl = rootEl.querySelector('#st-lm-cover-input');
-
+  
       bindEvents(signal);
       return rootEl;
     }
-
+  
     function buildToolbarHtml(s) {
       const collapsed = !s.toolbarExpanded;
       const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
@@ -8245,7 +8379,7 @@
         </div>
       `;
     }
-
+  
     function buildTimelineHtml(buckets, activeKey, variant = 'pulse') {
       if (!buckets.length) return '';
       if (variant === 'tabs') {
@@ -8272,7 +8406,7 @@
       }).join('');
       return `<div data-lm-part="timeline" aria-label="归档时间脉搏">${bars}</div>`;
     }
-
+  
     function renderHero() {
       const heroEl = rootEl.querySelector('[data-lm-part="hero"]');
       if (!heroEl) return;
@@ -8285,10 +8419,10 @@
       const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
         ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
         : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
-
+  
       rootEl.dataset.insSub = s.insSubMode || 'ins';
       syncColorModeAttr();
-
+  
       if (typeof activeTheme?.slots?.renderHero === 'function') {
         heroEl.innerHTML = activeTheme.slots.renderHero({
           ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
@@ -8305,7 +8439,7 @@
         }
         return;
       }
-
+  
       // Default Editorial Hero (Veil Atelier)
       const now = new Date();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -8314,7 +8448,7 @@
       const kickerIcon = icons.render(ctx.isGroup ? 'group' : 'character');
       const kickerText = ctx.isGroup ? `GROUP ARCHIVE · ${mm}.${dd}` : `ARCHIVE · ${mm}.${dd}`;
       const sizeParts = formatBytes(stats.totalBytes).split(' ');
-
+  
       heroEl.innerHTML = `
         <div class="lm-hero-media">
           ${coverSrc ? `<img class="lm-hero-bg" src="${escapeHtml(coverSrc)}" alt="">` : ''}
@@ -8345,7 +8479,7 @@
           ${timelineHtml}
         </div>
       `;
-
+  
       const img = heroEl.querySelector('.lm-hero-bg');
       if (img && ctx.avatarUrl && ctx.hdAvatarUrl !== ctx.avatarUrl) {
         img.onerror = () => {
@@ -8354,28 +8488,28 @@
         };
       }
     }
-
+  
     function renderControls() {
       const el = rootEl.querySelector('[data-lm-part="controls"]');
       if (!el) return;
       const s = store.state;
       const activeTheme = themeEngine.getActiveTheme();
-
+  
       // Hide controls row when Ins-Lux is showing the Editorial Stats Board
       if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
         el.style.display = 'none';
         return;
       }
       el.style.display = '';
-
+  
       const stats = store.getStats();
       const sortInfo = SORT_META[s.sort] || SORT_META.recent;
-
+  
       const existingInput = el.querySelector('.lm-search-input');
       const keepFocus = existingInput && doc.activeElement === existingInput;
       const selStart = keepFocus ? existingInput.selectionStart : null;
       const selEnd = keepFocus ? existingInput.selectionEnd : null;
-
+  
       if (typeof activeTheme?.slots?.renderControls === 'function') {
         el.innerHTML = activeTheme.slots.renderControls({
           state: s, stats, sortInfo, escapeHtml, icons,
@@ -8388,7 +8522,7 @@
           ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>` : ''}
           <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：正文搜索（点击切回标题搜索）' : '切换为正文搜索'}" aria-label="切换正文搜索">${icons.render('deepSearch')}</button>
         </div>
-
+  
         <div class="lm-controls-right">
           <div class="lm-filter-chips" role="tablist" aria-label="筛选">
             <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
@@ -8401,7 +8535,7 @@
               ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
             </button>
           </div>
-
+  
           <div class="lm-tool-group">
             <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
             <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：网格视图（点击切回列表）' : '当前：列表视图（点击切换网格）'}" aria-label="切换列表与网格视图">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
@@ -8410,7 +8544,7 @@
         </div>
       `;
       }
-
+  
       if (keepFocus) {
         const nextInput = el.querySelector('.lm-search-input');
         if (nextInput) {
@@ -8421,7 +8555,7 @@
         }
       }
     }
-
+  
     function renderCardHtml(item, idx, s) {
       // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
@@ -8432,7 +8566,7 @@
       const isConfirmDel = pendingDeleteFile === item.fileName;
       const isFocused = s.focusedIndex === idx;
       const isPeeking = s.peekFile === item.fileName;
-
+  
       const activeTheme = themeEngine.getActiveTheme();
       const customCover = LM.covers.get(s.ctx.key, item.fileName);
       const coverUrl = customCover || s.ctx.avatarUrl || '';
@@ -8443,7 +8577,7 @@
           state: s, escapeHtml, formatCompactDate, icons,
         });
       }
-
+  
       const classes = [
         isCurrent ? 'is-current' : '',
         isPinned ? 'is-pinned' : '',
@@ -8451,11 +8585,11 @@
         isEditing ? 'is-editing' : '',
         isFocused ? 'is-focused' : '',
       ].filter(Boolean).join(' ');
-
+  
       const titleHtml = isEditing
         ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
         : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
-
+  
       const desktopActions = isEditing
         ? `
           <button type="button" class="lm-icon-btn is-active" data-action="rename-save" title="保存 (Enter)">${icons.render('check')}</button>
@@ -8477,7 +8611,7 @@
             <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
             <button type="button" class="lm-icon-btn is-danger" data-action="delete" data-file="${escapeHtml(item.fileName)}" title="删除存档">${icons.render('delete')}</button>
           `;
-
+  
       return `
         <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
           <div class="lm-card-top">
@@ -8501,14 +8635,14 @@
         </article>
       `;
     }
-
+  
     function renderInsStatsBoard() {
       const s = store.state;
       const stats = store.getStats();
       const buckets = store.getTimelineBuckets();
       const sizeParts = formatBytes(stats.totalBytes).split(' ');
       const topLongest = [...s.items].sort((a, b) => b.messageCount - a.messageCount).slice(0, 5);
-
+  
       const ticksHtml = buckets.map((b) => {
         const h = Math.max(5, Math.round(5 + b.ratio * 22));
         return `
@@ -8517,9 +8651,9 @@
           </button>
         `;
       }).join('');
-
+  
       const topHtml = topLongest.map((item, i) => renderCardHtml(item, i, s)).join('');
-
+  
       return `
         <div class="lm-ins-board">
           <div class="lm-ins-board-hero">
@@ -8538,29 +8672,29 @@
         </div>
       `;
     }
-
+  
     function renderFeed() {
       const feedEl = rootEl.querySelector('[data-lm-part="feed"]');
       if (!feedEl) return;
       const s = store.state;
       const activeTheme = themeEngine.getActiveTheme();
-
+  
       if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
         feedEl.classList.remove('is-grid');
         rootEl.classList.toggle('is-split', Boolean(s.peekFile));
         feedEl.innerHTML = renderInsStatsBoard();
         return;
       }
-
+  
       const useGrid = s.layout === 'grid' && activeTheme?.supportsGrid !== false;
       feedEl.classList.toggle('is-grid', useGrid);
       rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
-
+  
       if (s.loading && !s.items.length) {
         feedEl.innerHTML = Array.from({ length: 5 }, () => '<div class="lm-skeleton"></div>').join('');
         return;
       }
-
+  
       const visible = store.getVisibleItems();
       if (!visible.length) {
         const msg = s.query
@@ -8576,9 +8710,9 @@
         `;
         return;
       }
-
+  
       feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
-
+  
       if (s.editingFile) {
         const input = feedEl.querySelector('.lm-inline-input');
         if (input) {
@@ -8587,7 +8721,7 @@
         }
       }
     }
-
+  
     function renderActionSheet() {
       const slot = rootEl.querySelector('[data-lm-part="sheet-slot"]');
       if (!slot) return;
@@ -8605,7 +8739,7 @@
       const customCover = LM.covers.get(store.state.ctx.key, file);
       const coverSrc = customCover || store.state.ctx.avatarUrl || '';
       const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
-
+  
       const coverRowHtml = `
         ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
         <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
@@ -8616,7 +8750,7 @@
         <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
         ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
       `;
-
+  
       const gridHtml = `
         <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
           <span class="lm-icon-medallion">${icons.render('peek')}</span>
@@ -8643,7 +8777,7 @@
           <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
         </button>
       `;
-
+  
       // Update in-place when sheet is already open for the same file (zero slide-down/slide-up flash!)
       const existingSheet = slot.querySelector('[data-lm-part="sheet"]');
       if (existingSheet && existingSheet.dataset.sheetFile === file) {
@@ -8653,7 +8787,7 @@
         if (gridEl) gridEl.innerHTML = gridHtml;
         return;
       }
-
+  
       slot.innerHTML = `
         <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
         <div data-lm-part="sheet" data-sheet-file="${escapeHtml(file)}" role="dialog" aria-label="存档操作">
@@ -8670,7 +8804,7 @@
         </div>
       `;
     }
-
+  
     function renderBackupsDrawer() {
       const slot = rootEl.querySelector('[data-lm-part="backups-slot"]');
       if (!slot) return;
@@ -8679,12 +8813,12 @@
         slot.innerHTML = '';
         return;
       }
-
+  
       const q = s.backupsQuery.trim().toLowerCase();
       const list = q
         ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
         : s.backups;
-
+  
       const listHtml = s.backupsLoading
         ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
         : (list.length
@@ -8712,11 +8846,11 @@
             `;
           }).join('')
           : `<div class="lm-empty">${icons.render('empty')}<span>暂无可用聊天备份</span></div>`);
-
+  
       const existingInput = slot.querySelector('.lm-backup-search');
       const keepFocus = existingInput && doc.activeElement === existingInput;
       const selPos = keepFocus ? existingInput.selectionStart : null;
-
+  
       slot.innerHTML = `
         <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
         <aside data-lm-part="backups">
@@ -8736,7 +8870,7 @@
           </div>
         </aside>
       `;
-
+  
       if (keepFocus) {
         const next = slot.querySelector('.lm-backup-search');
         if (next) {
@@ -8745,22 +8879,22 @@
         }
       }
     }
-
+  
     function renderPeek() {
       const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
       if (!slot) return;
       const s = store.state;
       const isMobile = host.innerWidth <= 720;
       const shouldShow = Boolean(s.peekFile) || (s.layout === 'split' && !isMobile);
-
+  
       if (!shouldShow) {
         slot.classList.remove('is-visible');
         slot.innerHTML = '';
         return;
       }
-
+  
       slot.classList.add('is-visible');
-
+  
       // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
       let aside = slot.querySelector('[data-lm-part="peek"]');
       if (!aside) {
@@ -8778,12 +8912,12 @@
         `;
         aside = slot.querySelector('[data-lm-part="peek"]');
       }
-
+  
       const titleEl = aside.querySelector('.lm-peek-title');
       const subEl = aside.querySelector('.lm-peek-sub');
       const actionsEl = aside.querySelector('.lm-peek-actions');
       const bodyEl = aside.querySelector('.lm-peek-body');
-
+  
       if (!s.peekFile) {
         titleEl.textContent = '剧情速览';
         titleEl.title = '剧情速览';
@@ -8797,7 +8931,7 @@
         `;
         return;
       }
-
+  
       titleEl.textContent = s.peekFile;
       titleEl.title = s.peekFile;
       const isAway = Boolean(s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
@@ -8805,13 +8939,13 @@
         ? '正在读取对话正文…'
         : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
         + (isAway ? ' · 预览，未切换' : '');
-
+  
       const primaryAction = s.peekIsBackup
         ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
         : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${isAway ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(isAway ? 'switchChar' : 'openArrow')}</button>`;
-
+  
       actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
-
+  
       const bodyHtml = s.peekLoading
         ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
         : (s.peekData?.messages?.length
@@ -8829,10 +8963,10 @@
             `;
           }).join('')
           : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
-
+  
       bodyEl.innerHTML = bodyHtml;
     }
-
+  
     function pickerRowHtml(entity, idx, s) {
       const isViewing = s.ctx?.key === entity.key;
       const isSession = s.sessionCtx?.key === entity.key;
@@ -8848,7 +8982,10 @@
             ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
             : icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
           <span class="lm-pick-main">
-            <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+            <span class="lm-pick-name-row">
+              <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+              ${entity.fav ? `<i class="lm-pick-star fa-solid fa-star" title="已收藏" aria-label="收藏"></i>` : ''}
+            </span>
             <span class="lm-pick-sub">${escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
           </span>
           ${isSession
@@ -8859,26 +8996,31 @@
         </button>
       `;
     }
-
+  
     function renderPicker() {
       const slot = rootEl?.querySelector('[data-lm-part="picker-slot"]');
       if (!slot) return;
       const s = store.state;
-
+  
       if (!s.pickerOpen) {
         slot.classList.remove('is-open');
         slot.innerHTML = '';
         return;
       }
-
+  
       slot.classList.add('is-open');
-
+  
       const activeTheme = themeEngine.getActiveTheme();
       const all = Array.isArray(s.entities) ? s.entities : [];
       const q = s.pickerQuery.trim().toLowerCase();
-      const list = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
+      const favCount = all.filter((e) => e.fav).length;
+      const list = all.filter((e) => {
+        if (s.pickerFavOnly && !e.fav) return false;
+        if (!q) return true;
+        return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
+      });
       const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
-
+  
       // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
       let card = slot.querySelector('[data-lm-part="picker"]');
       if (!card) {
@@ -8897,6 +9039,7 @@
               <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
               <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
             </div>
+            <div class="lm-picker-chips"></div>
             <div class="lm-picker-return-slot"></div>
             <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
             <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
@@ -8904,7 +9047,7 @@
         `;
         card = slot.querySelector('[data-lm-part="picker"]');
       }
-
+  
       const returnSlot = card.querySelector('.lm-picker-return-slot');
       if (returnSlot) {
         returnSlot.innerHTML = previewing ? `
@@ -8914,22 +9057,32 @@
             <span class="lm-picker-return-go">${icons.render('chevronRight')}</span>
           </button>` : '';
       }
-
+  
+      const chipsEl = card.querySelector('.lm-picker-chips');
+      if (chipsEl) {
+        chipsEl.innerHTML = favCount
+          ? `<button type="button" class="lm-pick-chip ${s.pickerFavOnly ? '' : 'is-active'}" data-action="picker-fav-filter" data-fav="0">全部 <b>${all.length}</b></button>
+             <button type="button" class="lm-pick-chip ${s.pickerFavOnly ? 'is-active' : ''}" data-action="picker-fav-filter" data-fav="1"><i class="fa-fw fa-solid fa-star" aria-hidden="true"></i>收藏 <b>${favCount}</b></button>`
+          : '';
+      }
+  
       const listEl = card.querySelector('[data-lm-part="picker-list"]');
       if (listEl) {
         listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
           ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml, icons })
           : (list.length
             ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
-            : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : '还没有任何角色'}</span></div>`);
+            : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
       }
-
+  
       const countEl = card.querySelector('.lm-picker-count');
-      if (countEl) countEl.textContent = `${all.length} 个角色 / 群组`;
+      if (countEl) countEl.textContent = s.pickerFavOnly
+        ? `收藏 ${favCount} · 共 ${all.length}`
+        : `${all.length} 个角色 / 群组`;
       const clearBtn = card.querySelector('.lm-picker-clear');
       if (clearBtn) clearBtn.style.display = q ? '' : 'none';
     }
-
+  
     /** Switch the panel to browse another entity (never touches the live session). */
     function setViewEntity(entity) {
       if (!entity) return;
@@ -8939,6 +9092,7 @@
         ctx,
         pickerOpen: false,
         pickerQuery: '',
+        pickerFavOnly: false,
         query: '',
         deepResults: null,
         timelineBucket: null,
@@ -8951,13 +9105,13 @@
       }, 'character');
       void refreshChats({ force: false, ctx });
     }
-
+  
     /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
     async function jumpToViewed(fileName) {
       const s = store.state;
       const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
       if (!entity || !fileName) return;
-
+  
       if (s.confirmBeforeCharacterSwitch) {
         const ok = await openConfirmDialog({
           title: '切换角色并加载',
@@ -8966,7 +9120,7 @@
         });
         if (!ok) return;
       }
-
+  
       try {
         await bridge.switchToEntity(entity);
         await bridge.openChat(bridge.contextForEntity(entity), fileName);
@@ -8979,7 +9133,7 @@
         toast('error', `切换失败：${err.message}`);
       }
     }
-
+  
     /**
      * Slim, theme-agnostic strip that makes the "browsing someone else" state impossible to miss.
      * Hidden entirely in normal mode, so the default UI is untouched.
@@ -9000,7 +9154,7 @@
         <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
       `;
     }
-
+  
     function renderChrome() {
       const slot = rootEl.querySelector('[data-lm-part="chrome-slot"]');
       if (!slot) return;
@@ -9016,7 +9170,7 @@
         slot.innerHTML = '';
       }
     }
-
+  
     function renderBatchDock() {
       const slot = rootEl.querySelector('[data-lm-part="batch-slot"]');
       if (!slot) return;
@@ -9036,7 +9190,7 @@
         </div>
       `;
     }
-
+  
     function renderStudio() {
       const slot = rootEl.querySelector('[data-lm-part="studio-slot"]');
       if (!slot) return;
@@ -9045,14 +9199,14 @@
         slot.innerHTML = '';
         return;
       }
-
+  
       const activeTheme = themeEngine.getActiveTheme();
       const allThemes = themeEngine.listThemes();
       const filteredThemes = studioCat === 'all'
         ? allThemes
         : allThemes.filter((t) => t.category === studioCat);
       const patches = themeEngine.listPatches();
-
+  
       const catsHtml = `
         <div class="lm-theme-cats">
           <button type="button" class="lm-theme-cat ${studioCat === 'all' ? 'is-active' : ''}" data-action="studio-cat" data-cat="all">全部 (${allThemes.length})</button>
@@ -9060,7 +9214,7 @@
           <button type="button" class="lm-theme-cat ${studioCat === 'app' ? 'is-active' : ''}" data-action="studio-cat" data-cat="app">仿 APP</button>
         </div>
       `;
-
+  
       const themesHtml = filteredThemes.map((t) => {
         const [c1, c2] = t.swatch || ['#18181b', '#71717a'];
         const isAct = activeTheme?.id === t.id;
@@ -9075,7 +9229,7 @@
           </button>
         `;
       }).join('');
-
+  
       const patchesHtml = patches.length
         ? patches.map((p) => `
           <div class="lm-patch-item">
@@ -9088,7 +9242,7 @@
           </div>
         `).join('')
         : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
-
+  
       const existingAside = slot.querySelector('[data-lm-part="studio"]');
       if (existingAside) {
         const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
@@ -9124,7 +9278,7 @@
         }
         return;
       }
-
+  
       slot.innerHTML = `
         <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
         <aside data-lm-part="studio">
@@ -9141,7 +9295,7 @@
               <div class="lm-theme-cats-wrap">${catsHtml}</div>
               <div class="lm-theme-list">${themesHtml}</div>
             </div>
-
+  
             <div>
               <div class="lm-studio-section-title">Display · 显示与交互偏好</div>
               <div style="display:flex;flex-direction:column;gap:6px">
@@ -9182,12 +9336,12 @@
                 </div>
               </div>
             </div>
-
+  
             <div>
               <div class="lm-studio-section-title">Patches · 已加载补丁</div>
               <div class="lm-patch-list">${patchesHtml}</div>
             </div>
-
+  
             <div>
               <div class="lm-studio-section-title">Add Patch · 添加远程或本地补丁</div>
               <form class="lm-patch-form" data-form="add-patch">
@@ -9216,7 +9370,7 @@
           </div>
         </aside>
       `;
-
+  
       const form = slot.querySelector('[data-form="add-patch"]');
       const srcSelect = form?.querySelector('[name="source"]');
       const urlInput = form?.querySelector('[name="url"]');
@@ -9227,11 +9381,11 @@
         codeInput.style.display = isInline ? '' : 'none';
       });
     }
-
+  
     function safeCall(fn, label) {
       try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
     }
-
+  
     function renderAll(reason = 'update') {
       if (!rootEl) return;
       if (reason === 'picker') {
@@ -9299,21 +9453,21 @@
       safeCall(renderPicker, 'picker');
       safeCall(renderSessionBanner, 'banner');
     }
-
+  
     async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
       const s = store.state;
       if (!ctx?.valid) return;
-
+  
       fetchAbort?.abort();
       fetchAbort = new host.AbortController();
-
+  
       const cached = store.getCached(ctx.key);
       if (!force && cached?.items?.length) {
         store.update({ ctx, items: cached.items, loading: false, revalidating: true, error: null }, 'cache-hit');
       } else {
         store.update({ ctx, loading: !s.items.length, revalidating: true, error: null }, 'loading');
       }
-
+  
       try {
         const fresh = await bridge.fetchChats(ctx, { signal: fetchAbort.signal });
         if (fetchAbort.signal.aborted) return;
@@ -9333,7 +9487,7 @@
         toast('error', '无法读取聊天列表');
       }
     }
-
+  
     async function loadBackups() {
       backupsAbort?.abort();
       backupsAbort = new host.AbortController();
@@ -9349,7 +9503,7 @@
         toast('error', '无法读取聊天备份列表');
       }
     }
-
+  
     async function openPeek(fileName, { isBackup = false } = {}) {
       const s = store.state;
       if (!fileName) return;
@@ -9370,12 +9524,12 @@
         store.update({ peekData: { total: 0, messages: [] }, peekLoading: false }, 'peek');
       }
     }
-
+  
     async function commitInlineRename(oldFileName, newFileName) {
       const trimmed = String(newFileName || '').trim();
       store.update({ editingFile: null }, 'rename-end');
       if (!trimmed || trimmed === oldFileName) return;
-
+  
       const s = store.state;
       try {
         const res = await bridge.renameChat(s.ctx, oldFileName, trimmed);
@@ -9397,14 +9551,14 @@
         toast('error', `重命名失败：${err.message}`);
       }
     }
-
+  
     async function executeDelete(fileName) {
       const s = store.state;
       pendingDeleteFile = null;
       sheetConfirmDelete = false;
       const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
       cardEl?.classList.add('is-removing');
-
+  
       try {
         await bridge.deleteChat(s.ctx, fileName);
         store.removePin(fileName);
@@ -9428,10 +9582,10 @@
         toast('error', `删除失败：${err.message}`);
       }
     }
-
+  
     let confirmResolver = null;
     let confirmMode = 'confirm'; // 'confirm' | 'prompt'
-
+  
     function closeConfirmDialog(accepted = false) {
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
       let result = Boolean(accepted);
@@ -9448,12 +9602,12 @@
       confirmMode = 'confirm';
       if (resolve) resolve(result);
     }
-
+  
     function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
       if (confirmResolver) closeConfirmDialog(false);
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
       if (!slot) return Promise.resolve(true);
-
+  
       return new Promise((resolve) => {
         confirmResolver = resolve;
         confirmMode = 'confirm';
@@ -9471,12 +9625,12 @@
         slot.classList.add('is-open');
       });
     }
-
+  
     function openPromptDialog({ title = '请输入', message = '', placeholder = '', defaultValue = '', confirmLabel = '确定', cancelLabel = '取消' } = {}) {
       if (confirmResolver) closeConfirmDialog(false);
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
       if (!slot) return Promise.resolve(null);
-
+  
       return new Promise((resolve) => {
         confirmResolver = resolve;
         confirmMode = 'prompt';
@@ -9503,12 +9657,12 @@
         }
       });
     }
-
+  
     async function executeBatchDelete() {
       const ctx = store.state.ctx;
       const rawFiles = [...store.state.selectedFiles];
       if (!rawFiles.length) return;
-
+  
       // Automatically exclude currently active chat to prevent ST active-chat reload bugs
       const skippedCurrent = Boolean(ctx.currentChat && rawFiles.includes(ctx.currentChat));
       const files = rawFiles.filter((f) => f !== ctx.currentChat);
@@ -9516,7 +9670,7 @@
         toast('info', '已自动回避当前正在进行的聊天，未执行删除');
         return;
       }
-
+  
       const ok = await openConfirmDialog({
         title: '批量删除存档',
         message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。${skippedCurrent ? '（已自动回避当前正在进行的聊天）' : ''}`,
@@ -9524,7 +9678,7 @@
         danger: true,
       });
       if (!ok) return;
-
+  
       let res = { succeeded: [], failed: [] };
       try {
         res = await bridge.deleteChatsBatch(ctx, files);
@@ -9533,13 +9687,13 @@
         toast('error', `批量删除失败：${err.message}`);
         return;
       }
-
+  
       const deletedSet = new Set(res.succeeded);
       for (const f of res.succeeded) {
         store.removePin(f);
         void LM.covers.remove(ctx.key, f);
       }
-
+  
       const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
       const liveCtx = bridge.getActiveContext();
       store.setCached(ctx.key, nextItems);
@@ -9551,7 +9705,7 @@
         batchMode: false,
         peekFile: deletedSet.has(store.state.peekFile) ? null : store.state.peekFile,
       }, 'batch-deleted');
-
+  
       if (res.failed.length) {
         console.warn('[LogManager:batchDelete] partial failures:', res.failed);
         toast('warning', `已删除 ${res.succeeded.length} 个，${res.failed.length} 个删除失败`);
@@ -9559,7 +9713,7 @@
         toast('success', `已批量删除 ${res.succeeded.length} 个聊天记录`);
       }
     }
-
+  
     async function executeBatchExport() {
       const files = [...store.state.selectedFiles];
       if (!files.length) return;
@@ -9572,7 +9726,7 @@
       }
       toast('success', `已导出 ${files.length} 个聊天记录`);
     }
-
+  
     async function handleImportFiles(fileList) {
       if (!fileList?.length) return;
       try {
@@ -9584,19 +9738,19 @@
         toast('error', `导入失败：${err.message}`);
       }
     }
-
+  
     function bindEvents(signal) {
       rootEl.addEventListener('click', async (e) => {
         if (e.target.matches('[data-lm-part="backdrop"]')) {
           close();
           return;
         }
-
+  
         // Auto-collapse expanded top toolbar when clicking anywhere outside the toolbar pill
         if (store.state.toolbarExpanded && !e.target.closest('[data-lm-part="toolbar"]')) {
           store.update({ toolbarExpanded: false }, 'toolbar');
         }
-
+  
         const btn = e.target.closest('[data-action]');
         if (btn && rootEl.contains(btn)) {
           e.stopPropagation();
@@ -9604,24 +9758,32 @@
           const file = btn.dataset.file;
           const backupName = btn.dataset.backup;
           const s = store.state;
-
+  
           switch (action) {
             case 'close':
               close();
               break;
             case 'open-picker':
-              store.update({ pickerOpen: true, pickerQuery: '', entities: bridge.listEntities() }, 'picker');
+              store.update({
+                pickerOpen: true,
+                pickerQuery: '',
+                pickerFavOnly: false,
+                entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+              }, 'picker');
               break;
             case 'close-picker':
-              store.update({ pickerOpen: false, pickerQuery: '' }, 'picker');
+              store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker');
               break;
             case 'clear-picker-query':
               store.update({ pickerQuery: '' }, 'picker');
               break;
+            case 'picker-fav-filter':
+              store.update({ pickerFavOnly: btn.dataset.fav === '1' }, 'picker');
+              break;
             case 'pick-entity': {
               const entity = (s.entities || []).find((e) => e.key === btn.dataset.key);
               if (!entity) break;
-              if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); break; }
+              if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker'); break; }
               setViewEntity(entity);
               break;
             }
@@ -9634,6 +9796,7 @@
                 sessionCtx: homeCtx,
                 pickerOpen: false,
                 pickerQuery: '',
+                pickerFavOnly: false,
                 query: '',
                 deepResults: null,
                 timelineBucket: null,
@@ -10027,20 +10190,20 @@
           }
           return;
         }
-
+  
         const card = e.target.closest('[data-lm-part="card"]');
         if (card && rootEl.contains(card)) {
           if (e.target.closest('.lm-inline-input')) return;
           const fileName = card.dataset.file;
           const s = store.state;
           if (s.editingFile === fileName) return;
-
+  
           // Previewing another character: a tap only peeks, it never hijacks the live session
           if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
             void openPeek(fileName);
             return;
           }
-
+  
           if (s.batchMode) {
             const nextSet = new Set(s.selectedFiles);
             if (nextSet.has(fileName)) nextSet.delete(fileName);
@@ -10048,7 +10211,7 @@
             store.update({ selectedFiles: nextSet }, 'batch');
             return;
           }
-
+  
           if (s.layout === 'split') {
             if (s.peekFile !== fileName) {
               void openPeek(fileName);
@@ -10060,7 +10223,7 @@
               return;
             }
           }
-
+  
           if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
             const ok = await openConfirmDialog({
               title: '切换聊天记录',
@@ -10069,12 +10232,12 @@
             });
             if (!ok) return;
           }
-
+  
           close();
           await bridge.openChat(s.ctx, fileName);
         }
       }, { signal });
-
+  
       rootEl.addEventListener('dblclick', (e) => {
         const title = e.target.closest('.lm-card-title');
         if (!title) return;
@@ -10083,7 +10246,7 @@
         e.stopPropagation();
         store.update({ editingFile: card.dataset.file }, 'rename-start');
       }, { signal });
-
+  
       rootEl.addEventListener('input', (e) => {
         if (e.target.classList.contains('lm-search-input')) {
           const val = e.target.value;
@@ -10095,7 +10258,7 @@
           store.update({ pickerQuery: e.target.value }, 'picker');
         }
       }, { signal });
-
+  
       rootEl.addEventListener('submit', async (e) => {
         const form = e.target.closest('[data-form="add-patch"]');
         if (!form) return;
@@ -10116,7 +10279,7 @@
         toast('success', '补丁已添加并实时生效');
         renderStudio();
       }, { signal });
-
+  
       rootEl.addEventListener('keydown', (e) => {
         if (e.target.classList.contains('lm-inline-input')) {
           if (e.key === 'Enter') {
@@ -10130,13 +10293,13 @@
           }
         }
       }, { signal });
-
+  
       fileInputEl.addEventListener('change', (e) => {
         const files = e.target.files;
         if (files?.length) void handleImportFiles(files);
         fileInputEl.value = '';
       }, { signal });
-
+  
       coverInputEl.addEventListener('change', async (e) => {
         const imgFile = e.target.files?.[0];
         coverInputEl.value = '';
@@ -10153,7 +10316,7 @@
           toast('error', `设置封面失败：${err.message}`);
         }
       }, { signal });
-
+  
       rootEl.addEventListener('dragenter', (e) => {
         e.preventDefault();
         dragDepth++;
@@ -10172,22 +10335,22 @@
         const files = e.dataTransfer?.files;
         if (files?.length) void handleImportFiles(files);
       }, { signal });
-
+  
       if (darkMedia && typeof darkMedia.addEventListener === 'function') {
         darkMedia.addEventListener('change', () => {
           if (store.state.colorMode === 'auto') syncColorModeAttr();
         }, { signal });
       }
-
+  
       doc.addEventListener('keydown', (e) => {
         const s = store.state;
         if (!s.open) return;
-
+  
         const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
         if (e.key === 'Escape') {
           e.preventDefault();
           if (confirmResolver) { closeConfirmDialog(false); return; }
-          if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); return; }
+          if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker'); return; }
           if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
           if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
           if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }
@@ -10198,18 +10361,18 @@
           close();
           return;
         }
-
+  
         if (inInput) return;
-
+  
         if (e.key === '/') {
           e.preventDefault();
           rootEl.querySelector('.lm-search-input')?.focus();
           return;
         }
-
+  
         const visible = store.getVisibleItems();
         if (!visible.length) return;
-
+  
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           const next = Math.min(visible.length - 1, s.focusedIndex + 1);
@@ -10240,21 +10403,21 @@
         }
       }, { signal });
     }
-
+  
     async function open() {
       const sessionCtx = await bridge.ensureCharacterSelected();
       if (!sessionCtx.valid) {
         toast('warning', '请先选择一个角色或群组');
         return;
       }
-
+  
       ensureRoot();
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;
-
+  
       const entities = bridge.listEntities();
-
+  
       // What should the panel display on open: the remembered browse target, or the live session?
       let viewCtx = sessionCtx;
       if (store.state.rememberBrowsed) {
@@ -10264,7 +10427,7 @@
           if (entity) viewCtx = bridge.contextForEntity(entity);
         }
       }
-
+  
       store.update({
         open: true,
         sessionCtx,
@@ -10282,21 +10445,21 @@
         selectedFiles: new Set(),
         focusedIndex: -1,
       }, 'open');
-
+  
       // Force layout reflow and reliably activate visibility (avoids mobile WebView rAF throttling)
       void rootEl.offsetWidth;
       rootEl.classList.add('is-open');
-
+  
       void LM.covers.preloadForEntity(viewCtx.key).then(() => {
         if (store.state.open) renderFeed();
       });
       void refreshChats({ force: false, ctx: viewCtx });
     }
-
+  
     function close() {
       if (!store.state.open) return;
       const s = store.state;
-
+  
       // Persist (or clear) the browsed entity for the next open
       if (s.rememberBrowsed) {
         if (s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
@@ -10305,7 +10468,7 @@
           LM.env.storage.remove(LAST_VIEW_KEY);
         }
       }
-
+  
       fetchAbort?.abort();
       deepAbort?.abort();
       backupsAbort?.abort();
@@ -10325,13 +10488,13 @@
         selectedFiles: new Set(),
       }, 'close');
     }
-
+  
     const unsubStore = store.subscribe((_, reason) => {
       if (store.state.open || reason === 'open') {
         renderAll(reason);
       }
     });
-
+  
     function destroy() {
       unsubStore();
       fetchAbort?.abort();
@@ -10343,7 +10506,7 @@
       rootEl = null;
       fileInputEl = null;
     }
-
+  
     return {
       open,
       close,

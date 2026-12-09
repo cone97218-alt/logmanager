@@ -1707,6 +1707,75 @@ LM.baseStyles = (() => {
   min-width: 0;
 }
 
+#st-lm-root .lm-pick-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+#st-lm-root .lm-pick-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+#st-lm-root .lm-pick-star {
+  flex-shrink: 0;
+  font-size: 8px;
+  color: color-mix(in srgb, #e0b162 76%, var(--lm-ink));
+  opacity: 0.95;
+}
+
+/* Favourites filter — only rendered when the tavern actually has favourites */
+#st-lm-root .lm-picker-chips {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px 9px;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-picker-chips:empty {
+  display: none;
+}
+
+#st-lm-root .lm-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-line);
+  background: transparent;
+  color: var(--lm-muted);
+  font-family: var(--lm-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+#st-lm-root .lm-pick-chip b {
+  font-family: var(--lm-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+#st-lm-root .lm-pick-chip i {
+  font-size: 9px;
+}
+
+#st-lm-root .lm-pick-chip.is-active {
+  background: var(--lm-solid);
+  color: var(--lm-solid-ink);
+  border-color: var(--lm-solid);
+}
+
+#st-lm-root .lm-pick-chip.is-active b {
+  opacity: 0.6;
+}
+
 #st-lm-root .lm-pick-name {
   font-family: var(--lm-serif);
   font-size: 15.5px;
