@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.7.4+0edc7c0c48
- * Built: 2026-12-06T19:37:12.294Z
+ * ST LogManager v1.8.0+d5f2dff266
+ * Built: 2026-12-09T10:23:28.679Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.7.4",
-    BUILD_HASH: "0edc7c0c48",
-    BUILD_TIME: "2026-12-06T19:37:12.294Z",
+    VERSION: "1.8.0",
+    BUILD_HASH: "d5f2dff266",
+    BUILD_TIME: "2026-12-09T10:23:28.679Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -425,6 +425,7 @@
       hotReload: 'fa-solid fa-bolt',
       close: 'fa-solid fa-xmark',
       more: 'fa-solid fa-ellipsis',
+      switchChar: 'fa-regular fa-address-card',
 
       // Search & filter
       search: 'fa-solid fa-magnifying-glass',
@@ -594,6 +595,102 @@
         name: char.name || 'Character',
         currentChat: char.chat || '',
       };
+    }
+
+    /**
+     * Flat list of every character / group in the tavern, for the cross-entity switcher.
+     * Pure in-memory read (ctx.characters / ctx.groups) — zero network, zero disk scan.
+     */
+    function listEntities() {
+      const ctx = getContext();
+      if (!ctx) return [];
+      const out = [];
+      const chars = Array.isArray(ctx.characters) ? ctx.characters : [];
+      chars.forEach((c, idx) => {
+        if (!c) return;
+        const avatarId = c.avatar || '';
+        const thumb = typeof ctx.getThumbnailUrl === 'function'
+          ? ctx.getThumbnailUrl('avatar', avatarId)
+          : (avatarId ? `/thumbnail?type=avatar&file=${encodeURIComponent(avatarId)}` : '');
+        let hd = '';
+        try {
+          hd = globalThis.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+            || host.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+            || '';
+        } catch {}
+        if (!hd && avatarId) hd = `/characters/${encodeURIComponent(avatarId)}`;
+        out.push({
+          key: `char:${avatarId || idx}`,
+          kind: 'char',
+          charIndex: idx,
+          avatarId,
+          groupId: null,
+          name: c.name || 'Character',
+          avatarUrl: thumb || hd,
+          hdAvatarUrl: hd || thumb,
+          lastChat: c.chat || '',
+          tags: Array.isArray(c.tags) ? c.tags.filter(Boolean).slice(0, 3) : [],
+          memberCount: 0,
+        });
+      });
+      const groups = Array.isArray(ctx.groups) ? ctx.groups : [];
+      groups.forEach((g) => {
+        if (!g || g.id === undefined || g.id === null) return;
+        const url = g.avatar_url || '';
+        out.push({
+          key: `group:${g.id}`,
+          kind: 'group',
+          charIndex: null,
+          avatarId: null,
+          groupId: g.id,
+          name: g.name || 'Group',
+          avatarUrl: url,
+          hdAvatarUrl: url,
+          lastChat: g.chat_id || '',
+          tags: [],
+          memberCount: Array.isArray(g.members) ? g.members.length : 0,
+        });
+      });
+      return out;
+    }
+
+    /** Build an activeCtx-shaped object for an entity without touching the live session. */
+    function contextForEntity(entity) {
+      if (!entity) return { valid: false };
+      return {
+        valid: true,
+        isGroup: entity.kind === 'group',
+        key: entity.key,
+        groupId: entity.groupId,
+        group: null,
+        characterId: entity.charIndex,
+        avatarId: entity.avatarId,
+        avatarUrl: entity.avatarUrl,
+        hdAvatarUrl: entity.hdAvatarUrl,
+        name: entity.name,
+        currentChat: entity.lastChat || '',
+      };
+    }
+
+    /** Make `entity` the live SillyTavern character (does NOT open any chat file). */
+    async function switchToEntity(entity) {
+      if (!entity) return false;
+      if (entity.kind === 'group') {
+        await openChat(contextForEntity(entity), entity.lastChat || '');
+        return true;
+      }
+      const ctx = getContext();
+      if (!ctx?.characters) throw new Error('无法读取角色列表');
+      const [app] = await getModules();
+      if (typeof app?.selectCharacterById === 'function') {
+        await app.selectCharacterById(entity.charIndex, { switchMenu: false });
+        return true;
+      }
+      if (typeof ctx.selectCharacterById === 'function') {
+        await ctx.selectCharacterById(entity.charIndex, { switchMenu: false });
+        return true;
+      }
+      throw new Error('当前酒馆版本不支持切换角色');
     }
 
     async function ensureCharacterSelected() {
@@ -1049,6 +1146,9 @@
     return {
       getContext,
       getActiveContext,
+      listEntities,
+      contextForEntity,
+      switchToEntity,
       ensureCharacterSelected,
       fetchChats,
       openChat,
@@ -1094,7 +1194,8 @@
     const savedPrefs = storage.get(PREFS_STORAGE_KEY, {}) || {};
     const state = {
       open: false,
-      ctx: { valid: false },
+      ctx: { valid: false },          // The entity currently DISPLAYED (may be another character)
+      sessionCtx: { valid: false },   // The live SillyTavern session (only changes on an explicit jump)
       items: [],             // Full list for current character/group
       deepResults: null,     // Non-null when deep full-text search returned server results
       loading: false,
@@ -1123,6 +1224,9 @@
       backups: [],
       backupsLoading: false,
       backupsQuery: '',
+      pickerOpen: false,     // Cross-character switcher layer
+      pickerQuery: '',
+      entities: null,        // Flat in-memory entity list (characters + groups), lazy-filled on first open
       studioOpen: false,     // Theme & Patch Studio drawer
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
       insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
@@ -1130,6 +1234,10 @@
       hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
       confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
       confirmBeforeNewChat: Boolean(savedPrefs.confirmBeforeNewChat),
+      confirmBeforeCharacterSwitch: typeof savedPrefs.confirmBeforeCharacterSwitch === 'boolean'
+        ? savedPrefs.confirmBeforeCharacterSwitch
+        : true,
+      rememberBrowsed: Boolean(savedPrefs.rememberBrowsed),
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1158,6 +1266,8 @@
         hideScrollbars: state.hideScrollbars,
         confirmBeforeSwitch: state.confirmBeforeSwitch,
         confirmBeforeNewChat: state.confirmBeforeNewChat,
+        confirmBeforeCharacterSwitch: state.confirmBeforeCharacterSwitch,
+        rememberBrowsed: state.rememberBrowsed,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1377,6 +1487,8 @@
         'hideScrollbars' in patch ||
         'confirmBeforeSwitch' in patch ||
         'confirmBeforeNewChat' in patch ||
+        'confirmBeforeCharacterSwitch' in patch ||
+        'rememberBrowsed' in patch ||
         'toolbarExpanded' in patch
       ) {
         persistPrefs();
@@ -2980,6 +3092,390 @@
   #st-lm-root .lm-confirm-pill .lm-confirm-yes {
     background: var(--lm-danger);
     color: #fff;
+  }
+
+  /* ── "Browsing someone else" session banner (hidden unless previewing) ── */
+  #st-lm-root [data-lm-part="session-banner"] {
+    display: none;
+  }
+
+  #st-lm-root [data-lm-part="session-banner"].is-on {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--lm-accent) 9%, var(--lm-recessed));
+    border-bottom: 1px solid var(--lm-line);
+    animation: lmFadeIn 0.18s ease;
+  }
+
+  #st-lm-root .lm-sb-eye {
+    color: var(--lm-accent);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-sb-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root .lm-sb-text b {
+    color: var(--lm-ink);
+    font-weight: 600;
+  }
+
+  #st-lm-root .lm-sb-back {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--lm-line-strong);
+    background: transparent;
+    color: var(--lm-ink);
+    font-family: var(--lm-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-sb-back:active {
+    background: var(--lm-pill-hover);
+  }
+
+  /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */
+  #st-lm-root [data-lm-part="picker-slot"] {
+    position: absolute;
+    inset: 0;
+    z-index: 55;
+    display: none;
+  }
+
+  #st-lm-root [data-lm-part="picker-slot"].is-open {
+    display: block;
+  }
+
+  #st-lm-root .lm-picker-scrim {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--lm-ink) 12%, transparent);
+    animation: lmFadeIn 0.16s ease;
+  }
+
+  #st-lm-root [data-lm-part="picker"] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    /* Double-stacked tint: a full-page layer must be truly opaque, never a see-through ghost */
+    background: var(--lm-card-solid);
+    background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
+    border-radius: inherit;
+    overflow: hidden;
+    animation: lmPickerIn 0.2s var(--lm-ease);
+  }
+
+  #st-lm-root .lm-picker-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 16px 10px;
+  }
+
+  #st-lm-root .lm-picker-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  #st-lm-root .lm-picker-eyebrow {
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--lm-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #st-lm-root .lm-picker-title {
+    font-family: var(--lm-serif);
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--lm-ink);
+    line-height: 1.2;
+  }
+
+  #st-lm-root .lm-picker-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 16px 10px;
+    padding: 0 12px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    color: var(--lm-faint);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-family: var(--lm-sans);
+    font-size: 13px;
+    color: var(--lm-ink);
+  }
+
+  #st-lm-root .lm-picker-input::placeholder {
+    color: var(--lm-faint);
+  }
+
+  #st-lm-root .lm-picker-return {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: calc(100% - 32px);
+    margin: 0 16px 8px;
+    padding: 7px 10px;
+    border-radius: 12px;
+    border: 1px dashed var(--lm-line-strong);
+    background: transparent;
+    color: var(--lm-ink);
+    text-align: left;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-return:active {
+    background: var(--lm-recessed);
+  }
+
+  #st-lm-root .lm-picker-return-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--lm-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-picker-return-go {
+    color: var(--lm-faint);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 8px 8px;
+  }
+
+  #st-lm-root .lm-pick-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 24px 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 9px 10px;
+    border: none;
+    border-bottom: 1px solid var(--lm-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--lm-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+
+  #st-lm-root .lm-pick-row:last-of-type {
+    border-bottom: none;
+  }
+
+  #st-lm-root .lm-pick-row:active,
+  #st-lm-root .lm-pick-row:hover {
+    background: var(--lm-card-hover);
+  }
+
+  #st-lm-root .lm-pick-row.is-viewing {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--lm-accent) 10%, transparent), transparent 72%);
+  }
+
+  #st-lm-root .lm-pick-row.is-viewing::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--lm-ink);
+  }
+
+  #st-lm-root .lm-pick-idx {
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--lm-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #st-lm-root .lm-pick-portrait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 58px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    border: 1px solid var(--lm-line);
+    color: var(--lm-faint);
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-pick-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 22%;
+    display: block;
+  }
+
+  #st-lm-root .lm-pick-portrait.is-tiny {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+  }
+
+  #st-lm-root .lm-pick-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  #st-lm-root .lm-pick-name {
+    font-family: var(--lm-serif);
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-pick-sub {
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+    color: var(--lm-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #st-lm-root .lm-pick-badge {
+    font-family: var(--lm-mono);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: var(--lm-solid);
+    color: var(--lm-solid-ink);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-pick-badge.is-soft {
+    background: transparent;
+    border: 1px solid var(--lm-line-strong);
+    color: var(--lm-muted);
+  }
+
+  #st-lm-root .lm-pick-go {
+    color: var(--lm-faint);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 46px 20px;
+    color: var(--lm-faint);
+    font-size: 12px;
+  }
+
+  #st-lm-root .lm-picker-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px 12px;
+    border-top: 1px solid var(--lm-line);
+    font-family: var(--lm-mono);
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    color: var(--lm-faint);
+    flex-shrink: 0;
+  }
+
+  #st-lm-root .lm-picker-tip {
+    text-align: right;
+    opacity: 0.85;
+  }
+
+  /* Away-from-home indicator on the always-visible toolbar switch */
+  #st-lm-root .lm-char-switch.is-previewing {
+    border-color: color-mix(in srgb, var(--lm-accent) 46%, var(--lm-line-strong));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lm-accent) 16%, transparent);
+  }
+
+  #st-lm-root .lm-char-switch.is-previewing img {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+  }
+
+  @keyframes lmPickerIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.992); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   /* Themed In-App Confirmation Modal (replaces native window.confirm) */
@@ -7612,6 +8108,7 @@
     const { icons, store, bridge, themeEngine, hotReload } = LM;
 
     const ROOT_ID = 'st-lm-root';
+    const LAST_VIEW_KEY = 'last-view-v1';
     const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
     const COLOR_MODE_ORDER = ['auto', 'light', 'dark'];
     const COLOR_MODE_META = {
@@ -7693,6 +8190,7 @@
         <div data-lm-part="backdrop"></div>
         <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
           <div data-lm-part="hero"></div>
+          <div data-lm-part="session-banner"></div>
           <div data-lm-part="controls"></div>
           <div data-lm-part="workspace">
             <div data-lm-part="feed-scroll">
@@ -7706,6 +8204,7 @@
           <div data-lm-part="backups-slot"></div>
           <div data-lm-part="studio-slot"></div>
           <div data-lm-part="confirm-slot"></div>
+          <div data-lm-part="picker-slot"></div>
           <div data-lm-part="dropzone">
             ${icons.render('uploadCloud')}
             <span>松开以导入聊天文件</span>
@@ -7725,9 +8224,12 @@
     function buildToolbarHtml(s) {
       const collapsed = !s.toolbarExpanded;
       const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
+      // Cross-entity browsing: the switch button doubles as a "you are away from home" indicator
+      const previewing = Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
       return `
         <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
           <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" class="lm-icon-btn lm-char-switch ${previewing ? 'is-previewing' : ''}" data-action="open-picker" title="${previewing ? `正在预览「${escapeHtml(s.ctx.name || '')}」· 点击切换角色` : '切换角色 / 群组'}" aria-label="切换角色 / 群组">${previewing && s.ctx.avatarUrl ? `<img src="${escapeHtml(s.ctx.avatarUrl)}" alt="" aria-hidden="true">` : icons.render('switchChar')}</button>
           <div class="lm-tool-extras">
             <div class="lm-tool-extras-inner">
               <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
@@ -7921,7 +8423,9 @@
     }
 
     function renderCardHtml(item, idx, s) {
-      const isCurrent = s.ctx.currentChat === item.fileName;
+      // "Current chat" only means something for the entity you are actually chatting in
+      const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
+      const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
       const isPinned = store.isPinned(item.fileName);
       const isSelected = s.selectedFiles.has(item.fileName);
       const isEditing = s.editingFile === item.fileName;
@@ -8296,13 +8800,15 @@
 
       titleEl.textContent = s.peekFile;
       titleEl.title = s.peekFile;
-      subEl.textContent = s.peekLoading
+      const isAway = Boolean(s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+      subEl.textContent = (s.peekLoading
         ? '正在读取对话正文…'
-        : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : '');
+        : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
+        + (isAway ? ' · 预览，未切换' : '');
 
       const primaryAction = s.peekIsBackup
         ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
-        : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>`;
+        : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${isAway ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(isAway ? 'switchChar' : 'openArrow')}</button>`;
 
       actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
 
@@ -8325,6 +8831,174 @@
           : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
 
       bodyEl.innerHTML = bodyHtml;
+    }
+
+    function pickerRowHtml(entity, idx, s) {
+      const isViewing = s.ctx?.key === entity.key;
+      const isSession = s.sessionCtx?.key === entity.key;
+      const meta = [];
+      if (entity.kind === 'group') meta.push(`${entity.memberCount || 0} 位成员`);
+      else if (entity.tags?.length) meta.push(entity.tags.slice(0, 2).join(' · '));
+      if (entity.lastChat) meta.push(`最近 · ${entity.lastChat}`);
+      return `
+        <button type="button" class="lm-pick-row ${isViewing ? 'is-viewing' : ''} ${isSession ? 'is-session' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(entity.key)}" role="option" aria-selected="${isViewing}">
+          <span class="lm-pick-idx">${String(idx + 1).padStart(2, '0')}</span>
+          <span class="lm-pick-portrait">${entity.avatarUrl
+            ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="lm-pick-main">
+            <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+            <span class="lm-pick-sub">${escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
+          </span>
+          ${isSession
+            ? `<span class="lm-pick-badge">当前</span>`
+            : isViewing
+              ? `<span class="lm-pick-badge is-soft">浏览中</span>`
+              : `<span class="lm-pick-go">${icons.render('chevronRight')}</span>`}
+        </button>
+      `;
+    }
+
+    function renderPicker() {
+      const slot = rootEl?.querySelector('[data-lm-part="picker-slot"]');
+      if (!slot) return;
+      const s = store.state;
+
+      if (!s.pickerOpen) {
+        slot.classList.remove('is-open');
+        slot.innerHTML = '';
+        return;
+      }
+
+      slot.classList.add('is-open');
+
+      const activeTheme = themeEngine.getActiveTheme();
+      const all = Array.isArray(s.entities) ? s.entities : [];
+      const q = s.pickerQuery.trim().toLowerCase();
+      const list = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
+      const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+
+      // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
+      let card = slot.querySelector('[data-lm-part="picker"]');
+      if (!card) {
+        slot.innerHTML = `
+          <div class="lm-picker-scrim" data-action="close-picker"></div>
+          <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="切换角色">
+            <div class="lm-picker-head">
+              <div class="lm-picker-heading">
+                <span class="lm-picker-eyebrow">SELECT PORTRAIT · 档案目录</span>
+                <span class="lm-picker-title">切换角色</span>
+              </div>
+              <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${icons.render('close')}</button>
+            </div>
+            <div class="lm-picker-search">
+              ${icons.render('search')}
+              <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
+              <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
+            </div>
+            <div class="lm-picker-return-slot"></div>
+            <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
+            <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
+          </div>
+        `;
+        card = slot.querySelector('[data-lm-part="picker"]');
+      }
+
+      const returnSlot = card.querySelector('.lm-picker-return-slot');
+      if (returnSlot) {
+        returnSlot.innerHTML = previewing ? `
+          <button type="button" class="lm-picker-return" data-action="back-to-session">
+            <span class="lm-pick-portrait is-tiny">${s.sessionCtx.avatarUrl ? `<img src="${escapeHtml(s.sessionCtx.avatarUrl)}" alt="">` : ''}</span>
+            <span class="lm-picker-return-text">正在预览「${escapeHtml(s.ctx.name || '')}」· 回到「${escapeHtml(s.sessionCtx.name || '')}」</span>
+            <span class="lm-picker-return-go">${icons.render('chevronRight')}</span>
+          </button>` : '';
+      }
+
+      const listEl = card.querySelector('[data-lm-part="picker-list"]');
+      if (listEl) {
+        listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
+          ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml, icons })
+          : (list.length
+            ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
+            : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : '还没有任何角色'}</span></div>`);
+      }
+
+      const countEl = card.querySelector('.lm-picker-count');
+      if (countEl) countEl.textContent = `${all.length} 个角色 / 群组`;
+      const clearBtn = card.querySelector('.lm-picker-clear');
+      if (clearBtn) clearBtn.style.display = q ? '' : 'none';
+    }
+
+    /** Switch the panel to browse another entity (never touches the live session). */
+    function setViewEntity(entity) {
+      if (!entity) return;
+      const ctx = bridge.contextForEntity(entity);
+      if (!ctx.valid) return;
+      store.update({
+        ctx,
+        pickerOpen: false,
+        pickerQuery: '',
+        query: '',
+        deepResults: null,
+        timelineBucket: null,
+        filter: 'all',
+        selectedFiles: new Set(),
+        batchMode: false,
+        peekFile: null,
+        peekData: null,
+        editingFile: null,
+      }, 'character');
+      void refreshChats({ force: false, ctx });
+    }
+
+    /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
+    async function jumpToViewed(fileName) {
+      const s = store.state;
+      const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
+      if (!entity || !fileName) return;
+
+      if (s.confirmBeforeCharacterSwitch) {
+        const ok = await openConfirmDialog({
+          title: '切换角色并加载',
+          message: `将切换到「${entity.name}」并打开「${fileName}」。当前对话会先由酒馆保存。`,
+          confirmLabel: '切换并加载',
+        });
+        if (!ok) return;
+      }
+
+      try {
+        await bridge.switchToEntity(entity);
+        await bridge.openChat(bridge.contextForEntity(entity), fileName);
+        close();
+        const live = bridge.getActiveContext();
+        if (live.valid) store.update({ sessionCtx: live }, 'session');
+        toast('success', `已切换到「${entity.name}」`);
+      } catch (err) {
+        console.error('[LogManager:jump]', err);
+        toast('error', `切换失败：${err.message}`);
+      }
+    }
+
+    /**
+     * Slim, theme-agnostic strip that makes the "browsing someone else" state impossible to miss.
+     * Hidden entirely in normal mode, so the default UI is untouched.
+     */
+    function renderSessionBanner() {
+      const el = rootEl?.querySelector('[data-lm-part="session-banner"]');
+      if (!el) return;
+      const s = store.state;
+      const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+      el.classList.toggle('is-on', previewing);
+      if (!previewing) {
+        el.innerHTML = '';
+        return;
+      }
+      el.innerHTML = `
+        <span class="lm-sb-eye">${icons.render('peek')}</span>
+        <span class="lm-sb-text">正在预览 <b>${escapeHtml(s.ctx.name || '')}</b> 的存档 · 尚未切换</span>
+        <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
+      `;
     }
 
     function renderChrome() {
@@ -8423,6 +9097,8 @@
         const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
         const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
         const confirmNewSwitch = existingAside.querySelector('[data-action="toggle-confirm-new-chat"]');
+        const confirmCharSwitch = existingAside.querySelector('[data-action="toggle-confirm-char-switch"]');
+        const rememberSwitch = existingAside.querySelector('[data-action="toggle-remember-browsed"]');
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
@@ -8437,6 +9113,14 @@
         if (confirmNewSwitch) {
           confirmNewSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeNewChat));
           confirmNewSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeNewChat)));
+        }
+        if (confirmCharSwitch) {
+          confirmCharSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeCharacterSwitch));
+          confirmCharSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeCharacterSwitch)));
+        }
+        if (rememberSwitch) {
+          rememberSwitch.classList.toggle('is-on', Boolean(s.rememberBrowsed));
+          rememberSwitch.setAttribute('aria-checked', String(Boolean(s.rememberBrowsed)));
         }
         return;
       }
@@ -8481,6 +9165,20 @@
                     <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
                   </div>
                   <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">切换角色前二次确认</span>
+                    <span class="lm-pref-desc">跨角色跳转会切换当前角色并加载对方存档，操作前先弹窗确认</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeCharacterSwitch)}" class="lm-switch ${s.confirmBeforeCharacterSwitch ? 'is-on' : ''}" data-action="toggle-confirm-char-switch" title="切换角色二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">记住上次浏览的角色</span>
+                    <span class="lm-pref-desc">关闭面板时若正在预览其他角色，下次打开回到该角色；关闭此选项则始终回到当前聊天角色</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.rememberBrowsed)}" class="lm-switch ${s.rememberBrowsed ? 'is-on' : ''}" data-action="toggle-remember-browsed" title="记住上次浏览的角色"></button>
                 </div>
               </div>
             </div>
@@ -8536,6 +9234,21 @@
 
     function renderAll(reason = 'update') {
       if (!rootEl) return;
+      if (reason === 'picker') {
+        safeCall(renderPicker, 'picker');
+        return;
+      }
+      if (reason === 'character' || reason === 'session') {
+        safeCall(renderHero, 'hero');
+        safeCall(renderControls, 'controls');
+        safeCall(renderFeed, 'feed');
+        safeCall(renderPeek, 'peek');
+        safeCall(renderChrome, 'chrome');
+        safeCall(renderBatchDock, 'batch');
+        safeCall(renderPicker, 'picker');
+        safeCall(renderSessionBanner, 'banner');
+        return;
+      }
       if (reason === 'deep' || reason === 'search') {
         safeCall(renderFeed, 'feed');
         safeCall(renderControls, 'controls');
@@ -8583,12 +9296,13 @@
       safeCall(renderActionSheet, 'sheet');
       safeCall(renderBackupsDrawer, 'backups');
       safeCall(renderStudio, 'studio');
+      safeCall(renderPicker, 'picker');
+      safeCall(renderSessionBanner, 'banner');
     }
 
-    async function refreshChats({ force = false } = {}) {
+    async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
       const s = store.state;
-      const ctx = bridge.getActiveContext();
-      if (!ctx.valid) return;
+      if (!ctx?.valid) return;
 
       fetchAbort?.abort();
       fetchAbort = new host.AbortController();
@@ -8604,7 +9318,14 @@
         const fresh = await bridge.fetchChats(ctx, { signal: fetchAbort.signal });
         if (fetchAbort.signal.aborted) return;
         store.setCached(ctx.key, fresh);
-        store.update({ ctx: bridge.getActiveContext(), items: fresh, loading: false, revalidating: false, error: null }, 'loaded');
+        const live = bridge.getActiveContext();
+        store.update({
+          items: fresh,
+          loading: false,
+          revalidating: false,
+          error: null,
+          ...(live.valid ? { sessionCtx: live } : {}),
+        }, 'loaded');
       } catch (err) {
         if (fetchAbort.signal.aborted) return;
         console.error('[LogManager] Fetch chats failed:', err);
@@ -8691,10 +9412,11 @@
         const nextItems = s.items.filter((it) => it.fileName !== fileName);
         const nextSelected = new Set(s.selectedFiles);
         nextSelected.delete(fileName);
-        const freshCtx = bridge.getActiveContext();
+        const liveCtx = bridge.getActiveContext();
         store.setCached(s.ctx.key, nextItems);
         store.update({
-          ctx: freshCtx.valid ? freshCtx : s.ctx,
+          ctx: s.ctx,
+          ...(liveCtx.valid ? { sessionCtx: liveCtx } : {}),
           items: nextItems,
           selectedFiles: nextSelected,
           actionSheetFile: s.actionSheetFile === fileName ? null : s.actionSheetFile,
@@ -8819,10 +9541,11 @@
       }
 
       const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
-      const freshCtx = bridge.getActiveContext();
+      const liveCtx = bridge.getActiveContext();
       store.setCached(ctx.key, nextItems);
       store.update({
-        ctx: freshCtx.valid ? freshCtx : ctx,
+        ctx,
+        ...(liveCtx.valid ? { sessionCtx: liveCtx } : {}),
         items: nextItems,
         selectedFiles: new Set(),
         batchMode: false,
@@ -8885,6 +9608,52 @@
           switch (action) {
             case 'close':
               close();
+              break;
+            case 'open-picker':
+              store.update({ pickerOpen: true, pickerQuery: '', entities: bridge.listEntities() }, 'picker');
+              break;
+            case 'close-picker':
+              store.update({ pickerOpen: false, pickerQuery: '' }, 'picker');
+              break;
+            case 'clear-picker-query':
+              store.update({ pickerQuery: '' }, 'picker');
+              break;
+            case 'pick-entity': {
+              const entity = (s.entities || []).find((e) => e.key === btn.dataset.key);
+              if (!entity) break;
+              if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); break; }
+              setViewEntity(entity);
+              break;
+            }
+            case 'back-to-session': {
+              const live = bridge.getActiveContext();
+              const homeCtx = live.valid ? live : s.sessionCtx;
+              if (!homeCtx?.valid) break;
+              store.update({
+                ctx: homeCtx,
+                sessionCtx: homeCtx,
+                pickerOpen: false,
+                pickerQuery: '',
+                query: '',
+                deepResults: null,
+                timelineBucket: null,
+                filter: 'all',
+                selectedFiles: new Set(),
+                batchMode: false,
+                peekFile: null,
+                peekData: null,
+              }, 'character');
+              void refreshChats({ force: false, ctx: homeCtx });
+              break;
+            }
+            case 'toggle-remember-browsed': {
+              const next = !s.rememberBrowsed;
+              if (!next) LM.env.storage.remove(LAST_VIEW_KEY);
+              store.update({ rememberBrowsed: next }, 'studio');
+              break;
+            }
+            case 'toggle-confirm-char-switch':
+              store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
               break;
             case 'toggle-toolbar':
               store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
@@ -9020,6 +9789,10 @@
               }
               break;
             case 'toggle-batch':
+              if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+                toast('warning', '预览其他角色时不可批量操作，请先回到当前角色');
+                break;
+              }
               store.update({ batchMode: !s.batchMode, selectedFiles: new Set(), actionSheetFile: null }, 'batch');
               break;
             case 'toggle-studio':
@@ -9137,7 +9910,11 @@
               break;
             }
             case 'open-peeked':
-              if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
+              if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+                void jumpToViewed(file);
+                break;
+              }
+              if (s.confirmBeforeSwitch && file !== s.sessionCtx?.currentChat) {
                 const ok = await openConfirmDialog({
                   title: '切换聊天记录',
                   message: `确定跳转到「${file}」吗？`,
@@ -9258,6 +10035,12 @@
           const s = store.state;
           if (s.editingFile === fileName) return;
 
+          // Previewing another character: a tap only peeks, it never hijacks the live session
+          if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+            void openPeek(fileName);
+            return;
+          }
+
           if (s.batchMode) {
             const nextSet = new Set(s.selectedFiles);
             if (nextSet.has(fileName)) nextSet.delete(fileName);
@@ -9308,6 +10091,8 @@
           if (store.state.deepSearch) triggerDeepSearch(val);
         } else if (e.target.classList.contains('lm-backup-search')) {
           store.update({ backupsQuery: e.target.value }, 'backups');
+        } else if (e.target.classList.contains('lm-picker-input')) {
+          store.update({ pickerQuery: e.target.value }, 'picker');
         }
       }, { signal });
 
@@ -9402,6 +10187,7 @@
         if (e.key === 'Escape') {
           e.preventDefault();
           if (confirmResolver) { closeConfirmDialog(false); return; }
+          if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); return; }
           if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
           if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
           if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }
@@ -9456,8 +10242,8 @@
     }
 
     async function open() {
-      const ctx = await bridge.ensureCharacterSelected();
-      if (!ctx.valid) {
+      const sessionCtx = await bridge.ensureCharacterSelected();
+      if (!sessionCtx.valid) {
         toast('warning', '请先选择一个角色或群组');
         return;
       }
@@ -9466,9 +10252,26 @@
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;
+
+      const entities = bridge.listEntities();
+
+      // What should the panel display on open: the remembered browse target, or the live session?
+      let viewCtx = sessionCtx;
+      if (store.state.rememberBrowsed) {
+        const mem = LM.env.storage.get(LAST_VIEW_KEY, null);
+        if (mem && mem.sessionKey === sessionCtx.key && mem.entityKey && mem.entityKey !== sessionCtx.key) {
+          const entity = entities.find((e) => e.key === mem.entityKey);
+          if (entity) viewCtx = bridge.contextForEntity(entity);
+        }
+      }
+
       store.update({
         open: true,
-        ctx,
+        sessionCtx,
+        ctx: viewCtx,
+        entities,
+        pickerOpen: false,
+        pickerQuery: '',
         query: '',
         deepResults: null,
         timelineBucket: null,
@@ -9484,14 +10287,25 @@
       void rootEl.offsetWidth;
       rootEl.classList.add('is-open');
 
-      void LM.covers.preloadForEntity(ctx.key).then(() => {
+      void LM.covers.preloadForEntity(viewCtx.key).then(() => {
         if (store.state.open) renderFeed();
       });
-      void refreshChats({ force: false });
+      void refreshChats({ force: false, ctx: viewCtx });
     }
 
     function close() {
       if (!store.state.open) return;
+      const s = store.state;
+
+      // Persist (or clear) the browsed entity for the next open
+      if (s.rememberBrowsed) {
+        if (s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+          LM.env.storage.set(LAST_VIEW_KEY, { entityKey: s.ctx.key, sessionKey: s.sessionCtx.key });
+        } else {
+          LM.env.storage.remove(LAST_VIEW_KEY);
+        }
+      }
+
       fetchAbort?.abort();
       deepAbort?.abort();
       backupsAbort?.abort();
@@ -9505,6 +10319,8 @@
         actionSheetFile: null,
         backupsOpen: false,
         studioOpen: false,
+        pickerOpen: false,
+        pickerQuery: '',
         batchMode: false,
         selectedFiles: new Set(),
       }, 'close');

@@ -101,6 +101,102 @@ LM.bridge = (() => {
     };
   }
 
+  /**
+   * Flat list of every character / group in the tavern, for the cross-entity switcher.
+   * Pure in-memory read (ctx.characters / ctx.groups) — zero network, zero disk scan.
+   */
+  function listEntities() {
+    const ctx = getContext();
+    if (!ctx) return [];
+    const out = [];
+    const chars = Array.isArray(ctx.characters) ? ctx.characters : [];
+    chars.forEach((c, idx) => {
+      if (!c) return;
+      const avatarId = c.avatar || '';
+      const thumb = typeof ctx.getThumbnailUrl === 'function'
+        ? ctx.getThumbnailUrl('avatar', avatarId)
+        : (avatarId ? `/thumbnail?type=avatar&file=${encodeURIComponent(avatarId)}` : '');
+      let hd = '';
+      try {
+        hd = globalThis.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+          || host.TavernHelper?.getCharAvatarPath?.(avatarId, true)
+          || '';
+      } catch {}
+      if (!hd && avatarId) hd = `/characters/${encodeURIComponent(avatarId)}`;
+      out.push({
+        key: `char:${avatarId || idx}`,
+        kind: 'char',
+        charIndex: idx,
+        avatarId,
+        groupId: null,
+        name: c.name || 'Character',
+        avatarUrl: thumb || hd,
+        hdAvatarUrl: hd || thumb,
+        lastChat: c.chat || '',
+        tags: Array.isArray(c.tags) ? c.tags.filter(Boolean).slice(0, 3) : [],
+        memberCount: 0,
+      });
+    });
+    const groups = Array.isArray(ctx.groups) ? ctx.groups : [];
+    groups.forEach((g) => {
+      if (!g || g.id === undefined || g.id === null) return;
+      const url = g.avatar_url || '';
+      out.push({
+        key: `group:${g.id}`,
+        kind: 'group',
+        charIndex: null,
+        avatarId: null,
+        groupId: g.id,
+        name: g.name || 'Group',
+        avatarUrl: url,
+        hdAvatarUrl: url,
+        lastChat: g.chat_id || '',
+        tags: [],
+        memberCount: Array.isArray(g.members) ? g.members.length : 0,
+      });
+    });
+    return out;
+  }
+
+  /** Build an activeCtx-shaped object for an entity without touching the live session. */
+  function contextForEntity(entity) {
+    if (!entity) return { valid: false };
+    return {
+      valid: true,
+      isGroup: entity.kind === 'group',
+      key: entity.key,
+      groupId: entity.groupId,
+      group: null,
+      characterId: entity.charIndex,
+      avatarId: entity.avatarId,
+      avatarUrl: entity.avatarUrl,
+      hdAvatarUrl: entity.hdAvatarUrl,
+      name: entity.name,
+      currentChat: entity.lastChat || '',
+    };
+  }
+
+  /** Make `entity` the live SillyTavern character (does NOT open any chat file). */
+  async function switchToEntity(entity) {
+    if (!entity) return false;
+    if (entity.kind === 'group') {
+      await openChat(contextForEntity(entity), entity.lastChat || '');
+      return true;
+    }
+    const ctx = getContext();
+    if (!ctx?.characters) throw new Error('无法读取角色列表');
+    const [app] = await getModules();
+    if (typeof app?.selectCharacterById === 'function') {
+      await app.selectCharacterById(entity.charIndex, { switchMenu: false });
+      return true;
+    }
+    if (typeof ctx.selectCharacterById === 'function') {
+      await ctx.selectCharacterById(entity.charIndex, { switchMenu: false });
+      return true;
+    }
+    throw new Error('当前酒馆版本不支持切换角色');
+  }
+
   async function ensureCharacterSelected() {
     const current = getActiveContext();
     if (current.valid) return current;
@@ -554,6 +650,9 @@ LM.bridge = (() => {
   return {
     getContext,
     getActiveContext,
+    listEntities,
+    contextForEntity,
+    switchToEntity,
     ensureCharacterSelected,
     fetchChats,
     openChat,

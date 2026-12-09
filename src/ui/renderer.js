@@ -6,6 +6,7 @@ LM.renderer = (() => {
   const { icons, store, bridge, themeEngine, hotReload } = LM;
 
   const ROOT_ID = 'st-lm-root';
+  const LAST_VIEW_KEY = 'last-view-v1';
   const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
   const COLOR_MODE_ORDER = ['auto', 'light', 'dark'];
   const COLOR_MODE_META = {
@@ -87,6 +88,7 @@ LM.renderer = (() => {
       <div data-lm-part="backdrop"></div>
       <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
         <div data-lm-part="hero"></div>
+        <div data-lm-part="session-banner"></div>
         <div data-lm-part="controls"></div>
         <div data-lm-part="workspace">
           <div data-lm-part="feed-scroll">
@@ -100,6 +102,7 @@ LM.renderer = (() => {
         <div data-lm-part="backups-slot"></div>
         <div data-lm-part="studio-slot"></div>
         <div data-lm-part="confirm-slot"></div>
+        <div data-lm-part="picker-slot"></div>
         <div data-lm-part="dropzone">
           ${icons.render('uploadCloud')}
           <span>松开以导入聊天文件</span>
@@ -119,9 +122,12 @@ LM.renderer = (() => {
   function buildToolbarHtml(s) {
     const collapsed = !s.toolbarExpanded;
     const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
+    // Cross-entity browsing: the switch button doubles as a "you are away from home" indicator
+    const previewing = Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
     return `
       <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
         <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="lm-icon-btn lm-char-switch ${previewing ? 'is-previewing' : ''}" data-action="open-picker" title="${previewing ? `正在预览「${escapeHtml(s.ctx.name || '')}」· 点击切换角色` : '切换角色 / 群组'}" aria-label="切换角色 / 群组">${previewing && s.ctx.avatarUrl ? `<img src="${escapeHtml(s.ctx.avatarUrl)}" alt="" aria-hidden="true">` : icons.render('switchChar')}</button>
         <div class="lm-tool-extras">
           <div class="lm-tool-extras-inner">
             <button type="button" class="lm-icon-btn ${s.studioOpen ? 'is-active' : ''}" data-action="toggle-studio" title="主题与补丁工坊" aria-label="主题与补丁工坊">${icons.render('themes')}</button>
@@ -315,7 +321,9 @@ LM.renderer = (() => {
   }
 
   function renderCardHtml(item, idx, s) {
-    const isCurrent = s.ctx.currentChat === item.fileName;
+    // "Current chat" only means something for the entity you are actually chatting in
+    const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
+    const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
     const isPinned = store.isPinned(item.fileName);
     const isSelected = s.selectedFiles.has(item.fileName);
     const isEditing = s.editingFile === item.fileName;
@@ -690,13 +698,15 @@ LM.renderer = (() => {
 
     titleEl.textContent = s.peekFile;
     titleEl.title = s.peekFile;
-    subEl.textContent = s.peekLoading
+    const isAway = Boolean(s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+    subEl.textContent = (s.peekLoading
       ? '正在读取对话正文…'
-      : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : '');
+      : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
+      + (isAway ? ' · 预览，未切换' : '');
 
     const primaryAction = s.peekIsBackup
       ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
-      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="加载此对话">${icons.render('openArrow')}</button>`;
+      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${isAway ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(isAway ? 'switchChar' : 'openArrow')}</button>`;
 
     actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
 
@@ -719,6 +729,174 @@ LM.renderer = (() => {
         : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
 
     bodyEl.innerHTML = bodyHtml;
+  }
+
+  function pickerRowHtml(entity, idx, s) {
+    const isViewing = s.ctx?.key === entity.key;
+    const isSession = s.sessionCtx?.key === entity.key;
+    const meta = [];
+    if (entity.kind === 'group') meta.push(`${entity.memberCount || 0} 位成员`);
+    else if (entity.tags?.length) meta.push(entity.tags.slice(0, 2).join(' · '));
+    if (entity.lastChat) meta.push(`最近 · ${entity.lastChat}`);
+    return `
+      <button type="button" class="lm-pick-row ${isViewing ? 'is-viewing' : ''} ${isSession ? 'is-session' : ''}"
+        data-action="pick-entity" data-key="${escapeHtml(entity.key)}" role="option" aria-selected="${isViewing}">
+        <span class="lm-pick-idx">${String(idx + 1).padStart(2, '0')}</span>
+        <span class="lm-pick-portrait">${entity.avatarUrl
+          ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+          : icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
+        <span class="lm-pick-main">
+          <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
+          <span class="lm-pick-sub">${escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
+        </span>
+        ${isSession
+          ? `<span class="lm-pick-badge">当前</span>`
+          : isViewing
+            ? `<span class="lm-pick-badge is-soft">浏览中</span>`
+            : `<span class="lm-pick-go">${icons.render('chevronRight')}</span>`}
+      </button>
+    `;
+  }
+
+  function renderPicker() {
+    const slot = rootEl?.querySelector('[data-lm-part="picker-slot"]');
+    if (!slot) return;
+    const s = store.state;
+
+    if (!s.pickerOpen) {
+      slot.classList.remove('is-open');
+      slot.innerHTML = '';
+      return;
+    }
+
+    slot.classList.add('is-open');
+
+    const activeTheme = themeEngine.getActiveTheme();
+    const all = Array.isArray(s.entities) ? s.entities : [];
+    const q = s.pickerQuery.trim().toLowerCase();
+    const list = q ? all.filter((e) => e.name.toLowerCase().includes(q)) : all;
+    const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+
+    // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
+    let card = slot.querySelector('[data-lm-part="picker"]');
+    if (!card) {
+      slot.innerHTML = `
+        <div class="lm-picker-scrim" data-action="close-picker"></div>
+        <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="切换角色">
+          <div class="lm-picker-head">
+            <div class="lm-picker-heading">
+              <span class="lm-picker-eyebrow">SELECT PORTRAIT · 档案目录</span>
+              <span class="lm-picker-title">切换角色</span>
+            </div>
+            <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${icons.render('close')}</button>
+          </div>
+          <div class="lm-picker-search">
+            ${icons.render('search')}
+            <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
+            <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
+          </div>
+          <div class="lm-picker-return-slot"></div>
+          <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
+          <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
+        </div>
+      `;
+      card = slot.querySelector('[data-lm-part="picker"]');
+    }
+
+    const returnSlot = card.querySelector('.lm-picker-return-slot');
+    if (returnSlot) {
+      returnSlot.innerHTML = previewing ? `
+        <button type="button" class="lm-picker-return" data-action="back-to-session">
+          <span class="lm-pick-portrait is-tiny">${s.sessionCtx.avatarUrl ? `<img src="${escapeHtml(s.sessionCtx.avatarUrl)}" alt="">` : ''}</span>
+          <span class="lm-picker-return-text">正在预览「${escapeHtml(s.ctx.name || '')}」· 回到「${escapeHtml(s.sessionCtx.name || '')}」</span>
+          <span class="lm-picker-return-go">${icons.render('chevronRight')}</span>
+        </button>` : '';
+    }
+
+    const listEl = card.querySelector('[data-lm-part="picker-list"]');
+    if (listEl) {
+      listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
+        ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml, icons })
+        : (list.length
+          ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
+          : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : '还没有任何角色'}</span></div>`);
+    }
+
+    const countEl = card.querySelector('.lm-picker-count');
+    if (countEl) countEl.textContent = `${all.length} 个角色 / 群组`;
+    const clearBtn = card.querySelector('.lm-picker-clear');
+    if (clearBtn) clearBtn.style.display = q ? '' : 'none';
+  }
+
+  /** Switch the panel to browse another entity (never touches the live session). */
+  function setViewEntity(entity) {
+    if (!entity) return;
+    const ctx = bridge.contextForEntity(entity);
+    if (!ctx.valid) return;
+    store.update({
+      ctx,
+      pickerOpen: false,
+      pickerQuery: '',
+      query: '',
+      deepResults: null,
+      timelineBucket: null,
+      filter: 'all',
+      selectedFiles: new Set(),
+      batchMode: false,
+      peekFile: null,
+      peekData: null,
+      editingFile: null,
+    }, 'character');
+    void refreshChats({ force: false, ctx });
+  }
+
+  /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
+  async function jumpToViewed(fileName) {
+    const s = store.state;
+    const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
+    if (!entity || !fileName) return;
+
+    if (s.confirmBeforeCharacterSwitch) {
+      const ok = await openConfirmDialog({
+        title: '切换角色并加载',
+        message: `将切换到「${entity.name}」并打开「${fileName}」。当前对话会先由酒馆保存。`,
+        confirmLabel: '切换并加载',
+      });
+      if (!ok) return;
+    }
+
+    try {
+      await bridge.switchToEntity(entity);
+      await bridge.openChat(bridge.contextForEntity(entity), fileName);
+      close();
+      const live = bridge.getActiveContext();
+      if (live.valid) store.update({ sessionCtx: live }, 'session');
+      toast('success', `已切换到「${entity.name}」`);
+    } catch (err) {
+      console.error('[LogManager:jump]', err);
+      toast('error', `切换失败：${err.message}`);
+    }
+  }
+
+  /**
+   * Slim, theme-agnostic strip that makes the "browsing someone else" state impossible to miss.
+   * Hidden entirely in normal mode, so the default UI is untouched.
+   */
+  function renderSessionBanner() {
+    const el = rootEl?.querySelector('[data-lm-part="session-banner"]');
+    if (!el) return;
+    const s = store.state;
+    const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+    el.classList.toggle('is-on', previewing);
+    if (!previewing) {
+      el.innerHTML = '';
+      return;
+    }
+    el.innerHTML = `
+      <span class="lm-sb-eye">${icons.render('peek')}</span>
+      <span class="lm-sb-text">正在预览 <b>${escapeHtml(s.ctx.name || '')}</b> 的存档 · 尚未切换</span>
+      <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
+    `;
   }
 
   function renderChrome() {
@@ -817,6 +995,8 @@ LM.renderer = (() => {
       const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
       const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
       const confirmNewSwitch = existingAside.querySelector('[data-action="toggle-confirm-new-chat"]');
+      const confirmCharSwitch = existingAside.querySelector('[data-action="toggle-confirm-char-switch"]');
+      const rememberSwitch = existingAside.querySelector('[data-action="toggle-remember-browsed"]');
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
@@ -831,6 +1011,14 @@ LM.renderer = (() => {
       if (confirmNewSwitch) {
         confirmNewSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeNewChat));
         confirmNewSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeNewChat)));
+      }
+      if (confirmCharSwitch) {
+        confirmCharSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeCharacterSwitch));
+        confirmCharSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeCharacterSwitch)));
+      }
+      if (rememberSwitch) {
+        rememberSwitch.classList.toggle('is-on', Boolean(s.rememberBrowsed));
+        rememberSwitch.setAttribute('aria-checked', String(Boolean(s.rememberBrowsed)));
       }
       return;
     }
@@ -875,6 +1063,20 @@ LM.renderer = (() => {
                   <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
                 </div>
                 <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
+              </div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">切换角色前二次确认</span>
+                  <span class="lm-pref-desc">跨角色跳转会切换当前角色并加载对方存档，操作前先弹窗确认</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeCharacterSwitch)}" class="lm-switch ${s.confirmBeforeCharacterSwitch ? 'is-on' : ''}" data-action="toggle-confirm-char-switch" title="切换角色二次确认"></button>
+              </div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">记住上次浏览的角色</span>
+                  <span class="lm-pref-desc">关闭面板时若正在预览其他角色，下次打开回到该角色；关闭此选项则始终回到当前聊天角色</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.rememberBrowsed)}" class="lm-switch ${s.rememberBrowsed ? 'is-on' : ''}" data-action="toggle-remember-browsed" title="记住上次浏览的角色"></button>
               </div>
             </div>
           </div>
@@ -930,6 +1132,21 @@ LM.renderer = (() => {
 
   function renderAll(reason = 'update') {
     if (!rootEl) return;
+    if (reason === 'picker') {
+      safeCall(renderPicker, 'picker');
+      return;
+    }
+    if (reason === 'character' || reason === 'session') {
+      safeCall(renderHero, 'hero');
+      safeCall(renderControls, 'controls');
+      safeCall(renderFeed, 'feed');
+      safeCall(renderPeek, 'peek');
+      safeCall(renderChrome, 'chrome');
+      safeCall(renderBatchDock, 'batch');
+      safeCall(renderPicker, 'picker');
+      safeCall(renderSessionBanner, 'banner');
+      return;
+    }
     if (reason === 'deep' || reason === 'search') {
       safeCall(renderFeed, 'feed');
       safeCall(renderControls, 'controls');
@@ -977,12 +1194,13 @@ LM.renderer = (() => {
     safeCall(renderActionSheet, 'sheet');
     safeCall(renderBackupsDrawer, 'backups');
     safeCall(renderStudio, 'studio');
+    safeCall(renderPicker, 'picker');
+    safeCall(renderSessionBanner, 'banner');
   }
 
-  async function refreshChats({ force = false } = {}) {
+  async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
     const s = store.state;
-    const ctx = bridge.getActiveContext();
-    if (!ctx.valid) return;
+    if (!ctx?.valid) return;
 
     fetchAbort?.abort();
     fetchAbort = new host.AbortController();
@@ -998,7 +1216,14 @@ LM.renderer = (() => {
       const fresh = await bridge.fetchChats(ctx, { signal: fetchAbort.signal });
       if (fetchAbort.signal.aborted) return;
       store.setCached(ctx.key, fresh);
-      store.update({ ctx: bridge.getActiveContext(), items: fresh, loading: false, revalidating: false, error: null }, 'loaded');
+      const live = bridge.getActiveContext();
+      store.update({
+        items: fresh,
+        loading: false,
+        revalidating: false,
+        error: null,
+        ...(live.valid ? { sessionCtx: live } : {}),
+      }, 'loaded');
     } catch (err) {
       if (fetchAbort.signal.aborted) return;
       console.error('[LogManager] Fetch chats failed:', err);
@@ -1085,10 +1310,11 @@ LM.renderer = (() => {
       const nextItems = s.items.filter((it) => it.fileName !== fileName);
       const nextSelected = new Set(s.selectedFiles);
       nextSelected.delete(fileName);
-      const freshCtx = bridge.getActiveContext();
+      const liveCtx = bridge.getActiveContext();
       store.setCached(s.ctx.key, nextItems);
       store.update({
-        ctx: freshCtx.valid ? freshCtx : s.ctx,
+        ctx: s.ctx,
+        ...(liveCtx.valid ? { sessionCtx: liveCtx } : {}),
         items: nextItems,
         selectedFiles: nextSelected,
         actionSheetFile: s.actionSheetFile === fileName ? null : s.actionSheetFile,
@@ -1213,10 +1439,11 @@ LM.renderer = (() => {
     }
 
     const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
-    const freshCtx = bridge.getActiveContext();
+    const liveCtx = bridge.getActiveContext();
     store.setCached(ctx.key, nextItems);
     store.update({
-      ctx: freshCtx.valid ? freshCtx : ctx,
+      ctx,
+      ...(liveCtx.valid ? { sessionCtx: liveCtx } : {}),
       items: nextItems,
       selectedFiles: new Set(),
       batchMode: false,
@@ -1279,6 +1506,52 @@ LM.renderer = (() => {
         switch (action) {
           case 'close':
             close();
+            break;
+          case 'open-picker':
+            store.update({ pickerOpen: true, pickerQuery: '', entities: bridge.listEntities() }, 'picker');
+            break;
+          case 'close-picker':
+            store.update({ pickerOpen: false, pickerQuery: '' }, 'picker');
+            break;
+          case 'clear-picker-query':
+            store.update({ pickerQuery: '' }, 'picker');
+            break;
+          case 'pick-entity': {
+            const entity = (s.entities || []).find((e) => e.key === btn.dataset.key);
+            if (!entity) break;
+            if (entity.key === s.ctx.key) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); break; }
+            setViewEntity(entity);
+            break;
+          }
+          case 'back-to-session': {
+            const live = bridge.getActiveContext();
+            const homeCtx = live.valid ? live : s.sessionCtx;
+            if (!homeCtx?.valid) break;
+            store.update({
+              ctx: homeCtx,
+              sessionCtx: homeCtx,
+              pickerOpen: false,
+              pickerQuery: '',
+              query: '',
+              deepResults: null,
+              timelineBucket: null,
+              filter: 'all',
+              selectedFiles: new Set(),
+              batchMode: false,
+              peekFile: null,
+              peekData: null,
+            }, 'character');
+            void refreshChats({ force: false, ctx: homeCtx });
+            break;
+          }
+          case 'toggle-remember-browsed': {
+            const next = !s.rememberBrowsed;
+            if (!next) LM.env.storage.remove(LAST_VIEW_KEY);
+            store.update({ rememberBrowsed: next }, 'studio');
+            break;
+          }
+          case 'toggle-confirm-char-switch':
+            store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
             break;
           case 'toggle-toolbar':
             store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
@@ -1414,6 +1687,10 @@ LM.renderer = (() => {
             }
             break;
           case 'toggle-batch':
+            if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+              toast('warning', '预览其他角色时不可批量操作，请先回到当前角色');
+              break;
+            }
             store.update({ batchMode: !s.batchMode, selectedFiles: new Set(), actionSheetFile: null }, 'batch');
             break;
           case 'toggle-studio':
@@ -1531,7 +1808,11 @@ LM.renderer = (() => {
             break;
           }
           case 'open-peeked':
-            if (s.confirmBeforeSwitch && file !== s.ctx.currentChat) {
+            if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+              void jumpToViewed(file);
+              break;
+            }
+            if (s.confirmBeforeSwitch && file !== s.sessionCtx?.currentChat) {
               const ok = await openConfirmDialog({
                 title: '切换聊天记录',
                 message: `确定跳转到「${file}」吗？`,
@@ -1652,6 +1933,12 @@ LM.renderer = (() => {
         const s = store.state;
         if (s.editingFile === fileName) return;
 
+        // Previewing another character: a tap only peeks, it never hijacks the live session
+        if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+          void openPeek(fileName);
+          return;
+        }
+
         if (s.batchMode) {
           const nextSet = new Set(s.selectedFiles);
           if (nextSet.has(fileName)) nextSet.delete(fileName);
@@ -1702,6 +1989,8 @@ LM.renderer = (() => {
         if (store.state.deepSearch) triggerDeepSearch(val);
       } else if (e.target.classList.contains('lm-backup-search')) {
         store.update({ backupsQuery: e.target.value }, 'backups');
+      } else if (e.target.classList.contains('lm-picker-input')) {
+        store.update({ pickerQuery: e.target.value }, 'picker');
       }
     }, { signal });
 
@@ -1796,6 +2085,7 @@ LM.renderer = (() => {
       if (e.key === 'Escape') {
         e.preventDefault();
         if (confirmResolver) { closeConfirmDialog(false); return; }
+        if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '' }, 'picker'); return; }
         if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
         if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
         if (pendingDeleteFile) { pendingDeleteFile = null; renderFeed(); return; }
@@ -1850,8 +2140,8 @@ LM.renderer = (() => {
   }
 
   async function open() {
-    const ctx = await bridge.ensureCharacterSelected();
-    if (!ctx.valid) {
+    const sessionCtx = await bridge.ensureCharacterSelected();
+    if (!sessionCtx.valid) {
       toast('warning', '请先选择一个角色或群组');
       return;
     }
@@ -1860,9 +2150,26 @@ LM.renderer = (() => {
     pendingDeleteFile = null;
     pendingBackupDelete = null;
     sheetConfirmDelete = false;
+
+    const entities = bridge.listEntities();
+
+    // What should the panel display on open: the remembered browse target, or the live session?
+    let viewCtx = sessionCtx;
+    if (store.state.rememberBrowsed) {
+      const mem = LM.env.storage.get(LAST_VIEW_KEY, null);
+      if (mem && mem.sessionKey === sessionCtx.key && mem.entityKey && mem.entityKey !== sessionCtx.key) {
+        const entity = entities.find((e) => e.key === mem.entityKey);
+        if (entity) viewCtx = bridge.contextForEntity(entity);
+      }
+    }
+
     store.update({
       open: true,
-      ctx,
+      sessionCtx,
+      ctx: viewCtx,
+      entities,
+      pickerOpen: false,
+      pickerQuery: '',
       query: '',
       deepResults: null,
       timelineBucket: null,
@@ -1878,14 +2185,25 @@ LM.renderer = (() => {
     void rootEl.offsetWidth;
     rootEl.classList.add('is-open');
 
-    void LM.covers.preloadForEntity(ctx.key).then(() => {
+    void LM.covers.preloadForEntity(viewCtx.key).then(() => {
       if (store.state.open) renderFeed();
     });
-    void refreshChats({ force: false });
+    void refreshChats({ force: false, ctx: viewCtx });
   }
 
   function close() {
     if (!store.state.open) return;
+    const s = store.state;
+
+    // Persist (or clear) the browsed entity for the next open
+    if (s.rememberBrowsed) {
+      if (s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+        LM.env.storage.set(LAST_VIEW_KEY, { entityKey: s.ctx.key, sessionKey: s.sessionCtx.key });
+      } else {
+        LM.env.storage.remove(LAST_VIEW_KEY);
+      }
+    }
+
     fetchAbort?.abort();
     deepAbort?.abort();
     backupsAbort?.abort();
@@ -1899,6 +2217,8 @@ LM.renderer = (() => {
       actionSheetFile: null,
       backupsOpen: false,
       studioOpen: false,
+      pickerOpen: false,
+      pickerQuery: '',
       batchMode: false,
       selectedFiles: new Set(),
     }, 'close');

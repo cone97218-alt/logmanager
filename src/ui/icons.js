@@ -12,6 +12,7 @@ LM.icons = (() => {
     hotReload: 'fa-solid fa-bolt',
     close: 'fa-solid fa-xmark',
     more: 'fa-solid fa-ellipsis',
+    switchChar: 'fa-regular fa-address-card',
 
     // Search & filter
     search: 'fa-solid fa-magnifying-glass',

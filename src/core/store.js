@@ -22,7 +22,8 @@ LM.store = (() => {
   const savedPrefs = storage.get(PREFS_STORAGE_KEY, {}) || {};
   const state = {
     open: false,
-    ctx: { valid: false },
+    ctx: { valid: false },          // The entity currently DISPLAYED (may be another character)
+    sessionCtx: { valid: false },   // The live SillyTavern session (only changes on an explicit jump)
     items: [],             // Full list for current character/group
     deepResults: null,     // Non-null when deep full-text search returned server results
     loading: false,
@@ -51,6 +52,9 @@ LM.store = (() => {
     backups: [],
     backupsLoading: false,
     backupsQuery: '',
+    pickerOpen: false,     // Cross-character switcher layer
+    pickerQuery: '',
+    entities: null,        // Flat in-memory entity list (characters + groups), lazy-filled on first open
     studioOpen: false,     // Theme & Patch Studio drawer
     insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
     insTab: 'feed',        // 'feed' | 'stats' (Ins-Lux editorial stats board)
@@ -58,6 +62,10 @@ LM.store = (() => {
     hideScrollbars: typeof savedPrefs.hideScrollbars === 'boolean' ? savedPrefs.hideScrollbars : true,
     confirmBeforeSwitch: Boolean(savedPrefs.confirmBeforeSwitch),
     confirmBeforeNewChat: Boolean(savedPrefs.confirmBeforeNewChat),
+    confirmBeforeCharacterSwitch: typeof savedPrefs.confirmBeforeCharacterSwitch === 'boolean'
+      ? savedPrefs.confirmBeforeCharacterSwitch
+      : true,
+    rememberBrowsed: Boolean(savedPrefs.rememberBrowsed),
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -86,6 +94,8 @@ LM.store = (() => {
       hideScrollbars: state.hideScrollbars,
       confirmBeforeSwitch: state.confirmBeforeSwitch,
       confirmBeforeNewChat: state.confirmBeforeNewChat,
+      confirmBeforeCharacterSwitch: state.confirmBeforeCharacterSwitch,
+      rememberBrowsed: state.rememberBrowsed,
       toolbarExpanded: state.toolbarExpanded,
     });
   }
@@ -305,6 +315,8 @@ LM.store = (() => {
       'hideScrollbars' in patch ||
       'confirmBeforeSwitch' in patch ||
       'confirmBeforeNewChat' in patch ||
+      'confirmBeforeCharacterSwitch' in patch ||
+      'rememberBrowsed' in patch ||
       'toolbarExpanded' in patch
     ) {
       persistPrefs();
