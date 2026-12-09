@@ -7,6 +7,12 @@ LM.themes.insLux = {
   icon: 'fa-regular fa-gem',
   category: 'editorial',
   swatch: ['#fa7e1e', '#d62976'],
+  pickerMeta: {
+    eyebrow: 'SWITCH PROFILE',
+    title: '切换账号',
+    placeholder: '搜索账号或群组…',
+    tip: '点头像即可预览 · 不会离开当前聊天',
+  },
   css: `
 #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
   --lm-ink: #f4f4f6;
@@ -343,8 +349,138 @@ LM.themes.insLux = {
     gap: 12px;
   }
 }
+
+/* ── Character switcher: profile wall (avatar-first, zero rows) ── */
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-head {
+  padding: 20px 18px 8px;
+}
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-eyebrow {
+  font-family: var(--lm-sans);
+  letter-spacing: 0.22em;
+  font-size: 8.5px;
+}
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-title {
+  font-family: var(--lm-sans);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-search {
+  border-radius: 999px;
+  height: 40px;
+  margin: 0 18px 4px;
+}
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-chips {
+  padding: 6px 18px 4px;
+}
+#st-lm-root[data-lm-theme="ins-lux"] .lm-picker-list {
+  padding: 4px 12px 10px;
+}
+
+.pk-wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 8px;
+  padding: 10px 4px 22px;
+}
+
+.pk-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pk-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  padding: 2px;
+  background: var(--lm-line);
+  transition: transform 0.16s var(--lm-ease);
+}
+
+.pk-cell:active .pk-ring {
+  transform: scale(0.94);
+}
+
+.pk-cell.is-viewing .pk-ring {
+  background: linear-gradient(135deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5);
+}
+
+.pk-cell.is-session .pk-ring {
+  box-shadow: 0 0 0 2px var(--lm-ink);
+}
+
+.pk-av {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--lm-recessed);
+  border: 2px solid var(--lm-card-solid);
+  color: var(--lm-faint);
+  font-size: 20px;
+}
+
+.pk-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pk-name {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lm-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-meta {
+  margin-top: -4px;
+  font-size: 9.5px;
+  color: var(--lm-faint);
+}
+
+.pk-cell.is-session .pk-meta {
+  color: var(--lm-ink);
+  font-weight: 700;
+}
 `,
   slots: {
+    // Instagram-style avatar wall: no list, no rows — you recognise people by face
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const cells = entities.map((e) => {
+        const isViewing = e.key === viewing;
+        const isSession = e.key === session;
+        return `<button type="button" class="pk-cell${isViewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${isViewing}">
+          <span class="pk-ring"><span class="pk-av">${e.avatarUrl
+            ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(e.kind === 'group' ? 'group' : 'character')}</span></span>
+          <span class="pk-name">${escapeHtml(e.name)}</span>
+          <span class="pk-meta">${isSession ? '当前' : e.fav ? '已收藏' : (e.kind === 'group' ? '群组' : '角色')}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-wall">${cells}</div>`;
+    },
     renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
       const isStats = state.insTab === 'stats';
       const avatarImg = ctx.avatarUrl

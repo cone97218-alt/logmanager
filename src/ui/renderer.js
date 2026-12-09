@@ -861,25 +861,26 @@ LM.renderer = (() => {
     // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
     let card = slot.querySelector('[data-lm-part="picker"]');
     if (!card) {
+      const meta = activeTheme?.pickerMeta || {};
       slot.innerHTML = `
         <div class="lm-picker-scrim" data-action="close-picker"></div>
-        <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="切换角色">
+        <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="${escapeHtml(meta.title || '切换角色')}">
           <div class="lm-picker-head">
             <div class="lm-picker-heading">
-              <span class="lm-picker-eyebrow">SELECT PORTRAIT · 档案目录</span>
-              <span class="lm-picker-title">切换角色</span>
+              <span class="lm-picker-eyebrow">${escapeHtml(meta.eyebrow || 'SELECT PORTRAIT · 档案目录')}</span>
+              <span class="lm-picker-title">${escapeHtml(meta.title || '切换角色')}</span>
             </div>
             <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${icons.render('close')}</button>
           </div>
           <div class="lm-picker-search">
             ${icons.render('search')}
-            <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
+            <input type="text" class="lm-picker-input" placeholder="${escapeHtml(meta.placeholder || '搜索角色 / 群组…')}" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
             <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
           </div>
           <div class="lm-picker-chips"></div>
           <div class="lm-picker-return-slot"></div>
           <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
-          <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
+          <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">${escapeHtml(meta.tip || '点选只切换浏览 · 不会离开当前聊天')}</span></div>
         </div>
       `;
       card = slot.querySelector('[data-lm-part="picker"]');

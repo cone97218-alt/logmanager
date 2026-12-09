@@ -9,6 +9,12 @@ LM.themes.xTimeline = {
   swatch: ['#0f1419', '#1d9bf0'],
   timelineVariant: 'tabs',
   supportsGrid: false,
+  pickerMeta: {
+    eyebrow: 'WHO TO FOLLOW',
+    title: '切换账号',
+    placeholder: '搜索名字或 @账号…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
 #st-lm-root[data-lm-theme="x-timeline"] {
   --lm-x-blue: #1d9bf0;
@@ -467,8 +473,147 @@ LM.themes.xTimeline = {
   border-color: var(--lm-x-blue);
   color: #fff;
 }
+
+/* ── Character switcher: "who to follow" list (handle-first, follow buttons) ── */
+#st-lm-root[data-lm-theme="x-timeline"] .lm-picker-head {
+  padding: 14px 16px 6px;
+}
+#st-lm-root[data-lm-theme="x-timeline"] .lm-picker-title {
+  font-family: var(--lm-sans);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+#st-lm-root[data-lm-theme="x-timeline"] .lm-picker-eyebrow {
+  font-family: var(--lm-sans);
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: var(--lm-x-blue);
+}
+#st-lm-root[data-lm-theme="x-timeline"] .lm-picker-search {
+  border-radius: 999px;
+  height: 38px;
+  margin: 0 16px 6px;
+  background: var(--lm-recessed);
+}
+#st-lm-root[data-lm-theme="x-timeline"] .lm-picker-list {
+  padding: 0 4px 8px;
+}
+
+.pk-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-bottom: 1px solid var(--lm-line);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pk-row:active {
+  background: var(--lm-card-hover);
+}
+
+.pk-av {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--lm-recessed);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lm-faint);
+}
+
+.pk-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pk-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pk-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--lm-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-name .fa-certificate {
+  color: var(--lm-x-blue);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.pk-handle {
+  font-size: 12.5px;
+  color: var(--lm-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-go {
+  flex-shrink: 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--lm-ink);
+  color: var(--lm-card-solid);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pk-row.is-session .pk-go {
+  background: transparent;
+  border: 1px solid var(--lm-line-strong);
+  color: var(--lm-ink);
+}
 `,
   slots: {
+    // X-style "who to follow": @handle under the name, follow-pill on the right
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const rows = entities.map((e) => {
+        const isSession = e.key === session;
+        const handle = `@${String(e.avatarId || e.name || 'user')
+          .replace(/\.(png|jpg|jpeg|webp)$/i, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_\u4e00-\u9fa5]/g, '')
+          .slice(0, 16) || 'user'}`;
+        return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-av">${e.avatarUrl
+            ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="pk-main">
+            <span class="pk-name">${escapeHtml(e.name)}${e.fav ? icons.render('verified') : ''}</span>
+            <span class="pk-handle">${escapeHtml(handle)}</span>
+          </span>
+          <span class="pk-go">${isSession ? '当前' : '进入'}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-people">${rows}</div>`;
+    },
     renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
       return `
         <div class="lm-x-tabs" role="tablist">

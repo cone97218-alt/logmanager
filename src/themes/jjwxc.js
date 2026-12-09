@@ -7,7 +7,58 @@ LM.themes.jjwxc = {
   icon: 'fa-solid fa-book-bookmark',
   category: 'app',
   swatch: ['#269f7d', '#e55656'],
+  pickerMeta: {
+    eyebrow: 'AUTHOR COLUMN',
+    title: '作者专栏',
+    placeholder: '搜索作者 / 专栏…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: author column list (square cover + green action) ── */
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-head {
+  padding: 14px 16px 8px; background: var(--lm-jj-green); color: #fff;
+}
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-head .lm-icon-btn { color: #fff; }
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-eyebrow { color: rgba(255, 255, 255, 0.78); letter-spacing: 0.16em; }
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-title {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 19px; font-weight: 700; color: #fff;
+}
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-search {
+  border-radius: 4px; height: 36px; margin: 0 16px 8px;
+}
+#st-lm-root[data-lm-theme="jjwxc"] .lm-picker-list { padding: 0 8px 8px; }
+
+.pk-row {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  padding: 11px 8px; border: none; border-bottom: 1px solid var(--lm-line);
+  background: transparent; text-align: left; cursor: pointer;
+}
+.pk-row:active { background: var(--lm-recessed); }
+.pk-cover {
+  width: 44px; height: 58px; border-radius: 3px; overflow: hidden; background: var(--lm-recessed);
+  border: 1px solid var(--lm-line); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; color: var(--lm-faint);
+}
+.pk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pk-name {
+  font-size: 14.5px; font-weight: 700; color: var(--lm-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-sub {
+  font-size: 10.5px; color: var(--lm-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-go {
+  flex-shrink: 0; padding: 4px 9px; border-radius: 3px;
+  border: 1px solid var(--lm-jj-green); color: var(--lm-jj-green);
+  font-size: 10.5px; font-weight: 700;
+}
+.pk-row.is-viewing .pk-go { background: var(--lm-jj-green); color: #fff; }
+.pk-row.is-session .pk-name::after {
+  content: "当前"; margin-left: 6px; padding: 0 4px; border-radius: 2px;
+  background: var(--lm-jj-flower); color: #fff; font-size: 9px; vertical-align: 1px;
+}
 #st-lm-root[data-lm-theme="jjwxc"] {
   --lm-jj-green: #269f7d;
   --lm-jj-green-deep: #1b8869;
@@ -488,6 +539,29 @@ LM.themes.jjwxc = {
 }
 `,
   slots: {
+    // Author column: square cover, name + latest update, green "进入专栏"
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const rows = entities.map((e) => {
+        const isSession = e.key === session;
+        const sub = e.kind === 'group'
+          ? `${e.memberCount || 0} 位成员`
+          : (e.lastChat ? `最近更新 · ${e.lastChat}` : '暂无作品');
+        return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-cover">${e.avatarUrl
+            ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="pk-main">
+            <span class="pk-name">${escapeHtml(e.name)}</span>
+            <span class="pk-sub">${escapeHtml(sub)}</span>
+          </span>
+          <span class="pk-go">${isSession ? '专栏' : '进专栏'}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-list">${rows}</div>`;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const flowerPath = 'M15.06 13.2 C13.41 3.68 26.59 3.68 24.94 13.2 C33.48 8.69 37.56 21.23 27.99 22.6 C34.93 29.33 24.26 37.08 20 28.4 C15.74 37.08 5.07 29.33 12.01 22.6 C2.44 21.23 6.52 8.69 15.06 13.2 Z';

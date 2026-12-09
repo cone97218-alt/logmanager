@@ -8,7 +8,52 @@ LM.themes.picaComic = {
   category: 'app',
   swatch: ['#f27aa9', '#e85c93'],
   timelineVariant: 'tabs',
+  pickerMeta: {
+    eyebrow: 'CHARACTER SHELF',
+    title: '角色书架',
+    placeholder: '搜索角色 / 群组…',
+    tip: '点封面只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: 3-column manga shelf ── */
+#st-lm-root[data-lm-theme="pica-comic"] .lm-picker-head { padding: 16px 16px 6px; }
+#st-lm-root[data-lm-theme="pica-comic"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.18em; }
+#st-lm-root[data-lm-theme="pica-comic"] .lm-picker-title {
+  font-family: var(--lm-sans); font-size: 20px; font-weight: 800; letter-spacing: -0.01em;
+}
+#st-lm-root[data-lm-theme="pica-comic"] .lm-picker-search { border-radius: 999px; height: 38px; margin: 0 16px 6px; }
+#st-lm-root[data-lm-theme="pica-comic"] .lm-picker-list { padding: 2px 10px 10px; }
+
+.pk-shelf {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 9px; padding: 8px 2px 20px;
+}
+.pk-cell {
+  display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; cursor: pointer; text-align: left;
+}
+.pk-cover {
+  position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden;
+  background: var(--lm-recessed); border: 1px solid var(--lm-line);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.45);
+}
+.pk-cell.is-viewing .pk-cover {
+  border-color: var(--lm-accent); box-shadow: 0 0 0 2px rgba(237, 108, 158, 0.28), 0 6px 14px -8px rgba(0, 0, 0, 0.45);
+}
+.pk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-vol {
+  position: absolute; left: 0; bottom: 0; padding: 2px 6px;
+  background: var(--lm-accent); color: #fff;
+  font-family: var(--lm-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em;
+  border-top-right-radius: 6px;
+}
+.pk-now {
+  position: absolute; right: 4px; top: 4px; padding: 1px 5px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.92); color: #a3315c; font-size: 8.5px; font-weight: 800;
+}
+.pk-title {
+  font-size: 11.5px; font-weight: 700; color: var(--lm-ink); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px;
+}
+.pk-sub { font-size: 9.5px; color: var(--lm-faint); padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #st-lm-root[data-lm-theme="pica-comic"] {
   --lm-radius-shell: 22px;
   --lm-radius-card: 12px;
@@ -360,6 +405,26 @@ LM.themes.picaComic = {
 }
 `,
   slots: {
+    // Bookshelf: portrait covers with a volume badge, 3 per row
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const cells = entities.map((e, i) => {
+        const isSession = e.key === session;
+        const sub = e.kind === 'group' ? `${e.memberCount || 0} 位成员` : (e.lastChat || '角色');
+        return `<button type="button" class="pk-cell${e.key === viewing ? ' is-viewing' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-cover">
+            ${e.avatarUrl ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">` : icons.render(e.kind === 'group' ? 'group' : 'character')}
+            <span class="pk-vol">No.${String(i + 1).padStart(2, '0')}</span>
+            ${isSession ? '<span class="pk-now">当前</span>' : ''}
+          </span>
+          <span class="pk-title">${escapeHtml(e.name)}</span>
+          <span class="pk-sub">${escapeHtml(sub)}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-shelf">${cells}</div>`;
+    },
     renderControls({ state: s, sortInfo, escapeHtml, icons }) {
       return `
         <div class="lm-search-box" style="height:34px">

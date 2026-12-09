@@ -8,7 +8,51 @@ LM.themes.phHub = {
   category: 'app',
   swatch: ['#111111', '#ff9000'],
   timelineVariant: 'tabs',
+  pickerMeta: {
+    eyebrow: 'CHANNELS',
+    title: '切换频道',
+    placeholder: '搜索频道或创作者…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: channel grid (16:9 thumbnails) ── */
+#st-lm-root[data-lm-theme="ph-hub"] .lm-picker-head { padding: 16px 16px 6px; }
+#st-lm-root[data-lm-theme="ph-hub"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.2em; }
+#st-lm-root[data-lm-theme="ph-hub"] .lm-picker-title {
+  font-family: var(--lm-sans); font-size: 20px; font-weight: 800; letter-spacing: -0.02em;
+}
+#st-lm-root[data-lm-theme="ph-hub"] .lm-picker-search {
+  border-radius: 10px; height: 38px; margin: 0 16px 6px; background: var(--lm-recessed);
+}
+
+#st-lm-root[data-lm-theme="ph-hub"] .lm-picker-list { padding: 2px 10px 10px; }
+
+.pk-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 8px 2px 18px;
+}
+.pk-cell {
+  display: flex; flex-direction: column; gap: 7px; padding: 0; border: none; background: none; text-align: left; cursor: pointer;
+}
+.pk-thumb {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px;
+  background-color: var(--lm-recessed); background-size: cover; background-position: 50% 22%;
+  overflow: hidden; border: 1px solid var(--lm-line);
+}
+.pk-cell.is-viewing .pk-thumb {
+  border-color: var(--lm-accent); box-shadow: 0 0 0 2px rgba(255, 144, 0, 0.22);
+}
+.pk-dur {
+  position: absolute; right: 5px; bottom: 5px; padding: 1px 5px; border-radius: 3px;
+  background: rgba(0, 0, 0, 0.78); color: #fff; font-family: var(--lm-mono);
+  font-size: 8.5px; letter-spacing: 0.04em;
+}
+.pk-cell.is-viewing .pk-dur { background: var(--lm-accent); color: #141414; font-weight: 700; }
+.pk-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px; }
+.pk-name {
+  font-size: 12.5px; font-weight: 700; color: var(--lm-ink); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pk-sub { font-size: 10px; color: var(--lm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #st-lm-root[data-lm-theme="ph-hub"] {
   --lm-accent: #ff9000;
   --lm-solid: #ff9000;
@@ -448,6 +492,27 @@ LM.themes.phHub = {
 }
 `,
   slots: {
+    // Hub-style channel grid: 16:9 stills with a duration-style corner badge
+    renderCharacterPicker({ entities, state, escapeHtml }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const cells = entities.map((e) => {
+        const isSession = e.key === session;
+        const sub = e.kind === 'group'
+          ? `${e.memberCount || 0} 位成员`
+          : (e.lastChat ? `最近 · ${e.lastChat}` : '角色频道');
+        const bg = e.avatarUrl ? ` style="background-image:url('${escapeHtml(e.avatarUrl)}')"` : '';
+        return `<button type="button" class="pk-cell${e.key === viewing ? ' is-viewing' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-thumb"${bg}><span class="pk-dur">${isSession ? '当前' : (e.kind === 'group' ? 'GROUP' : 'CH')}</span></span>
+          <span class="pk-meta">
+            <span class="pk-name">${escapeHtml(e.name)}</span>
+            <span class="pk-sub">${escapeHtml(sub)}</span>
+          </span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-grid">${cells}</div>`;
+    },
     renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
       return `
         <div class="lm-ph-search-bar">

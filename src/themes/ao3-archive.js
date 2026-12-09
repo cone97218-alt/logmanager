@@ -9,7 +9,53 @@ LM.themes.ao3Archive = {
   swatch: ['#990000', '#5a0000'],
   timelineVariant: 'tabs',
   supportsGrid: false,
+  pickerMeta: {
+    eyebrow: 'AUTHOR INDEX',
+    title: '作者目录',
+    placeholder: '搜索作者…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: AO3 author index (tags as links) ── */
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-head {
+  padding: 14px 16px 10px;
+  background: var(--lm-ao3-bar);
+  color: #fff;
+}
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-head .lm-icon-btn { color: #fff; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-eyebrow { color: rgba(255, 255, 255, 0.72); letter-spacing: 0.16em; }
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-title {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 19px; font-weight: 700; color: #fff;
+}
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-search {
+  border-radius: 3px; height: 36px; margin: 0 16px 8px;
+}
+#st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-list { padding: 0 6px 8px; }
+
+.pk-list { display: flex; flex-direction: column; }
+.pk-row {
+  display: flex; flex-direction: column; gap: 5px; width: 100%;
+  padding: 12px 12px; border: none; border-bottom: 1px solid var(--lm-line);
+  background: transparent; text-align: left; cursor: pointer;
+}
+.pk-row:active { background: var(--lm-card-hover); }
+.pk-row.is-viewing { box-shadow: inset 3px 0 0 var(--lm-ao3-bar); }
+.pk-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pk-name {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 15px; font-weight: 700;
+  color: var(--lm-ao3-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-row.is-viewing .pk-name { text-decoration: underline; text-underline-offset: 3px; }
+.pk-count { font-size: 11px; color: var(--lm-faint); flex-shrink: 0; }
+.pk-now {
+  margin-left: auto; flex-shrink: 0; padding: 1px 6px; border-radius: 3px;
+  background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
+}
+.pk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.pk-tag {
+  padding: 1px 6px; border: 1px solid var(--lm-line-strong); border-radius: 3px;
+  font-size: 10px; color: var(--lm-muted); background: var(--lm-recessed);
+}
 #st-lm-root[data-lm-theme="ao3-archive"] {
   --lm-radius-shell: 4px;
   --lm-radius-card: 3px;
@@ -383,6 +429,25 @@ LM.themes.ao3Archive = {
 }
 `,
   slots: {
+    // Author index: serif names in brick red, tags rendered as AO3-style tag links
+    renderCharacterPicker({ entities, state, escapeHtml }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const rows = entities.map((e) => {
+        const isSession = e.key === session;
+        const tags = (e.tags?.length ? e.tags : [e.kind === 'group' ? 'Group' : 'Character']).slice(0, 3);
+        return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-head">
+            <span class="pk-name">${escapeHtml(e.name)}</span>
+            <span class="pk-count">${e.kind === 'group' ? `${e.memberCount || 0} 位成员` : ''}</span>
+            ${isSession ? '<span class="pk-now">当前</span>' : ''}
+          </span>
+          <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('')}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-list">${rows}</div>`;
+    },
     renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
       return `
         <div class="lm-ao3-search-row">

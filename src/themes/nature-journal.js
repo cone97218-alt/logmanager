@@ -9,7 +9,56 @@ LM.themes.natureJournal = {
   swatch: ['#1a1a1a', '#c41230'],
   timelineVariant: 'tabs',
   supportsGrid: false,
+  pickerMeta: {
+    eyebrow: 'AUTHOR INDEX',
+    title: 'Authors',
+    placeholder: 'Search authors…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: journal author index (three-line table) ── */
+#st-lm-root[data-lm-theme="nature-journal"] .lm-picker-head { padding: 16px 18px 6px; border-bottom: 2px solid var(--lm-ink); }
+#st-lm-root[data-lm-theme="nature-journal"] .lm-picker-eyebrow {
+  color: var(--lm-accent); letter-spacing: 0.22em;
+}
+#st-lm-root[data-lm-theme="nature-journal"] .lm-picker-title {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
+}
+#st-lm-root[data-lm-theme="nature-journal"] .lm-picker-search {
+  border-radius: 0; border-width: 0 0 1px; height: 36px; margin: 0 18px 6px; background: transparent; padding-left: 0;
+}
+#st-lm-root[data-lm-theme="nature-journal"] .lm-picker-list { padding: 0 8px 8px; }
+
+.pk-tbl { display: flex; flex-direction: column; padding: 0 4px; }
+.pk-th {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 84px; gap: 10px;
+  padding: 8px 6px 5px; border-bottom: 1px solid var(--lm-ink);
+  font-family: var(--lm-serif); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lm-muted);
+}
+.pk-th span:last-child { text-align: right; }
+.pk-tr {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 84px; gap: 10px; align-items: center;
+  width: 100%; padding: 9px 6px; border: none; border-bottom: 1px solid var(--lm-line);
+  background: transparent; text-align: left; cursor: pointer;
+}
+.pk-tr:active { background: var(--lm-recessed); }
+.pk-tr.is-viewing { box-shadow: inset 2px 0 0 var(--lm-accent); }
+.pk-portrait {
+  width: 34px; height: 44px; border-radius: 2px; overflow: hidden; background: var(--lm-recessed);
+  display: flex; align-items: center; justify-content: center; color: var(--lm-faint); font-size: 12px;
+}
+.pk-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(0.25); }
+.pk-author { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pk-name {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 14px; font-weight: 600; color: var(--lm-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-aff { font-size: 10px; color: var(--lm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-ref {
+  text-align: right; font-family: var(--lm-mono); font-size: 9px; color: var(--lm-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-tr.is-viewing .pk-ref { color: var(--lm-accent); font-weight: 700; }
 #st-lm-root[data-lm-theme="nature-journal"] {
   --lm-radius-shell: 4px;
   --lm-radius-card: 2px;
@@ -396,6 +445,33 @@ LM.themes.natureJournal = {
 }
 `,
   slots: {
+    // Author index table: portrait · name/affiliation · last reference
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const rows = entities.map((e) => {
+        const isSession = e.key === session;
+        const aff = e.kind === 'group'
+          ? `${e.memberCount || 0} members`
+          : (e.tags?.length ? e.tags.slice(0, 2).join(', ') : 'Independent');
+        const ref = isSession ? 'CURRENT' : (e.lastChat || '—');
+        return `<button type="button" class="pk-tr${e.key === viewing ? ' is-viewing' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-portrait">${e.avatarUrl
+            ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="pk-author">
+            <span class="pk-name">${escapeHtml(e.name)}</span>
+            <span class="pk-aff">${escapeHtml(aff)}</span>
+          </span>
+          <span class="pk-ref">${escapeHtml(ref.length > 18 ? `${ref.slice(0, 18)}…` : ref)}</span>
+        </button>`;
+      }).join('');
+      return `<div class="pk-tbl">
+        <div class="pk-th"><span></span><span>Author</span><span>Last ref.</span></div>
+        ${rows}
+      </div>`;
+    },
     renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
       return `
         <div class="lm-nat-search-row">

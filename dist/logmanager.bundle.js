@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.10.1+b521914aa5
- * Built: 2026-12-09T23:20:08.426Z
+ * ST LogManager v1.11.0+efb4afd423
+ * Built: 2026-12-09T23:28:17.732Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.10.1",
-    BUILD_HASH: "b521914aa5",
-    BUILD_TIME: "2026-12-09T23:20:08.426Z",
+    VERSION: "1.11.0",
+    BUILD_HASH: "efb4afd423",
+    BUILD_TIME: "2026-12-09T23:28:17.732Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4060,6 +4060,7 @@
         swatch: Array.isArray(themeDef.swatch) ? themeDef.swatch : ['#18181b', '#71717a'],
         timelineVariant: themeDef.timelineVariant || 'pulse',
         supportsGrid: themeDef.supportsGrid !== false,
+        pickerMeta: themeDef.pickerMeta || null,
         css: themeDef.css || '',
         slots: themeDef.slots || {},
       });
@@ -4539,6 +4540,12 @@
     icon: 'fa-regular fa-gem',
     category: 'editorial',
     swatch: ['#fa7e1e', '#d62976'],
+    pickerMeta: {
+      eyebrow: 'SWITCH PROFILE',
+      title: '切换账号',
+      placeholder: '搜索账号或群组…',
+      tip: '点头像即可预览 · 不会离开当前聊天',
+    },
     css: `
   #st-lm-root[data-lm-theme="ins-lux"][data-lm-mode="dark"] {
     --lm-ink: #f4f4f6;
@@ -4875,8 +4882,138 @@
       gap: 12px;
     }
   }
+
+  /* ── Character switcher: profile wall (avatar-first, zero rows) ── */
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-head {
+    padding: 20px 18px 8px;
+  }
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-eyebrow {
+    font-family: var(--lm-sans);
+    letter-spacing: 0.22em;
+    font-size: 8.5px;
+  }
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-title {
+    font-family: var(--lm-sans);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-search {
+    border-radius: 999px;
+    height: 40px;
+    margin: 0 18px 4px;
+  }
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-chips {
+    padding: 6px 18px 4px;
+  }
+  #st-lm-root[data-lm-theme="ins-lux"] .lm-picker-list {
+    padding: 4px 12px 10px;
+  }
+
+  .pk-wall {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 8px;
+    padding: 10px 4px 22px;
+  }
+
+  .pk-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pk-ring {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    padding: 2px;
+    background: var(--lm-line);
+    transition: transform 0.16s var(--lm-ease);
+  }
+
+  .pk-cell:active .pk-ring {
+    transform: scale(0.94);
+  }
+
+  .pk-cell.is-viewing .pk-ring {
+    background: linear-gradient(135deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5);
+  }
+
+  .pk-cell.is-session .pk-ring {
+    box-shadow: 0 0 0 2px var(--lm-ink);
+  }
+
+  .pk-av {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    border: 2px solid var(--lm-card-solid);
+    color: var(--lm-faint);
+    font-size: 20px;
+  }
+
+  .pk-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .pk-name {
+    max-width: 100%;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pk-meta {
+    margin-top: -4px;
+    font-size: 9.5px;
+    color: var(--lm-faint);
+  }
+
+  .pk-cell.is-session .pk-meta {
+    color: var(--lm-ink);
+    font-weight: 700;
+  }
   `,
     slots: {
+      // Instagram-style avatar wall: no list, no rows — you recognise people by face
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const cells = entities.map((e) => {
+          const isViewing = e.key === viewing;
+          const isSession = e.key === session;
+          return `<button type="button" class="pk-cell${isViewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${isViewing}">
+            <span class="pk-ring"><span class="pk-av">${e.avatarUrl
+              ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+              : icons.render(e.kind === 'group' ? 'group' : 'character')}</span></span>
+            <span class="pk-name">${escapeHtml(e.name)}</span>
+            <span class="pk-meta">${isSession ? '当前' : e.fav ? '已收藏' : (e.kind === 'group' ? '群组' : '角色')}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-wall">${cells}</div>`;
+      },
       renderHero({ ctx, stats, state, toolbarHtml, escapeHtml, formatBytes, formatCompactNumber, icons }) {
         const isStats = state.insTab === 'stats';
         const avatarImg = ctx.avatarUrl
@@ -4940,6 +5077,12 @@
     swatch: ['#0f1419', '#1d9bf0'],
     timelineVariant: 'tabs',
     supportsGrid: false,
+    pickerMeta: {
+      eyebrow: 'WHO TO FOLLOW',
+      title: '切换账号',
+      placeholder: '搜索名字或 @账号…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
   #st-lm-root[data-lm-theme="x-timeline"] {
     --lm-x-blue: #1d9bf0;
@@ -5398,8 +5541,147 @@
     border-color: var(--lm-x-blue);
     color: #fff;
   }
+
+  /* ── Character switcher: "who to follow" list (handle-first, follow buttons) ── */
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-picker-head {
+    padding: 14px 16px 6px;
+  }
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-picker-title {
+    font-family: var(--lm-sans);
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-picker-eyebrow {
+    font-family: var(--lm-sans);
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
+    color: var(--lm-x-blue);
+  }
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-picker-search {
+    border-radius: 999px;
+    height: 38px;
+    margin: 0 16px 6px;
+    background: var(--lm-recessed);
+  }
+  #st-lm-root[data-lm-theme="x-timeline"] .lm-picker-list {
+    padding: 0 4px 8px;
+  }
+
+  .pk-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 11px 12px;
+    border: none;
+    border-bottom: 1px solid var(--lm-line);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pk-row:active {
+    background: var(--lm-card-hover);
+  }
+
+  .pk-av {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--lm-faint);
+  }
+
+  .pk-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .pk-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .pk-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--lm-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pk-name .fa-certificate {
+    color: var(--lm-x-blue);
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .pk-handle {
+    font-size: 12.5px;
+    color: var(--lm-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pk-go {
+    flex-shrink: 0;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: var(--lm-ink);
+    color: var(--lm-card-solid);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .pk-row.is-session .pk-go {
+    background: transparent;
+    border: 1px solid var(--lm-line-strong);
+    color: var(--lm-ink);
+  }
   `,
     slots: {
+      // X-style "who to follow": @handle under the name, follow-pill on the right
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const rows = entities.map((e) => {
+          const isSession = e.key === session;
+          const handle = `@${String(e.avatarId || e.name || 'user')
+            .replace(/\.(png|jpg|jpeg|webp)$/i, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9_\u4e00-\u9fa5]/g, '')
+            .slice(0, 16) || 'user'}`;
+          return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-av">${e.avatarUrl
+              ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+              : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+            <span class="pk-main">
+              <span class="pk-name">${escapeHtml(e.name)}${e.fav ? icons.render('verified') : ''}</span>
+              <span class="pk-handle">${escapeHtml(handle)}</span>
+            </span>
+            <span class="pk-go">${isSession ? '当前' : '进入'}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-people">${rows}</div>`;
+      },
       renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
         return `
           <div class="lm-x-tabs" role="tablist">
@@ -5523,7 +5805,51 @@
     category: 'app',
     swatch: ['#111111', '#ff9000'],
     timelineVariant: 'tabs',
+    pickerMeta: {
+      eyebrow: 'CHANNELS',
+      title: '切换频道',
+      placeholder: '搜索频道或创作者…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: channel grid (16:9 thumbnails) ── */
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-picker-head { padding: 16px 16px 6px; }
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.2em; }
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-picker-title {
+    font-family: var(--lm-sans); font-size: 20px; font-weight: 800; letter-spacing: -0.02em;
+  }
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-picker-search {
+    border-radius: 10px; height: 38px; margin: 0 16px 6px; background: var(--lm-recessed);
+  }
+
+  #st-lm-root[data-lm-theme="ph-hub"] .lm-picker-list { padding: 2px 10px 10px; }
+
+  .pk-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 8px 2px 18px;
+  }
+  .pk-cell {
+    display: flex; flex-direction: column; gap: 7px; padding: 0; border: none; background: none; text-align: left; cursor: pointer;
+  }
+  .pk-thumb {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px;
+    background-color: var(--lm-recessed); background-size: cover; background-position: 50% 22%;
+    overflow: hidden; border: 1px solid var(--lm-line);
+  }
+  .pk-cell.is-viewing .pk-thumb {
+    border-color: var(--lm-accent); box-shadow: 0 0 0 2px rgba(255, 144, 0, 0.22);
+  }
+  .pk-dur {
+    position: absolute; right: 5px; bottom: 5px; padding: 1px 5px; border-radius: 3px;
+    background: rgba(0, 0, 0, 0.78); color: #fff; font-family: var(--lm-mono);
+    font-size: 8.5px; letter-spacing: 0.04em;
+  }
+  .pk-cell.is-viewing .pk-dur { background: var(--lm-accent); color: #141414; font-weight: 700; }
+  .pk-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px; }
+  .pk-name {
+    font-size: 12.5px; font-weight: 700; color: var(--lm-ink); line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .pk-sub { font-size: 10px; color: var(--lm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #st-lm-root[data-lm-theme="ph-hub"] {
     --lm-accent: #ff9000;
     --lm-solid: #ff9000;
@@ -5963,6 +6289,27 @@
   }
   `,
     slots: {
+      // Hub-style channel grid: 16:9 stills with a duration-style corner badge
+      renderCharacterPicker({ entities, state, escapeHtml }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const cells = entities.map((e) => {
+          const isSession = e.key === session;
+          const sub = e.kind === 'group'
+            ? `${e.memberCount || 0} 位成员`
+            : (e.lastChat ? `最近 · ${e.lastChat}` : '角色频道');
+          const bg = e.avatarUrl ? ` style="background-image:url('${escapeHtml(e.avatarUrl)}')"` : '';
+          return `<button type="button" class="pk-cell${e.key === viewing ? ' is-viewing' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-thumb"${bg}><span class="pk-dur">${isSession ? '当前' : (e.kind === 'group' ? 'GROUP' : 'CH')}</span></span>
+            <span class="pk-meta">
+              <span class="pk-name">${escapeHtml(e.name)}</span>
+              <span class="pk-sub">${escapeHtml(sub)}</span>
+            </span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-grid">${cells}</div>`;
+      },
       renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
         return `
           <div class="lm-ph-search-bar">
@@ -6078,7 +6425,62 @@
     category: 'editorial',
     swatch: ['#9e3a32', '#d4b483'],
     timelineVariant: 'tabs',
+    pickerMeta: {
+      eyebrow: 'TABLE OF CONTENTS',
+      title: '目录',
+      placeholder: '翻找名字…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: journal index cards (No. + wax seal) ── */
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-picker-head {
+    padding: 16px 18px 8px; border-bottom: 1px dashed var(--lm-line-strong);
+  }
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.2em; }
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-picker-title {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 600; letter-spacing: 0.04em;
+  }
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-picker-search {
+    border-radius: 2px; height: 36px; margin: 0 18px 8px;
+    background: color-mix(in srgb, var(--lm-ink) 4%, transparent);
+  }
+  #st-lm-root[data-lm-theme="paper-journal"] .lm-picker-list { padding: 0 12px 10px; }
+
+  .pk-row {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    margin-top: 10px; padding: 12px 14px 12px 12px;
+    border: 1px solid var(--lm-line);
+    border-left: 3px solid var(--lm-accent);
+    border-radius: 3px;
+    background:
+      repeating-linear-gradient(180deg, transparent 0, transparent 27px, color-mix(in srgb, var(--lm-ink) 5%, transparent) 27px, color-mix(in srgb, var(--lm-ink) 5%, transparent) 28px),
+      var(--lm-card);
+    text-align: left; cursor: pointer;
+  }
+  .pk-row:active { transform: translateY(1px); }
+  .pk-row.is-viewing {
+    background:
+      repeating-linear-gradient(180deg, transparent 0, transparent 27px, color-mix(in srgb, var(--lm-ink) 6%, transparent) 27px, color-mix(in srgb, var(--lm-ink) 6%, transparent) 28px),
+      color-mix(in srgb, var(--lm-accent) 7%, var(--lm-card));
+  }
+  .pk-no {
+    flex-shrink: 0; font-family: var(--lm-mono); font-size: 9px; letter-spacing: 0.08em;
+    color: var(--lm-faint); writing-mode: vertical-rl; text-orientation: mixed;
+    padding: 2px 0;
+  }
+  .pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pk-title {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 15.5px; font-weight: 600; color: var(--lm-ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-sub {
+    font-size: 10.5px; color: var(--lm-muted); font-style: italic;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-seal {
+    flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--lm-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lm-accent) 22%, transparent);
+  }
   #st-lm-root[data-lm-theme="paper-journal"] {
     --lm-radius-shell: 20px;
     --lm-radius-card: 10px;
@@ -6264,6 +6666,27 @@
   }
   `,
     slots: {
+      // Table of contents: numbered entries on ruled paper, wax-seal dot for favourites
+      renderCharacterPicker({ entities, state, escapeHtml }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const rows = entities.map((e, i) => {
+          const isSession = e.key === session;
+          const sub = e.kind === 'group'
+            ? `${e.memberCount || 0} 位成员`
+            : (e.lastChat ? `最近 · ${e.lastChat}` : '尚无记录');
+          return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-no">No.${String(i + 1).padStart(2, '0')}</span>
+            <span class="pk-main">
+              <span class="pk-title">${escapeHtml(e.name)}${isSession ? ' · 当前' : ''}</span>
+              <span class="pk-sub">${escapeHtml(sub)}</span>
+            </span>
+            ${e.fav ? '<span class="pk-seal" title="已收藏"></span>' : ''}
+          </button>`;
+        }).join('');
+        return `<div class="pk-toc">${rows}</div>`;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const stamps = buckets.slice().reverse().map((b) =>
@@ -6301,7 +6724,52 @@
     category: 'app',
     swatch: ['#f27aa9', '#e85c93'],
     timelineVariant: 'tabs',
+    pickerMeta: {
+      eyebrow: 'CHARACTER SHELF',
+      title: '角色书架',
+      placeholder: '搜索角色 / 群组…',
+      tip: '点封面只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: 3-column manga shelf ── */
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-picker-head { padding: 16px 16px 6px; }
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.18em; }
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-picker-title {
+    font-family: var(--lm-sans); font-size: 20px; font-weight: 800; letter-spacing: -0.01em;
+  }
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-picker-search { border-radius: 999px; height: 38px; margin: 0 16px 6px; }
+  #st-lm-root[data-lm-theme="pica-comic"] .lm-picker-list { padding: 2px 10px 10px; }
+
+  .pk-shelf {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 9px; padding: 8px 2px 20px;
+  }
+  .pk-cell {
+    display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; cursor: pointer; text-align: left;
+  }
+  .pk-cover {
+    position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden;
+    background: var(--lm-recessed); border: 1px solid var(--lm-line);
+    box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.45);
+  }
+  .pk-cell.is-viewing .pk-cover {
+    border-color: var(--lm-accent); box-shadow: 0 0 0 2px rgba(237, 108, 158, 0.28), 0 6px 14px -8px rgba(0, 0, 0, 0.45);
+  }
+  .pk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pk-vol {
+    position: absolute; left: 0; bottom: 0; padding: 2px 6px;
+    background: var(--lm-accent); color: #fff;
+    font-family: var(--lm-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em;
+    border-top-right-radius: 6px;
+  }
+  .pk-now {
+    position: absolute; right: 4px; top: 4px; padding: 1px 5px; border-radius: 3px;
+    background: rgba(255, 255, 255, 0.92); color: #a3315c; font-size: 8.5px; font-weight: 800;
+  }
+  .pk-title {
+    font-size: 11.5px; font-weight: 700; color: var(--lm-ink); line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px;
+  }
+  .pk-sub { font-size: 9.5px; color: var(--lm-faint); padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #st-lm-root[data-lm-theme="pica-comic"] {
     --lm-radius-shell: 22px;
     --lm-radius-card: 12px;
@@ -6653,6 +7121,26 @@
   }
   `,
     slots: {
+      // Bookshelf: portrait covers with a volume badge, 3 per row
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const cells = entities.map((e, i) => {
+          const isSession = e.key === session;
+          const sub = e.kind === 'group' ? `${e.memberCount || 0} 位成员` : (e.lastChat || '角色');
+          return `<button type="button" class="pk-cell${e.key === viewing ? ' is-viewing' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-cover">
+              ${e.avatarUrl ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">` : icons.render(e.kind === 'group' ? 'group' : 'character')}
+              <span class="pk-vol">No.${String(i + 1).padStart(2, '0')}</span>
+              ${isSession ? '<span class="pk-now">当前</span>' : ''}
+            </span>
+            <span class="pk-title">${escapeHtml(e.name)}</span>
+            <span class="pk-sub">${escapeHtml(sub)}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-shelf">${cells}</div>`;
+      },
       renderControls({ state: s, sortInfo, escapeHtml, icons }) {
         return `
           <div class="lm-search-box" style="height:34px">
@@ -6770,7 +7258,56 @@
     swatch: ['#1a1a1a', '#c41230'],
     timelineVariant: 'tabs',
     supportsGrid: false,
+    pickerMeta: {
+      eyebrow: 'AUTHOR INDEX',
+      title: 'Authors',
+      placeholder: 'Search authors…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: journal author index (three-line table) ── */
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-head { padding: 16px 18px 6px; border-bottom: 2px solid var(--lm-ink); }
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-eyebrow {
+    color: var(--lm-accent); letter-spacing: 0.22em;
+  }
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-title {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
+  }
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-search {
+    border-radius: 0; border-width: 0 0 1px; height: 36px; margin: 0 18px 6px; background: transparent; padding-left: 0;
+  }
+  #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-list { padding: 0 8px 8px; }
+
+  .pk-tbl { display: flex; flex-direction: column; padding: 0 4px; }
+  .pk-th {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 84px; gap: 10px;
+    padding: 8px 6px 5px; border-bottom: 1px solid var(--lm-ink);
+    font-family: var(--lm-serif); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lm-muted);
+  }
+  .pk-th span:last-child { text-align: right; }
+  .pk-tr {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 84px; gap: 10px; align-items: center;
+    width: 100%; padding: 9px 6px; border: none; border-bottom: 1px solid var(--lm-line);
+    background: transparent; text-align: left; cursor: pointer;
+  }
+  .pk-tr:active { background: var(--lm-recessed); }
+  .pk-tr.is-viewing { box-shadow: inset 2px 0 0 var(--lm-accent); }
+  .pk-portrait {
+    width: 34px; height: 44px; border-radius: 2px; overflow: hidden; background: var(--lm-recessed);
+    display: flex; align-items: center; justify-content: center; color: var(--lm-faint); font-size: 12px;
+  }
+  .pk-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(0.25); }
+  .pk-author { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .pk-name {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 14px; font-weight: 600; color: var(--lm-ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-aff { font-size: 10px; color: var(--lm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pk-ref {
+    text-align: right; font-family: var(--lm-mono); font-size: 9px; color: var(--lm-faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-tr.is-viewing .pk-ref { color: var(--lm-accent); font-weight: 700; }
   #st-lm-root[data-lm-theme="nature-journal"] {
     --lm-radius-shell: 4px;
     --lm-radius-card: 2px;
@@ -7157,6 +7694,33 @@
   }
   `,
     slots: {
+      // Author index table: portrait · name/affiliation · last reference
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const rows = entities.map((e) => {
+          const isSession = e.key === session;
+          const aff = e.kind === 'group'
+            ? `${e.memberCount || 0} members`
+            : (e.tags?.length ? e.tags.slice(0, 2).join(', ') : 'Independent');
+          const ref = isSession ? 'CURRENT' : (e.lastChat || '—');
+          return `<button type="button" class="pk-tr${e.key === viewing ? ' is-viewing' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-portrait">${e.avatarUrl
+              ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+              : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+            <span class="pk-author">
+              <span class="pk-name">${escapeHtml(e.name)}</span>
+              <span class="pk-aff">${escapeHtml(aff)}</span>
+            </span>
+            <span class="pk-ref">${escapeHtml(ref.length > 18 ? `${ref.slice(0, 18)}…` : ref)}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-tbl">
+          <div class="pk-th"><span></span><span>Author</span><span>Last ref.</span></div>
+          ${rows}
+        </div>`;
+      },
       renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
         return `
           <div class="lm-nat-search-row">
@@ -7274,7 +7838,53 @@
     swatch: ['#990000', '#5a0000'],
     timelineVariant: 'tabs',
     supportsGrid: false,
+    pickerMeta: {
+      eyebrow: 'AUTHOR INDEX',
+      title: '作者目录',
+      placeholder: '搜索作者…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: AO3 author index (tags as links) ── */
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-head {
+    padding: 14px 16px 10px;
+    background: var(--lm-ao3-bar);
+    color: #fff;
+  }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-head .lm-icon-btn { color: #fff; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-eyebrow { color: rgba(255, 255, 255, 0.72); letter-spacing: 0.16em; }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-title {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 19px; font-weight: 700; color: #fff;
+  }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-search {
+    border-radius: 3px; height: 36px; margin: 0 16px 8px;
+  }
+  #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-list { padding: 0 6px 8px; }
+
+  .pk-list { display: flex; flex-direction: column; }
+  .pk-row {
+    display: flex; flex-direction: column; gap: 5px; width: 100%;
+    padding: 12px 12px; border: none; border-bottom: 1px solid var(--lm-line);
+    background: transparent; text-align: left; cursor: pointer;
+  }
+  .pk-row:active { background: var(--lm-card-hover); }
+  .pk-row.is-viewing { box-shadow: inset 3px 0 0 var(--lm-ao3-bar); }
+  .pk-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .pk-name {
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 15px; font-weight: 700;
+    color: var(--lm-ao3-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-row.is-viewing .pk-name { text-decoration: underline; text-underline-offset: 3px; }
+  .pk-count { font-size: 11px; color: var(--lm-faint); flex-shrink: 0; }
+  .pk-now {
+    margin-left: auto; flex-shrink: 0; padding: 1px 6px; border-radius: 3px;
+    background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
+  }
+  .pk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pk-tag {
+    padding: 1px 6px; border: 1px solid var(--lm-line-strong); border-radius: 3px;
+    font-size: 10px; color: var(--lm-muted); background: var(--lm-recessed);
+  }
   #st-lm-root[data-lm-theme="ao3-archive"] {
     --lm-radius-shell: 4px;
     --lm-radius-card: 3px;
@@ -7648,6 +8258,25 @@
   }
   `,
     slots: {
+      // Author index: serif names in brick red, tags rendered as AO3-style tag links
+      renderCharacterPicker({ entities, state, escapeHtml }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const rows = entities.map((e) => {
+          const isSession = e.key === session;
+          const tags = (e.tags?.length ? e.tags : [e.kind === 'group' ? 'Group' : 'Character']).slice(0, 3);
+          return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-head">
+              <span class="pk-name">${escapeHtml(e.name)}</span>
+              <span class="pk-count">${e.kind === 'group' ? `${e.memberCount || 0} 位成员` : ''}</span>
+              ${isSession ? '<span class="pk-now">当前</span>' : ''}
+            </span>
+            <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('')}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-list">${rows}</div>`;
+      },
       renderControls({ state: s, stats, sortInfo, escapeHtml, icons }) {
         return `
           <div class="lm-ao3-search-row">
@@ -7764,7 +8393,58 @@
     icon: 'fa-solid fa-book-bookmark',
     category: 'app',
     swatch: ['#269f7d', '#e55656'],
+    pickerMeta: {
+      eyebrow: 'AUTHOR COLUMN',
+      title: '作者专栏',
+      placeholder: '搜索作者 / 专栏…',
+      tip: '点选只切换浏览 · 不会离开当前聊天',
+    },
     css: `
+  /* ── Character switcher: author column list (square cover + green action) ── */
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-head {
+    padding: 14px 16px 8px; background: var(--lm-jj-green); color: #fff;
+  }
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-head .lm-icon-btn { color: #fff; }
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-eyebrow { color: rgba(255, 255, 255, 0.78); letter-spacing: 0.16em; }
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-title {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 19px; font-weight: 700; color: #fff;
+  }
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-search {
+    border-radius: 4px; height: 36px; margin: 0 16px 8px;
+  }
+  #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-list { padding: 0 8px 8px; }
+
+  .pk-row {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    padding: 11px 8px; border: none; border-bottom: 1px solid var(--lm-line);
+    background: transparent; text-align: left; cursor: pointer;
+  }
+  .pk-row:active { background: var(--lm-recessed); }
+  .pk-cover {
+    width: 44px; height: 58px; border-radius: 3px; overflow: hidden; background: var(--lm-recessed);
+    border: 1px solid var(--lm-line); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; color: var(--lm-faint);
+  }
+  .pk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .pk-name {
+    font-size: 14.5px; font-weight: 700; color: var(--lm-ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-sub {
+    font-size: 10.5px; color: var(--lm-faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pk-go {
+    flex-shrink: 0; padding: 4px 9px; border-radius: 3px;
+    border: 1px solid var(--lm-jj-green); color: var(--lm-jj-green);
+    font-size: 10.5px; font-weight: 700;
+  }
+  .pk-row.is-viewing .pk-go { background: var(--lm-jj-green); color: #fff; }
+  .pk-row.is-session .pk-name::after {
+    content: "当前"; margin-left: 6px; padding: 0 4px; border-radius: 2px;
+    background: var(--lm-jj-flower); color: #fff; font-size: 9px; vertical-align: 1px;
+  }
   #st-lm-root[data-lm-theme="jjwxc"] {
     --lm-jj-green: #269f7d;
     --lm-jj-green-deep: #1b8869;
@@ -8245,6 +8925,29 @@
   }
   `,
     slots: {
+      // Author column: square cover, name + latest update, green "进入专栏"
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
+        const viewing = state.ctx?.key;
+        const session = state.sessionCtx?.key;
+        const rows = entities.map((e) => {
+          const isSession = e.key === session;
+          const sub = e.kind === 'group'
+            ? `${e.memberCount || 0} 位成员`
+            : (e.lastChat ? `最近更新 · ${e.lastChat}` : '暂无作品');
+          return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}${isSession ? ' is-session' : ''}"
+            data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+            <span class="pk-cover">${e.avatarUrl
+              ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+              : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+            <span class="pk-main">
+              <span class="pk-name">${escapeHtml(e.name)}</span>
+              <span class="pk-sub">${escapeHtml(sub)}</span>
+            </span>
+            <span class="pk-go">${isSession ? '专栏' : '进专栏'}</span>
+          </button>`;
+        }).join('');
+        return `<div class="pk-list">${rows}</div>`;
+      },
       renderTimeline({ buckets, activeKey, escapeHtml }) {
         if (!buckets.length) return '';
         const flowerPath = 'M15.06 13.2 C13.41 3.68 26.59 3.68 24.94 13.2 C33.48 8.69 37.56 21.23 27.99 22.6 C34.93 29.33 24.26 37.08 20 28.4 C15.74 37.08 5.07 29.33 12.01 22.6 C2.44 21.23 6.52 8.69 15.06 13.2 Z';
@@ -9240,25 +9943,26 @@
       // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
       let card = slot.querySelector('[data-lm-part="picker"]');
       if (!card) {
+        const meta = activeTheme?.pickerMeta || {};
         slot.innerHTML = `
           <div class="lm-picker-scrim" data-action="close-picker"></div>
-          <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="切换角色">
+          <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="${escapeHtml(meta.title || '切换角色')}">
             <div class="lm-picker-head">
               <div class="lm-picker-heading">
-                <span class="lm-picker-eyebrow">SELECT PORTRAIT · 档案目录</span>
-                <span class="lm-picker-title">切换角色</span>
+                <span class="lm-picker-eyebrow">${escapeHtml(meta.eyebrow || 'SELECT PORTRAIT · 档案目录')}</span>
+                <span class="lm-picker-title">${escapeHtml(meta.title || '切换角色')}</span>
               </div>
               <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${icons.render('close')}</button>
             </div>
             <div class="lm-picker-search">
               ${icons.render('search')}
-              <input type="text" class="lm-picker-input" placeholder="搜索角色 / 群组…" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
+              <input type="text" class="lm-picker-input" placeholder="${escapeHtml(meta.placeholder || '搜索角色 / 群组…')}" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
               <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
             </div>
             <div class="lm-picker-chips"></div>
             <div class="lm-picker-return-slot"></div>
             <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
-            <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">点选只切换浏览 · 不会离开当前聊天</span></div>
+            <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">${escapeHtml(meta.tip || '点选只切换浏览 · 不会离开当前聊天')}</span></div>
           </div>
         `;
         card = slot.querySelector('[data-lm-part="picker"]');

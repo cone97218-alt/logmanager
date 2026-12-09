@@ -64,6 +64,7 @@ LM.themeEngine = (() => {
       swatch: Array.isArray(themeDef.swatch) ? themeDef.swatch : ['#18181b', '#71717a'],
       timelineVariant: themeDef.timelineVariant || 'pulse',
       supportsGrid: themeDef.supportsGrid !== false,
+      pickerMeta: themeDef.pickerMeta || null,
       css: themeDef.css || '',
       slots: themeDef.slots || {},
     });

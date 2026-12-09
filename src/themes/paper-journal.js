@@ -8,7 +8,62 @@ LM.themes.paperJournal = {
   category: 'editorial',
   swatch: ['#9e3a32', '#d4b483'],
   timelineVariant: 'tabs',
+  pickerMeta: {
+    eyebrow: 'TABLE OF CONTENTS',
+    title: '目录',
+    placeholder: '翻找名字…',
+    tip: '点选只切换浏览 · 不会离开当前聊天',
+  },
   css: `
+/* ── Character switcher: journal index cards (No. + wax seal) ── */
+#st-lm-root[data-lm-theme="paper-journal"] .lm-picker-head {
+  padding: 16px 18px 8px; border-bottom: 1px dashed var(--lm-line-strong);
+}
+#st-lm-root[data-lm-theme="paper-journal"] .lm-picker-eyebrow { color: var(--lm-accent); letter-spacing: 0.2em; }
+#st-lm-root[data-lm-theme="paper-journal"] .lm-picker-title {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 600; letter-spacing: 0.04em;
+}
+#st-lm-root[data-lm-theme="paper-journal"] .lm-picker-search {
+  border-radius: 2px; height: 36px; margin: 0 18px 8px;
+  background: color-mix(in srgb, var(--lm-ink) 4%, transparent);
+}
+#st-lm-root[data-lm-theme="paper-journal"] .lm-picker-list { padding: 0 12px 10px; }
+
+.pk-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  margin-top: 10px; padding: 12px 14px 12px 12px;
+  border: 1px solid var(--lm-line);
+  border-left: 3px solid var(--lm-accent);
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0, transparent 27px, color-mix(in srgb, var(--lm-ink) 5%, transparent) 27px, color-mix(in srgb, var(--lm-ink) 5%, transparent) 28px),
+    var(--lm-card);
+  text-align: left; cursor: pointer;
+}
+.pk-row:active { transform: translateY(1px); }
+.pk-row.is-viewing {
+  background:
+    repeating-linear-gradient(180deg, transparent 0, transparent 27px, color-mix(in srgb, var(--lm-ink) 6%, transparent) 27px, color-mix(in srgb, var(--lm-ink) 6%, transparent) 28px),
+    color-mix(in srgb, var(--lm-accent) 7%, var(--lm-card));
+}
+.pk-no {
+  flex-shrink: 0; font-family: var(--lm-mono); font-size: 9px; letter-spacing: 0.08em;
+  color: var(--lm-faint); writing-mode: vertical-rl; text-orientation: mixed;
+  padding: 2px 0;
+}
+.pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pk-title {
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 15.5px; font-weight: 600; color: var(--lm-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-sub {
+  font-size: 10.5px; color: var(--lm-muted); font-style: italic;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pk-seal {
+  flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--lm-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lm-accent) 22%, transparent);
+}
 #st-lm-root[data-lm-theme="paper-journal"] {
   --lm-radius-shell: 20px;
   --lm-radius-card: 10px;
@@ -194,6 +249,27 @@ LM.themes.paperJournal = {
 }
 `,
   slots: {
+    // Table of contents: numbered entries on ruled paper, wax-seal dot for favourites
+    renderCharacterPicker({ entities, state, escapeHtml }) {
+      const viewing = state.ctx?.key;
+      const session = state.sessionCtx?.key;
+      const rows = entities.map((e, i) => {
+        const isSession = e.key === session;
+        const sub = e.kind === 'group'
+          ? `${e.memberCount || 0} 位成员`
+          : (e.lastChat ? `最近 · ${e.lastChat}` : '尚无记录');
+        return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
+          data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
+          <span class="pk-no">No.${String(i + 1).padStart(2, '0')}</span>
+          <span class="pk-main">
+            <span class="pk-title">${escapeHtml(e.name)}${isSession ? ' · 当前' : ''}</span>
+            <span class="pk-sub">${escapeHtml(sub)}</span>
+          </span>
+          ${e.fav ? '<span class="pk-seal" title="已收藏"></span>' : ''}
+        </button>`;
+      }).join('');
+      return `<div class="pk-toc">${rows}</div>`;
+    },
     renderTimeline({ buckets, activeKey, escapeHtml }) {
       if (!buckets.length) return '';
       const stamps = buckets.slice().reverse().map((b) =>
