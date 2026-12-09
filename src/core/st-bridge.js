@@ -568,6 +568,8 @@ LM.bridge = (() => {
       } else {
         fd.append('avatar_url', activeCtx.avatarId);
         fd.append('character_name', activeCtx.name);
+        // ST's /api/chats/import sanitizes user_name — omitting it throws a 500 on 1.19.x
+        fd.append('user_name', getContext()?.name1 || 'User');
       }
 
       const res = await host.fetch(endpoint, {

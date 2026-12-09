@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.9.2+af03ab3a0c
- * Built: 2026-12-09T22:43:11.534Z
+ * ST LogManager v1.9.3+4405990be4
+ * Built: 2026-12-09T23:03:37.088Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.9.2",
-    BUILD_HASH: "af03ab3a0c",
-    BUILD_TIME: "2026-12-09T22:43:11.534Z",
+    VERSION: "1.9.3",
+    BUILD_HASH: "4405990be4",
+    BUILD_TIME: "2026-12-09T23:03:37.088Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1064,6 +1064,8 @@
         } else {
           fd.append('avatar_url', activeCtx.avatarId);
           fd.append('character_name', activeCtx.name);
+          // ST's /api/chats/import sanitizes user_name — omitting it throws a 500 on 1.19.x
+          fd.append('user_name', getContext()?.name1 || 'User');
         }
 
         const res = await host.fetch(endpoint, {
@@ -1314,6 +1316,7 @@
       editingFile: null,     // File currently in inline rename mode
       peekFile: null,        // File currently being previewed
       peekData: null,        // { total, messages }
+      peekSeed: '',          // Last known message text, shown instantly while the full chat loads
       peekLoading: false,
       peekIsBackup: false,   // True when peeking a backup file
       actionSheetFile: null, // Mobile-first bottom action sheet target file
@@ -2706,6 +2709,19 @@
     line-height: 1.62;
   }
 
+  /* Optimistic first paint: the list's last message, shown while the full chat downloads */
+  #st-lm-root .lm-peek-msg.is-seed {
+    opacity: 0.72;
+    border-style: dashed;
+  }
+
+  #st-lm-root .lm-peek-msg.is-seed .lm-peek-msg-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
   #st-lm-root .lm-peek-msg.is-user {
     background: color-mix(in srgb, var(--lm-ink) 6.5%, var(--lm-recessed));
     border-color: var(--lm-line-strong);
@@ -3137,6 +3153,26 @@
     color: var(--lm-muted);
     font-size: 12.5px;
     text-align: center;
+  }
+
+  /* Windowed feed sentinel: keeps the DOM bounded on very large archives */
+  #st-lm-root .lm-feed-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 12px;
+    margin: 6px 0 10px;
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--lm-faint);
+    cursor: pointer;
+    border-radius: 12px;
+  }
+
+  #st-lm-root .lm-feed-more:hover {
+    color: var(--lm-ink);
+    background: var(--lm-recessed);
   }
 
   #st-lm-root .lm-empty i {
@@ -8314,6 +8350,10 @@
     let coverTargetFile = null;
     let studioCat = 'all';
     let uiAbort = null;
+    const FEED_PAGE = 80;
+    let feedLimit = FEED_PAGE;
+    let feedSig = '';
+    let feedObserver = null;
     let fetchAbort = null;
     let deepAbort = null;
     let backupsAbort = null;
@@ -8389,6 +8429,19 @@
       coverInputEl = rootEl.querySelector('#st-lm-cover-input');
   
       bindEvents(signal);
+  
+      // Auto-append the next page of cards as the user approaches the bottom
+      if (typeof host.IntersectionObserver === 'function') {
+        feedObserver?.disconnect();
+        feedObserver = new host.IntersectionObserver((entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          if (store.getVisibleItems().length > feedLimit) {
+            feedLimit += FEED_PAGE;
+            renderFeed();
+          }
+        }, { root: rootEl.querySelector('[data-lm-part="feed-scroll"]'), rootMargin: '800px' });
+      }
+  
       return rootEl;
     }
   
@@ -8748,7 +8801,24 @@
         return;
       }
   
-      feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+      // Windowed feed: bound the cost per keystroke no matter how many chats exist
+      const sig = [s.ctx?.key, s.query, s.filter, s.sort, s.timelineBucket, s.deepSearch, s.deepResults ? 1 : 0, visible.length].join('|');
+      if (sig !== feedSig) {
+        feedSig = sig;
+        feedLimit = FEED_PAGE;
+      }
+      const shown = visible.length > feedLimit ? visible.slice(0, feedLimit) : visible;
+  
+      feedEl.innerHTML = shown.map((item, idx) => renderCardHtml(item, idx, s)).join('')
+        + (visible.length > shown.length
+          ? `<div class="lm-feed-more" data-action="feed-more">继续加载 ${visible.length - shown.length} 条 · 共 ${visible.length}</div>`
+          : '');
+  
+      if (feedObserver) {
+        feedObserver.disconnect();
+        const more = feedEl.querySelector('.lm-feed-more');
+        if (more) feedObserver.observe(more);
+      }
   
       if (s.editingFile) {
         const input = feedEl.querySelector('.lm-inline-input');
@@ -8757,6 +8827,23 @@
           input.select();
         }
       }
+    }
+  
+    /** Keyboard focus is a class swap, never a re-render. */
+    function ensureFeedWindow(index) {
+      if (index < feedLimit) return;
+      feedLimit = Math.ceil((index + 1) / FEED_PAGE) * FEED_PAGE;
+      renderFeed();
+    }
+  
+    function paintFocus() {
+      const feedEl = rootEl?.querySelector('[data-lm-part="feed"]');
+      if (!feedEl) return;
+      feedEl.querySelectorAll('[data-lm-part="card"].is-focused').forEach((el) => el.classList.remove('is-focused'));
+      const idx = store.state.focusedIndex;
+      if (idx < 0) return;
+      ensureFeedWindow(idx);
+      feedEl.querySelector(`[data-lm-part="card"][data-idx="${idx}"]`)?.classList.add('is-focused');
     }
   
     function renderActionSheet() {
@@ -8984,7 +9071,12 @@
       actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
   
       const bodyHtml = s.peekLoading
-        ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+        ? `${s.peekSeed
+          ? `<div class="lm-peek-msg is-seed">
+               <div class="lm-peek-msg-head"><span class="lm-peek-msg-name">最后一条</span><span class="lm-peek-msg-date">读取中…</span></div>
+               <div class="lm-peek-msg-text">${escapeHtml(s.peekSeed)}</div>
+             </div>`
+          : ''}<div class="lm-skeleton"></div>`
         : (s.peekData?.messages?.length
           ? s.peekData.messages.map((m) => {
             const ts = LM.env.parseTimestamp(m.sendDate);
@@ -9423,10 +9515,31 @@
       try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
     }
   
+    // Reasons that only ever change the list area — never the drawers, peek or overlays.
+    const LIST_REASONS = new Set([
+      'pin', 'sort', 'filter', 'layout', 'theme', 'renamed', 'deleted',
+      'batch', 'batch-deleted', 'timeline', 'ins-sub', 'ins-tab', 'loaded', 'cache-hit',
+    ]);
+  
     function renderAll(reason = 'update') {
       if (!rootEl) return;
       if (reason === 'picker') {
         safeCall(renderPicker, 'picker');
+        return;
+      }
+      if (reason === 'nav') {
+        safeCall(paintFocus, 'focus');
+        return;
+      }
+      if (LIST_REASONS.has(reason)) {
+        safeCall(renderHero, 'hero');
+        safeCall(renderControls, 'controls');
+        safeCall(renderFeed, 'feed');
+        safeCall(renderChrome, 'chrome');
+        safeCall(renderBatchDock, 'batch');
+        safeCall(renderSessionBanner, 'banner');
+        safeCall(renderPeek, 'peek');
+        safeCall(renderActionSheet, 'sheet');
         return;
       }
       if (reason === 'character' || reason === 'session') {
@@ -9548,17 +9661,24 @@
         store.update({ peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
         return;
       }
-      store.update({ peekFile: fileName, peekData: null, peekLoading: true, peekIsBackup: isBackup }, 'peek');
+      const seedItem = s.items.find((x) => x.fileName === fileName);
+      store.update({
+        peekFile: fileName,
+        peekData: null,
+        peekSeed: seedItem?.preview || '',
+        peekLoading: true,
+        peekIsBackup: isBackup,
+      }, 'peek');
       try {
         const data = isBackup
           ? await bridge.peekBackupMessages(fileName, 8)
           : await bridge.peekChatMessages(s.ctx, fileName, 6);
         if (store.state.peekFile !== fileName) return;
-        store.update({ peekData: data, peekLoading: false }, 'peek');
+        store.update({ peekData: data, peekSeed: '', peekLoading: false }, 'peek');
       } catch (err) {
         console.error('[LogManager:peek]', err);
         if (store.state.peekFile !== fileName) return;
-        store.update({ peekData: { total: 0, messages: [] }, peekLoading: false }, 'peek');
+        store.update({ peekData: { total: 0, messages: [] }, peekSeed: '', peekLoading: false }, 'peek');
       }
     }
   
@@ -10000,6 +10120,10 @@
               break;
             case 'clear-search':
               store.update({ query: '', deepResults: null }, 'search');
+              break;
+            case 'feed-more':
+              feedLimit += FEED_PAGE;
+              renderFeed();
               break;
             case 'toggle-deep': {
               const nextDeep = !s.deepSearch;
@@ -10556,6 +10680,10 @@
   
     function destroy() {
       unsubStore();
+      feedObserver?.disconnect();
+      feedObserver = null;
+      feedLimit = FEED_PAGE;
+      feedSig = '';
       fetchAbort?.abort();
       deepAbort?.abort();
       backupsAbort?.abort();

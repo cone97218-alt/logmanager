@@ -932,6 +932,19 @@ LM.baseStyles = (() => {
   line-height: 1.62;
 }
 
+/* Optimistic first paint: the list's last message, shown while the full chat downloads */
+#st-lm-root .lm-peek-msg.is-seed {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+#st-lm-root .lm-peek-msg.is-seed .lm-peek-msg-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 #st-lm-root .lm-peek-msg.is-user {
   background: color-mix(in srgb, var(--lm-ink) 6.5%, var(--lm-recessed));
   border-color: var(--lm-line-strong);
@@ -1363,6 +1376,26 @@ LM.baseStyles = (() => {
   color: var(--lm-muted);
   font-size: 12.5px;
   text-align: center;
+}
+
+/* Windowed feed sentinel: keeps the DOM bounded on very large archives */
+#st-lm-root .lm-feed-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  margin: 6px 0 10px;
+  font-family: var(--lm-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--lm-faint);
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+#st-lm-root .lm-feed-more:hover {
+  color: var(--lm-ink);
+  background: var(--lm-recessed);
 }
 
 #st-lm-root .lm-empty i {

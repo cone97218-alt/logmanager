@@ -45,6 +45,7 @@ LM.store = (() => {
     editingFile: null,     // File currently in inline rename mode
     peekFile: null,        // File currently being previewed
     peekData: null,        // { total, messages }
+    peekSeed: '',          // Last known message text, shown instantly while the full chat loads
     peekLoading: false,
     peekIsBackup: false,   // True when peeking a backup file
     actionSheetFile: null, // Mobile-first bottom action sheet target file

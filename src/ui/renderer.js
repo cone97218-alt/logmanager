@@ -46,6 +46,10 @@ LM.renderer = (() => {
   let coverTargetFile = null;
   let studioCat = 'all';
   let uiAbort = null;
+  const FEED_PAGE = 80;
+  let feedLimit = FEED_PAGE;
+  let feedSig = '';
+  let feedObserver = null;
   let fetchAbort = null;
   let deepAbort = null;
   let backupsAbort = null;
@@ -121,6 +125,19 @@ LM.renderer = (() => {
     coverInputEl = rootEl.querySelector('#st-lm-cover-input');
 
     bindEvents(signal);
+
+    // Auto-append the next page of cards as the user approaches the bottom
+    if (typeof host.IntersectionObserver === 'function') {
+      feedObserver?.disconnect();
+      feedObserver = new host.IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        if (store.getVisibleItems().length > feedLimit) {
+          feedLimit += FEED_PAGE;
+          renderFeed();
+        }
+      }, { root: rootEl.querySelector('[data-lm-part="feed-scroll"]'), rootMargin: '800px' });
+    }
+
     return rootEl;
   }
 
@@ -480,7 +497,24 @@ LM.renderer = (() => {
       return;
     }
 
-    feedEl.innerHTML = visible.map((item, idx) => renderCardHtml(item, idx, s)).join('');
+    // Windowed feed: bound the cost per keystroke no matter how many chats exist
+    const sig = [s.ctx?.key, s.query, s.filter, s.sort, s.timelineBucket, s.deepSearch, s.deepResults ? 1 : 0, visible.length].join('|');
+    if (sig !== feedSig) {
+      feedSig = sig;
+      feedLimit = FEED_PAGE;
+    }
+    const shown = visible.length > feedLimit ? visible.slice(0, feedLimit) : visible;
+
+    feedEl.innerHTML = shown.map((item, idx) => renderCardHtml(item, idx, s)).join('')
+      + (visible.length > shown.length
+        ? `<div class="lm-feed-more" data-action="feed-more">继续加载 ${visible.length - shown.length} 条 · 共 ${visible.length}</div>`
+        : '');
+
+    if (feedObserver) {
+      feedObserver.disconnect();
+      const more = feedEl.querySelector('.lm-feed-more');
+      if (more) feedObserver.observe(more);
+    }
 
     if (s.editingFile) {
       const input = feedEl.querySelector('.lm-inline-input');
@@ -489,6 +523,23 @@ LM.renderer = (() => {
         input.select();
       }
     }
+  }
+
+  /** Keyboard focus is a class swap, never a re-render. */
+  function ensureFeedWindow(index) {
+    if (index < feedLimit) return;
+    feedLimit = Math.ceil((index + 1) / FEED_PAGE) * FEED_PAGE;
+    renderFeed();
+  }
+
+  function paintFocus() {
+    const feedEl = rootEl?.querySelector('[data-lm-part="feed"]');
+    if (!feedEl) return;
+    feedEl.querySelectorAll('[data-lm-part="card"].is-focused').forEach((el) => el.classList.remove('is-focused'));
+    const idx = store.state.focusedIndex;
+    if (idx < 0) return;
+    ensureFeedWindow(idx);
+    feedEl.querySelector(`[data-lm-part="card"][data-idx="${idx}"]`)?.classList.add('is-focused');
   }
 
   function renderActionSheet() {
@@ -716,7 +767,12 @@ LM.renderer = (() => {
     actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
 
     const bodyHtml = s.peekLoading
-      ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+      ? `${s.peekSeed
+        ? `<div class="lm-peek-msg is-seed">
+             <div class="lm-peek-msg-head"><span class="lm-peek-msg-name">最后一条</span><span class="lm-peek-msg-date">读取中…</span></div>
+             <div class="lm-peek-msg-text">${escapeHtml(s.peekSeed)}</div>
+           </div>`
+        : ''}<div class="lm-skeleton"></div>`
       : (s.peekData?.messages?.length
         ? s.peekData.messages.map((m) => {
           const ts = LM.env.parseTimestamp(m.sendDate);
@@ -1155,10 +1211,31 @@ LM.renderer = (() => {
     try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
   }
 
+  // Reasons that only ever change the list area — never the drawers, peek or overlays.
+  const LIST_REASONS = new Set([
+    'pin', 'sort', 'filter', 'layout', 'theme', 'renamed', 'deleted',
+    'batch', 'batch-deleted', 'timeline', 'ins-sub', 'ins-tab', 'loaded', 'cache-hit',
+  ]);
+
   function renderAll(reason = 'update') {
     if (!rootEl) return;
     if (reason === 'picker') {
       safeCall(renderPicker, 'picker');
+      return;
+    }
+    if (reason === 'nav') {
+      safeCall(paintFocus, 'focus');
+      return;
+    }
+    if (LIST_REASONS.has(reason)) {
+      safeCall(renderHero, 'hero');
+      safeCall(renderControls, 'controls');
+      safeCall(renderFeed, 'feed');
+      safeCall(renderChrome, 'chrome');
+      safeCall(renderBatchDock, 'batch');
+      safeCall(renderSessionBanner, 'banner');
+      safeCall(renderPeek, 'peek');
+      safeCall(renderActionSheet, 'sheet');
       return;
     }
     if (reason === 'character' || reason === 'session') {
@@ -1280,17 +1357,24 @@ LM.renderer = (() => {
       store.update({ peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
       return;
     }
-    store.update({ peekFile: fileName, peekData: null, peekLoading: true, peekIsBackup: isBackup }, 'peek');
+    const seedItem = s.items.find((x) => x.fileName === fileName);
+    store.update({
+      peekFile: fileName,
+      peekData: null,
+      peekSeed: seedItem?.preview || '',
+      peekLoading: true,
+      peekIsBackup: isBackup,
+    }, 'peek');
     try {
       const data = isBackup
         ? await bridge.peekBackupMessages(fileName, 8)
         : await bridge.peekChatMessages(s.ctx, fileName, 6);
       if (store.state.peekFile !== fileName) return;
-      store.update({ peekData: data, peekLoading: false }, 'peek');
+      store.update({ peekData: data, peekSeed: '', peekLoading: false }, 'peek');
     } catch (err) {
       console.error('[LogManager:peek]', err);
       if (store.state.peekFile !== fileName) return;
-      store.update({ peekData: { total: 0, messages: [] }, peekLoading: false }, 'peek');
+      store.update({ peekData: { total: 0, messages: [] }, peekSeed: '', peekLoading: false }, 'peek');
     }
   }
 
@@ -1732,6 +1816,10 @@ LM.renderer = (() => {
             break;
           case 'clear-search':
             store.update({ query: '', deepResults: null }, 'search');
+            break;
+          case 'feed-more':
+            feedLimit += FEED_PAGE;
+            renderFeed();
             break;
           case 'toggle-deep': {
             const nextDeep = !s.deepSearch;
@@ -2288,6 +2376,10 @@ LM.renderer = (() => {
 
   function destroy() {
     unsubStore();
+    feedObserver?.disconnect();
+    feedObserver = null;
+    feedLimit = FEED_PAGE;
+    feedSig = '';
     fetchAbort?.abort();
     deepAbort?.abort();
     backupsAbort?.abort();
