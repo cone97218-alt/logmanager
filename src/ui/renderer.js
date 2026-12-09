@@ -60,6 +60,7 @@ LM.renderer = (() => {
   let feedLimit = FEED_PAGE;
   let feedSig = '';
   let feedObserver = null;
+  let pickerFresh = false;
   let fetchAbort = null;
   let deepAbort = null;
   let backupsAbort = null;
@@ -122,6 +123,7 @@ LM.renderer = (() => {
         <div data-lm-part="studio-slot"></div>
         <div data-lm-part="confirm-slot"></div>
         <div data-lm-part="picker-slot"></div>
+        <div data-lm-part="switch-slot"></div>
         <div data-lm-part="dropzone">
           ${icons.render('uploadCloud')}
           <span>松开以导入聊天文件</span>
@@ -911,6 +913,11 @@ LM.renderer = (() => {
         : (list.length
           ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
           : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
+      if (pickerFresh) {
+        pickerFresh = false;
+        listEl.classList.add('is-fresh');
+        host.setTimeout(() => listEl.classList.remove('is-fresh'), 700);
+      }
     }
 
     const countEl = card.querySelector('.lm-picker-count');
@@ -959,6 +966,13 @@ LM.renderer = (() => {
       if (!ok) return;
     }
 
+    store.update({
+      pickerOpen: false,
+      pickerQuery: '',
+      pickerFavOnly: false,
+      switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
+    }, 'switching');
+
     try {
       await bridge.switchToEntity(entity);
       await bridge.openChat(bridge.contextForEntity(entity), fileName);
@@ -969,6 +983,8 @@ LM.renderer = (() => {
     } catch (err) {
       console.error('[LogManager:jump]', err);
       toast('error', `切换失败：${err.message}`);
+    } finally {
+      store.update({ switching: null }, 'switching');
     }
   }
 
@@ -990,6 +1006,32 @@ LM.renderer = (() => {
       <span class="lm-sb-eye">${icons.render('peek')}</span>
       <span class="lm-sb-text">正在预览 <b>${escapeHtml(s.ctx.name || '')}</b> 的存档 · 尚未切换</span>
       <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
+    `;
+  }
+
+  /**
+   * Cover the panel while a jump is loading, so the user never sees the tavern's
+   * own raw loading screen and cannot queue a second switch by tapping again.
+   */
+  function renderSwitchOverlay() {
+    const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+    if (!slot) return;
+    const sw = store.state.switching;
+    if (!sw) {
+      slot.classList.remove('is-on');
+      slot.innerHTML = '';
+      return;
+    }
+    slot.classList.add('is-on');
+    slot.innerHTML = `
+      <div class="lm-switch-card" role="status" aria-live="polite">
+        <span class="lm-switch-av">${sw.avatarUrl
+          ? `<img src="${escapeHtml(sw.avatarUrl)}" alt="">`
+          : icons.render(sw.isGroup ? 'group' : 'character')}</span>
+        <span class="lm-switch-title">正在切换到 <b>${escapeHtml(sw.name || '')}</b></span>
+        <span class="lm-switch-bar"><i></i></span>
+        <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
+      </div>
     `;
   }
 
@@ -1234,6 +1276,10 @@ LM.renderer = (() => {
     if (!rootEl) return;
     if (reason === 'picker') {
       safeCall(renderPicker, 'picker');
+      return;
+    }
+    if (reason === 'switching') {
+      safeCall(renderSwitchOverlay, 'switch');
       return;
     }
     if (reason === 'nav') {
@@ -1629,14 +1675,24 @@ LM.renderer = (() => {
           case 'close':
             close();
             break;
-          case 'open-picker':
+          case 'open-picker': {
+            pickerFresh = true;
+            const entities = bridge.sortEntitiesLikeSt(bridge.listEntities());
             store.update({
               pickerOpen: true,
               pickerQuery: '',
               pickerFavOnly: false,
-              entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+              entities,
             }, 'picker');
+            // Warm the thumbnail cache so the wall doesn't flash empty
+            for (const e of entities.slice(0, 60)) {
+              if (!e.avatarUrl) continue;
+              const img = new host.Image();
+              img.decoding = 'async';
+              img.src = e.avatarUrl;
+            }
             break;
+          }
           case 'close-picker':
             store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker');
             break;

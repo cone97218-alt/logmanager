@@ -28,33 +28,45 @@ LM.themes.ao3Archive = {
   font-family: Georgia, "Noto Serif SC", serif; font-size: 19px; font-weight: 700; color: #fff;
 }
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-search {
-  border-radius: 3px; height: 36px; margin: 0 16px 8px;
+  border: none; border-bottom: 1px solid var(--lm-line-strong);
+  border-radius: 0; background: transparent;
+  height: 38px; margin: 8px 16px 10px; padding-left: 2px;
 }
 #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-list { padding: 0 6px 8px; }
 
-.pk-list { display: flex; flex-direction: column; }
+.pk-list { display: flex; flex-direction: column; padding: 0 6px; }
 .pk-row {
-  display: flex; flex-direction: column; gap: 5px; width: 100%;
-  padding: 12px 12px; border: none; border-bottom: 1px solid var(--lm-line);
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 12px 10px; border: none; border-bottom: 1px dotted var(--lm-line-strong);
   background: transparent; text-align: left; cursor: pointer;
 }
 .pk-row:active { background: var(--lm-card-hover); }
-.pk-row.is-viewing { box-shadow: inset 3px 0 0 var(--lm-ao3-bar); }
-.pk-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pk-row.is-viewing { box-shadow: inset 2px 0 0 var(--lm-ao3-bar); }
+.pk-av {
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 2px; overflow: hidden;
+  border: 1px solid var(--lm-line); background: var(--lm-recessed);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--lm-faint); font-size: 12px; filter: grayscale(0.2);
+}
+.pk-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pk-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pk-name {
-  font-family: Georgia, "Noto Serif SC", serif; font-size: 15px; font-weight: 700;
+  font-family: Georgia, "Noto Serif SC", serif; font-size: 14.5px; font-weight: 700;
   color: var(--lm-ao3-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pk-row.is-viewing .pk-name { text-decoration: underline; text-underline-offset: 3px; }
-.pk-count { font-size: 11px; color: var(--lm-faint); flex-shrink: 0; }
-.pk-now {
-  margin-left: auto; flex-shrink: 0; padding: 1px 6px; border-radius: 3px;
-  background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
+.pk-meta {
+  margin-left: auto; flex-shrink: 0; max-width: 46%;
+  font-size: 10px; color: var(--lm-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.pk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.pk-tag {
-  padding: 1px 6px; border: 1px solid var(--lm-line-strong); border-radius: 3px;
-  font-size: 10px; color: var(--lm-muted); background: var(--lm-recessed);
+.pk-tags { font-size: 10.5px; color: var(--lm-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-tag { color: var(--lm-ao3-link); opacity: 0.85; }
+.pk-dot { color: var(--lm-faint); }
+.pk-now {
+  flex-shrink: 0; align-self: center; padding: 1px 6px; border-radius: 2px;
+  background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
 }
 #st-lm-root[data-lm-theme="ao3-archive"] {
   --lm-radius-shell: 4px;
@@ -430,20 +442,26 @@ LM.themes.ao3Archive = {
 `,
   slots: {
     // Author index: serif names in brick red, tags rendered as AO3-style tag links
-    renderCharacterPicker({ entities, state, escapeHtml }) {
+    renderCharacterPicker({ entities, state, escapeHtml, icons }) {
       const viewing = state.ctx?.key;
       const session = state.sessionCtx?.key;
       const rows = entities.map((e) => {
         const isSession = e.key === session;
         const tags = (e.tags?.length ? e.tags : [e.kind === 'group' ? 'Group' : 'Character']).slice(0, 3);
+        const meta = e.kind === 'group' ? `${e.memberCount || 0} members` : (e.lastChat || '');
         return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
           data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
-          <span class="pk-head">
-            <span class="pk-name">${escapeHtml(e.name)}</span>
-            <span class="pk-count">${e.kind === 'group' ? `${e.memberCount || 0} 位成员` : ''}</span>
-            ${isSession ? '<span class="pk-now">当前</span>' : ''}
+          <span class="pk-av">${e.avatarUrl
+            ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="pk-main">
+            <span class="pk-head">
+              <span class="pk-name">${escapeHtml(e.name)}</span>
+              <span class="pk-meta">${escapeHtml(meta)}</span>
+            </span>
+            <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('<span class="pk-dot"> · </span>')}</span>
           </span>
-          <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('')}</span>
+          ${isSession ? '<span class="pk-now">当前</span>' : ''}
         </button>`;
       }).join('');
       return `<div class="pk-list">${rows}</div>`;

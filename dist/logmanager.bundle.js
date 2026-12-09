@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.11.0+efb4afd423
- * Built: 2026-12-09T23:28:17.732Z
+ * ST LogManager v1.11.1+b6ccb1d557
+ * Built: 2026-12-09T23:39:03.445Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.11.0",
-    BUILD_HASH: "efb4afd423",
-    BUILD_TIME: "2026-12-09T23:28:17.732Z",
+    VERSION: "1.11.1",
+    BUILD_HASH: "b6ccb1d557",
+    BUILD_TIME: "2026-12-09T23:39:03.445Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1402,6 +1402,7 @@
       pickerOpen: false,     // Cross-character switcher layer
       pickerQuery: '',
       pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
+      switching: null,       // { name, avatarUrl } while a cross-character jump is in flight
       entities: null,        // Flat in-memory entity list (characters + groups), lazy-filled on first open
       studioOpen: false,     // Theme & Patch Studio drawer
       insSubMode: savedPrefs.insSubMode || 'ins', // 'ins' (vibrant glow) | 'lux' (monochrome couture)
@@ -3360,6 +3361,126 @@
 
   #st-lm-root .lm-sb-back:active {
     background: var(--lm-pill-hover);
+  }
+
+  /* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
+  #st-lm-root [data-lm-part="switch-slot"] {
+    position: absolute;
+    inset: 0;
+    z-index: 58;
+    display: none;
+  }
+
+  #st-lm-root [data-lm-part="switch-slot"].is-on {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--lm-ink) 16%, transparent);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+
+  #st-lm-root .lm-switch-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: min(300px, 82%);
+    padding: 26px 28px 22px;
+    border-radius: 20px;
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-card-solid);
+    background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
+    box-shadow: 0 24px 60px -20px var(--lm-shadow-deep);
+    animation: lmConfirmPop 0.22s var(--lm-ease);
+  }
+
+  #st-lm-root .lm-switch-av {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--lm-recessed);
+    color: var(--lm-faint);
+    font-size: 22px;
+    animation: lmPulse 1.7s ease-in-out infinite;
+  }
+
+  #st-lm-root .lm-switch-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #st-lm-root .lm-switch-title {
+    font-size: 13px;
+    color: var(--lm-muted);
+    text-align: center;
+  }
+
+  #st-lm-root .lm-switch-title b {
+    color: var(--lm-ink);
+    font-weight: 700;
+  }
+
+  #st-lm-root .lm-switch-bar {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--lm-pill);
+    overflow: hidden;
+  }
+
+  #st-lm-root .lm-switch-bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: 3px;
+    background: var(--lm-ink);
+    animation: lmSwitchBar 1.05s ease-in-out infinite;
+  }
+
+  #st-lm-root .lm-switch-hint {
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    color: var(--lm-faint);
+  }
+
+  @keyframes lmSwitchBar {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(260%); }
+  }
+
+  @keyframes lmPulse {
+    0%, 100% { box-shadow: 0 0 0 2px var(--lm-line-strong); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lm-ink) 9%, transparent); }
+  }
+
+  /* Entrance cascade — only on a freshly opened picker, never on every keystroke */
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > * {
+    animation: pkRise 0.30s var(--lm-ease) both;
+  }
+
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(2) { animation-delay: 0.025s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(3) { animation-delay: 0.05s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(4) { animation-delay: 0.075s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(5) { animation-delay: 0.1s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(6) { animation-delay: 0.125s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(7) { animation-delay: 0.15s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(8) { animation-delay: 0.175s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(9) { animation-delay: 0.2s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(10) { animation-delay: 0.22s; }
+  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(n + 11) { animation-delay: 0.24s; }
+
+  @keyframes pkRise {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: none; }
   }
 
   /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */
@@ -7274,7 +7395,8 @@
     font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
   }
   #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-search {
-    border-radius: 0; border-width: 0 0 1px; height: 36px; margin: 0 18px 6px; background: transparent; padding-left: 0;
+    border: none; border-bottom: 1px solid var(--lm-line); border-radius: 0;
+    height: 38px; margin: 10px 18px 12px; background: transparent; padding-left: 2px;
   }
   #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-list { padding: 0 8px 8px; }
 
@@ -7857,33 +7979,45 @@
     font-family: Georgia, "Noto Serif SC", serif; font-size: 19px; font-weight: 700; color: #fff;
   }
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-search {
-    border-radius: 3px; height: 36px; margin: 0 16px 8px;
+    border: none; border-bottom: 1px solid var(--lm-line-strong);
+    border-radius: 0; background: transparent;
+    height: 38px; margin: 8px 16px 10px; padding-left: 2px;
   }
   #st-lm-root[data-lm-theme="ao3-archive"] .lm-picker-list { padding: 0 6px 8px; }
 
-  .pk-list { display: flex; flex-direction: column; }
+  .pk-list { display: flex; flex-direction: column; padding: 0 6px; }
   .pk-row {
-    display: flex; flex-direction: column; gap: 5px; width: 100%;
-    padding: 12px 12px; border: none; border-bottom: 1px solid var(--lm-line);
+    display: flex; align-items: flex-start; gap: 10px; width: 100%;
+    padding: 12px 10px; border: none; border-bottom: 1px dotted var(--lm-line-strong);
     background: transparent; text-align: left; cursor: pointer;
   }
   .pk-row:active { background: var(--lm-card-hover); }
-  .pk-row.is-viewing { box-shadow: inset 3px 0 0 var(--lm-ao3-bar); }
-  .pk-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .pk-row.is-viewing { box-shadow: inset 2px 0 0 var(--lm-ao3-bar); }
+  .pk-av {
+    flex-shrink: 0; width: 30px; height: 30px; border-radius: 2px; overflow: hidden;
+    border: 1px solid var(--lm-line); background: var(--lm-recessed);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--lm-faint); font-size: 12px; filter: grayscale(0.2);
+  }
+  .pk-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .pk-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .pk-name {
-    font-family: Georgia, "Noto Serif SC", serif; font-size: 15px; font-weight: 700;
+    font-family: Georgia, "Noto Serif SC", serif; font-size: 14.5px; font-weight: 700;
     color: var(--lm-ao3-link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .pk-row.is-viewing .pk-name { text-decoration: underline; text-underline-offset: 3px; }
-  .pk-count { font-size: 11px; color: var(--lm-faint); flex-shrink: 0; }
-  .pk-now {
-    margin-left: auto; flex-shrink: 0; padding: 1px 6px; border-radius: 3px;
-    background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
+  .pk-meta {
+    margin-left: auto; flex-shrink: 0; max-width: 46%;
+    font-size: 10px; color: var(--lm-faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .pk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .pk-tag {
-    padding: 1px 6px; border: 1px solid var(--lm-line-strong); border-radius: 3px;
-    font-size: 10px; color: var(--lm-muted); background: var(--lm-recessed);
+  .pk-tags { font-size: 10.5px; color: var(--lm-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pk-tag { color: var(--lm-ao3-link); opacity: 0.85; }
+  .pk-dot { color: var(--lm-faint); }
+  .pk-now {
+    flex-shrink: 0; align-self: center; padding: 1px 6px; border-radius: 2px;
+    background: var(--lm-ao3-bar); color: #fff; font-size: 9px; font-weight: 700;
   }
   #st-lm-root[data-lm-theme="ao3-archive"] {
     --lm-radius-shell: 4px;
@@ -8259,20 +8393,26 @@
   `,
     slots: {
       // Author index: serif names in brick red, tags rendered as AO3-style tag links
-      renderCharacterPicker({ entities, state, escapeHtml }) {
+      renderCharacterPicker({ entities, state, escapeHtml, icons }) {
         const viewing = state.ctx?.key;
         const session = state.sessionCtx?.key;
         const rows = entities.map((e) => {
           const isSession = e.key === session;
           const tags = (e.tags?.length ? e.tags : [e.kind === 'group' ? 'Group' : 'Character']).slice(0, 3);
+          const meta = e.kind === 'group' ? `${e.memberCount || 0} members` : (e.lastChat || '');
           return `<button type="button" class="pk-row${e.key === viewing ? ' is-viewing' : ''}"
             data-action="pick-entity" data-key="${escapeHtml(e.key)}" aria-selected="${e.key === viewing}">
-            <span class="pk-head">
-              <span class="pk-name">${escapeHtml(e.name)}</span>
-              <span class="pk-count">${e.kind === 'group' ? `${e.memberCount || 0} 位成员` : ''}</span>
-              ${isSession ? '<span class="pk-now">当前</span>' : ''}
+            <span class="pk-av">${e.avatarUrl
+              ? `<img src="${escapeHtml(e.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+              : icons.render(e.kind === 'group' ? 'group' : 'character')}</span>
+            <span class="pk-main">
+              <span class="pk-head">
+                <span class="pk-name">${escapeHtml(e.name)}</span>
+                <span class="pk-meta">${escapeHtml(meta)}</span>
+              </span>
+              <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('<span class="pk-dot"> · </span>')}</span>
             </span>
-            <span class="pk-tags">${tags.map((t) => `<span class="pk-tag">${escapeHtml(t)}</span>`).join('')}</span>
+            ${isSession ? '<span class="pk-now">当前</span>' : ''}
           </button>`;
         }).join('');
         return `<div class="pk-list">${rows}</div>`;
@@ -9142,6 +9282,7 @@
     let feedLimit = FEED_PAGE;
     let feedSig = '';
     let feedObserver = null;
+    let pickerFresh = false;
     let fetchAbort = null;
     let deepAbort = null;
     let backupsAbort = null;
@@ -9204,6 +9345,7 @@
           <div data-lm-part="studio-slot"></div>
           <div data-lm-part="confirm-slot"></div>
           <div data-lm-part="picker-slot"></div>
+          <div data-lm-part="switch-slot"></div>
           <div data-lm-part="dropzone">
             ${icons.render('uploadCloud')}
             <span>松开以导入聊天文件</span>
@@ -9993,6 +10135,11 @@
           : (list.length
             ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
             : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
+        if (pickerFresh) {
+          pickerFresh = false;
+          listEl.classList.add('is-fresh');
+          host.setTimeout(() => listEl.classList.remove('is-fresh'), 700);
+        }
       }
   
       const countEl = card.querySelector('.lm-picker-count');
@@ -10041,6 +10188,13 @@
         if (!ok) return;
       }
   
+      store.update({
+        pickerOpen: false,
+        pickerQuery: '',
+        pickerFavOnly: false,
+        switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
+      }, 'switching');
+  
       try {
         await bridge.switchToEntity(entity);
         await bridge.openChat(bridge.contextForEntity(entity), fileName);
@@ -10051,6 +10205,8 @@
       } catch (err) {
         console.error('[LogManager:jump]', err);
         toast('error', `切换失败：${err.message}`);
+      } finally {
+        store.update({ switching: null }, 'switching');
       }
     }
   
@@ -10072,6 +10228,32 @@
         <span class="lm-sb-eye">${icons.render('peek')}</span>
         <span class="lm-sb-text">正在预览 <b>${escapeHtml(s.ctx.name || '')}</b> 的存档 · 尚未切换</span>
         <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
+      `;
+    }
+  
+    /**
+     * Cover the panel while a jump is loading, so the user never sees the tavern's
+     * own raw loading screen and cannot queue a second switch by tapping again.
+     */
+    function renderSwitchOverlay() {
+      const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+      if (!slot) return;
+      const sw = store.state.switching;
+      if (!sw) {
+        slot.classList.remove('is-on');
+        slot.innerHTML = '';
+        return;
+      }
+      slot.classList.add('is-on');
+      slot.innerHTML = `
+        <div class="lm-switch-card" role="status" aria-live="polite">
+          <span class="lm-switch-av">${sw.avatarUrl
+            ? `<img src="${escapeHtml(sw.avatarUrl)}" alt="">`
+            : icons.render(sw.isGroup ? 'group' : 'character')}</span>
+          <span class="lm-switch-title">正在切换到 <b>${escapeHtml(sw.name || '')}</b></span>
+          <span class="lm-switch-bar"><i></i></span>
+          <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
+        </div>
       `;
     }
   
@@ -10316,6 +10498,10 @@
       if (!rootEl) return;
       if (reason === 'picker') {
         safeCall(renderPicker, 'picker');
+        return;
+      }
+      if (reason === 'switching') {
+        safeCall(renderSwitchOverlay, 'switch');
         return;
       }
       if (reason === 'nav') {
@@ -10711,14 +10897,24 @@
             case 'close':
               close();
               break;
-            case 'open-picker':
+            case 'open-picker': {
+              pickerFresh = true;
+              const entities = bridge.sortEntitiesLikeSt(bridge.listEntities());
               store.update({
                 pickerOpen: true,
                 pickerQuery: '',
                 pickerFavOnly: false,
-                entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+                entities,
               }, 'picker');
+              // Warm the thumbnail cache so the wall doesn't flash empty
+              for (const e of entities.slice(0, 60)) {
+                if (!e.avatarUrl) continue;
+                const img = new host.Image();
+                img.decoding = 'async';
+                img.src = e.avatarUrl;
+              }
               break;
+            }
             case 'close-picker':
               store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker');
               break;

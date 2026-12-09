@@ -1510,6 +1510,126 @@ LM.baseStyles = (() => {
   background: var(--lm-pill-hover);
 }
 
+/* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
+#st-lm-root [data-lm-part="switch-slot"] {
+  position: absolute;
+  inset: 0;
+  z-index: 58;
+  display: none;
+}
+
+#st-lm-root [data-lm-part="switch-slot"].is-on {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--lm-ink) 16%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+#st-lm-root .lm-switch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(300px, 82%);
+  padding: 26px 28px 22px;
+  border-radius: 20px;
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-card-solid);
+  background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
+  box-shadow: 0 24px 60px -20px var(--lm-shadow-deep);
+  animation: lmConfirmPop 0.22s var(--lm-ease);
+}
+
+#st-lm-root .lm-switch-av {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--lm-recessed);
+  color: var(--lm-faint);
+  font-size: 22px;
+  animation: lmPulse 1.7s ease-in-out infinite;
+}
+
+#st-lm-root .lm-switch-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#st-lm-root .lm-switch-title {
+  font-size: 13px;
+  color: var(--lm-muted);
+  text-align: center;
+}
+
+#st-lm-root .lm-switch-title b {
+  color: var(--lm-ink);
+  font-weight: 700;
+}
+
+#st-lm-root .lm-switch-bar {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--lm-pill);
+  overflow: hidden;
+}
+
+#st-lm-root .lm-switch-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 3px;
+  background: var(--lm-ink);
+  animation: lmSwitchBar 1.05s ease-in-out infinite;
+}
+
+#st-lm-root .lm-switch-hint {
+  font-family: var(--lm-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--lm-faint);
+}
+
+@keyframes lmSwitchBar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
+@keyframes lmPulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--lm-line-strong); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lm-ink) 9%, transparent); }
+}
+
+/* Entrance cascade — only on a freshly opened picker, never on every keystroke */
+#st-lm-root [data-lm-part="picker-list"].is-fresh > * {
+  animation: pkRise 0.30s var(--lm-ease) both;
+}
+
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(2) { animation-delay: 0.025s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(3) { animation-delay: 0.05s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(4) { animation-delay: 0.075s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(5) { animation-delay: 0.1s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(6) { animation-delay: 0.125s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(7) { animation-delay: 0.15s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(8) { animation-delay: 0.175s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(9) { animation-delay: 0.2s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(10) { animation-delay: 0.22s; }
+#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(n + 11) { animation-delay: 0.24s; }
+
+@keyframes pkRise {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */
 #st-lm-root [data-lm-part="picker-slot"] {
   position: absolute;

@@ -25,7 +25,8 @@ LM.themes.natureJournal = {
   font-family: Georgia, "Noto Serif SC", serif; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
 }
 #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-search {
-  border-radius: 0; border-width: 0 0 1px; height: 36px; margin: 0 18px 6px; background: transparent; padding-left: 0;
+  border: none; border-bottom: 1px solid var(--lm-line); border-radius: 0;
+  height: 38px; margin: 10px 18px 12px; background: transparent; padding-left: 2px;
 }
 #st-lm-root[data-lm-theme="nature-journal"] .lm-picker-list { padding: 0 8px 8px; }
 
