@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.12.0+94ef4b96ce
- * Built: 2026-12-09T23:50:42.162Z
+ * ST LogManager v1.12.1+e746a220b2
+ * Built: 2026-12-09T23:57:44.868Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.12.0",
-    BUILD_HASH: "94ef4b96ce",
-    BUILD_TIME: "2026-12-09T23:50:42.162Z",
+    VERSION: "1.12.1",
+    BUILD_HASH: "e746a220b2",
+    BUILD_TIME: "2026-12-09T23:57:44.868Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -500,7 +500,7 @@
     let modulesPromise = null;
     const peekCache = new Map();
     const PEEK_CACHE_MAX = 24;
-
+  
     function getContext() {
       try {
         return host.SillyTavern?.getContext?.() || null;
@@ -508,7 +508,7 @@
         return null;
       }
     }
-
+  
     function getModules() {
       if (!modulesPromise) {
         const importer = host.Function('p', 'return import(new URL(p, location.href).href)');
@@ -523,7 +523,7 @@
       }
       return modulesPromise;
     }
-
+  
     async function getRequestHeaders() {
       const ctx = getContext();
       if (typeof ctx?.getRequestHeaders === 'function') return ctx.getRequestHeaders();
@@ -538,11 +538,11 @@
       } catch {}
       return headers;
     }
-
+  
     function getActiveContext() {
       const ctx = getContext();
       if (!ctx) return { valid: false };
-
+  
       const groupId = ctx.groupId || null;
       if (groupId) {
         const group = (ctx.groups || []).find((g) => String(g.id) === String(groupId)) || null;
@@ -562,16 +562,16 @@
           currentChat: group.chat_id || '',
         };
       }
-
+  
       const chid = ctx.characterId;
       const char = chid !== undefined && chid !== null ? ctx.characters?.[chid] : null;
       if (!char) return { valid: false };
-
+  
       const avatarId = char.avatar || '';
       const thumbUrl = typeof ctx.getThumbnailUrl === 'function'
         ? ctx.getThumbnailUrl('avatar', avatarId)
         : (avatarId ? `/thumbnail?type=avatar&file=${encodeURIComponent(avatarId)}` : '');
-
+  
       let hdUrl = '';
       try {
         hdUrl = globalThis.TavernHelper?.getCharAvatarPath?.(avatarId, true)
@@ -581,7 +581,7 @@
       if (!hdUrl && avatarId) {
         hdUrl = `/characters/${encodeURIComponent(avatarId)}`;
       }
-
+  
       return {
         valid: true,
         isGroup: false,
@@ -596,7 +596,7 @@
         currentChat: char.chat || '',
       };
     }
-
+  
     /**
      * Flat list of every character / group in the tavern, for the cross-entity switcher.
      * Pure in-memory read (ctx.characters / ctx.groups) — zero network, zero disk scan.
@@ -657,7 +657,7 @@
       });
       return out;
     }
-
+  
     /** Build an activeCtx-shaped object for an entity without touching the live session. */
     function contextForEntity(entity) {
       if (!entity) return { valid: false };
@@ -675,7 +675,7 @@
         currentChat: entity.lastChat || '',
       };
     }
-
+  
     /** Make `entity` the live SillyTavern character (does NOT open any chat file). */
     async function switchToEntity(entity) {
       if (!entity) return false;
@@ -696,7 +696,7 @@
       }
       throw new Error('当前酒馆版本不支持切换角色');
     }
-
+  
     /** Live SillyTavern sort settings — the very object ST's own character panel mutates. */
     function getSortSettings() {
       const pu = getContext()?.powerUserSettings;
@@ -707,7 +707,7 @@
         rule: pu.sort_rule || '',
       };
     }
-
+  
     /** chid order of the characters ST actually rendered (only the visible page, enough for direction). */
     function renderedCharOrder() {
       try {
@@ -721,7 +721,7 @@
         return [];
       }
     }
-
+  
     /**
      * Order entities exactly like the tavern: mirror ST's compareFunc, then calibrate the
      * direction against what ST actually rendered so a different build can never flip it.
@@ -731,9 +731,9 @@
       const settings = getSortSettings();
       // No settings readable, or the tavern itself is not sorting → keep its own order
       if (!settings || !settings.field) return arr;
-
+  
       const { field, order, rule } = settings;
-
+  
       // ST reshuffles on every reprint; we reshuffle on every picker open
       if (order === 'random') {
         for (let i = arr.length - 1; i > 0; i--) {
@@ -742,7 +742,7 @@
         }
         return arr;
       }
-
+  
       const read = (entity) => {
         const raw = entity.raw || {};
         // Missing dates resolve to moment.invalid() in ST, i.e. "equal to everything"
@@ -753,7 +753,7 @@
         const v = raw[field];
         return v === undefined || v === null ? NaN : v;
       };
-
+  
       const base = (x, y) => {
         const a = read(x);
         const b = read(y);
@@ -773,10 +773,10 @@
         if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
         return a - b;
       };
-
+  
       const ascending = order === 'asc';
       arr.sort((x, y) => (ascending ? base(x, y) : base(y, x)));
-
+  
       // Calibration: if ST rendered the same characters in the mirrored order, this build's
       // sort_order semantics are the other way round — follow what the user actually sees.
       const rendered = renderedCharOrder();
@@ -796,10 +796,10 @@
         }
         if (down > 0 && up === 0) arr.sort((x, y) => (ascending ? base(y, x) : base(x, y)));
       }
-
+  
       return arr;
     }
-
+  
     function normalizeChatRow(raw) {
       const fileName = String(raw?.file_name || raw?.file_id || '').replace(/\.jsonl$/i, '').trim();
       const lastMesRaw = raw?.last_mes ?? '';
@@ -808,7 +808,7 @@
       const fileSizeBytes = parseFileSizeBytes(fileSizeStr);
       const messageCount = Number(raw?.message_count ?? raw?.chat_items ?? 0) || 0;
       const preview = String(raw?.preview_message ?? raw?.mes ?? '').trim();
-
+  
       return {
         fileName,
         fileSizeStr: fileSizeStr || LM.env.formatBytes(fileSizeBytes),
@@ -819,7 +819,7 @@
         preview,
       };
     }
-
+  
     async function fetchChats(activeCtx, { query = '', signal } = {}) {
       if (!activeCtx?.valid) return [];
       const headers = await getRequestHeaders();
@@ -841,7 +841,7 @@
         .filter((item) => item.fileName)
         .sort((a, b) => b.timestamp - a.timestamp);
     }
-
+  
     async function openChat(activeCtx, fileName) {
       if (!activeCtx?.valid || !fileName) return;
       const ctx = getContext();
@@ -860,12 +860,12 @@
         }
       }
     }
-
+  
     async function renameChat(activeCtx, oldFileName, newFileName) {
       if (!activeCtx?.valid) throw new Error('No active context');
       const trimmed = String(newFileName || '').trim();
       if (!trimmed || trimmed === oldFileName) return { ok: false, fileName: oldFileName };
-
+  
       const headers = await getRequestHeaders();
       const res = await host.fetch('/api/chats/rename', {
         method: 'POST',
@@ -881,7 +881,7 @@
       const data = await res.json();
       if (!data?.ok) throw new Error(data?.message || 'Rename failed');
       const finalName = data.sanitizedFileName || trimmed;
-
+  
       const [app, groupChats] = await getModules();
       if (activeCtx.isGroup) {
         if (typeof groupChats?.renameGroupChat === 'function') {
@@ -892,7 +892,7 @@
           await app.updateRemoteChatName(activeCtx.characterId, finalName);
         }
       }
-
+  
       // Update peek cache key if present
       const oldKey = `${activeCtx.key}::${oldFileName}`;
       if (peekCache.has(oldKey)) {
@@ -900,10 +900,10 @@
         peekCache.delete(oldKey);
         peekCache.set(`${activeCtx.key}::${finalName}`, cached);
       }
-
+  
       return { ok: true, fileName: finalName };
     }
-
+  
     async function deleteChatDirectApi(activeCtx, fileName, headers) {
       if (activeCtx.isGroup) {
         const res = await host.fetch('/api/chats/group/delete', {
@@ -935,17 +935,17 @@
       peekCache.delete(`${activeCtx.key}::${fileName}`);
       return true;
     }
-
+  
     async function deleteChat(activeCtx, fileName) {
       if (!activeCtx?.valid) throw new Error('No active context');
       const isCurrent = fileName === activeCtx.currentChat;
-
+  
       // Fast path: non-current chats can be deleted directly via API with zero ST UI reload / race condition
       if (!isCurrent) {
         const headers = await getRequestHeaders();
         return deleteChatDirectApi(activeCtx, fileName, headers);
       }
-
+  
       const [app, groupChats] = await getModules();
       if (activeCtx.isGroup) {
         if (typeof groupChats?.deleteGroupChatByName === 'function') {
@@ -962,23 +962,23 @@
           await deleteChatDirectApi(activeCtx, fileName, headers);
         }
       }
-
+  
       peekCache.delete(`${activeCtx.key}::${fileName}`);
       return true;
     }
-
+  
     async function deleteChatsBatch(activeCtx, fileNames) {
       if (!activeCtx?.valid) throw new Error('No active context');
       const unique = [...new Set((fileNames || []).filter(Boolean))];
       if (!unique.length) return { succeeded: [], failed: [] };
-
+  
       const headers = await getRequestHeaders();
       const nonCurrent = unique.filter((f) => f !== activeCtx.currentChat);
       const hasCurrent = unique.includes(activeCtx.currentChat);
-
+  
       const succeeded = [];
       const failed = [];
-
+  
       // Delete all non-current chats concurrently in chunks of 4 (zero ST chat-reload race conditions)
       const CONCURRENCY = 4;
       for (let i = 0; i < nonCurrent.length; i += CONCURRENCY) {
@@ -994,7 +994,7 @@
           }
         });
       }
-
+  
       // Delete the active/current chat LAST (once) so ST switches chat cleanly without racing other deletes
       if (hasCurrent) {
         try {
@@ -1004,10 +1004,10 @@
           failed.push({ fileName: activeCtx.currentChat, error: err });
         }
       }
-
+  
       return { succeeded, failed };
     }
-
+  
     async function exportChat(activeCtx, fileName, format = 'jsonl') {
       if (!activeCtx?.valid) throw new Error('No active context');
       const [app] = await getModules();
@@ -1029,7 +1029,7 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || `Export failed (${res.status})`);
-
+  
       const mime = format === 'txt' ? 'text/plain;charset=utf-8' : 'application/octet-stream';
       const blob = new host.Blob([data.result], { type: mime });
       const url = host.URL.createObjectURL(blob);
@@ -1042,7 +1042,7 @@
       host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
       return true;
     }
-
+  
     async function importChats(activeCtx, fileList) {
       if (!activeCtx?.valid || !fileList?.length) return [];
       const headers = await getRequestHeaders();
@@ -1050,10 +1050,10 @@
       const uploadHeaders = { ...headers };
       delete uploadHeaders['Content-Type'];
       delete uploadHeaders['content-type'];
-
+  
       const endpoint = activeCtx.isGroup ? '/api/chats/group/import' : '/api/chats/import';
       const imported = [];
-
+  
       for (const file of Array.from(fileList)) {
         const ext = file.name.split('.').pop()?.toLowerCase() || 'jsonl';
         const fd = new host.FormData();
@@ -1067,7 +1067,7 @@
           // ST's /api/chats/import sanitizes user_name — omitting it throws a 500 on 1.19.x
           fd.append('user_name', getContext()?.name1 || 'User');
         }
-
+  
         const res = await host.fetch(endpoint, {
           method: 'POST',
           headers: uploadHeaders,
@@ -1083,7 +1083,7 @@
       }
       return imported;
     }
-
+  
     async function createNewChat() {
       const [app] = await getModules();
       if (typeof app?.doNewChat === 'function') {
@@ -1097,8 +1097,8 @@
       }
       return false;
     }
-
-    async function fetchBackups(signal) {
+  
+    async function fetchBackups(signal, scopeName = '') {
       const headers = await getRequestHeaders();
       const res = await host.fetch('/api/backups/chat/get', {
         method: 'POST',
@@ -1108,7 +1108,10 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const list = await res.json();
       if (!Array.isArray(list)) return [];
+      const scope = String(scopeName || '').trim();
       return list
+        // SillyTavern names backups "<character> - <timestamp>.jsonl"; show only this character's
+        .filter((b) => !scope || String(b?.file_name || '').startsWith(scope + ' - '))
         .map((b) => ({
           fileName: String(b?.file_name || '').trim(),
           fileSizeStr: String(b?.file_size || '').trim(),
@@ -1120,7 +1123,7 @@
         .filter((b) => b.fileName)
         .sort((a, b) => b.timestamp - a.timestamp);
     }
-
+  
     async function downloadBackupText(name) {
       const headers = await getRequestHeaders();
       const res = await host.fetch('/api/backups/chat/download', {
@@ -1131,7 +1134,7 @@
       if (!res.ok) throw new Error(`Download backup failed (${res.status})`);
       return res.text();
     }
-
+  
     async function peekBackupMessages(name, limit = 8) {
       const text = await downloadBackupText(name);
       const messages = [];
@@ -1154,7 +1157,7 @@
         messages: messages.slice(-limit),
       };
     }
-
+  
     async function downloadBackupFile(name) {
       const text = await downloadBackupText(name);
       const blob = new host.Blob([text], { type: 'application/octet-stream' });
@@ -1168,14 +1171,14 @@
       host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
       return true;
     }
-
+  
     async function restoreBackup(activeCtx, name) {
       if (!activeCtx?.valid) throw new Error('请先选择一个角色或群组');
       const text = await downloadBackupText(name);
       const file = new host.File([text], name, { type: 'application/octet-stream' });
       return importChats(activeCtx, [file]);
     }
-
+  
     async function deleteBackup(name) {
       const headers = await getRequestHeaders();
       const res = await host.fetch('/api/backups/chat/delete', {
@@ -1186,12 +1189,12 @@
       if (!res.ok) throw new Error(`Delete backup failed (${res.status})`);
       return true;
     }
-
+  
     async function openBackups() {
       // Handled natively inside LogManager's in-app Backups Drawer
       return true;
     }
-
+  
     /**
      * A 3000-message chat is a ~2-5MB JSON payload; parsing it on the main thread freezes
      * the UI for 200-800ms. Parse it in a blob worker instead and post back only the tail.
@@ -1201,12 +1204,12 @@
     let peekSeq = 0;
     // One 200KB message is enough to bloat the DOM by hundreds of KB; a peek only needs the opening
     const PEEK_TEXT_MAX = 2000;
-
+  
     function clampText(text) {
       const s = String(text || '').trim();
       return s.length > PEEK_TEXT_MAX ? `${s.slice(0, PEEK_TEXT_MAX)}…` : s;
     }
-
+  
     function getPeekWorker() {
       if (peekWorker) return peekWorker;
       if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
@@ -1242,7 +1245,7 @@
         return null;
       }
     }
-
+  
     function peekViaWorker(url, headers, body, limit) {
       return new Promise((resolve, reject) => {
         const worker = getPeekWorker();
@@ -1263,7 +1266,7 @@
         worker.postMessage({ id, url, headers, body, limit });
       });
     }
-
+  
     async function peekMainThread(url, headers, body, limit, activeCtx) {
       const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
       if (!res.ok) throw new Error(`Peek failed (${res.status})`);
@@ -1280,7 +1283,7 @@
         })),
       };
     }
-
+  
     async function peekChatMessages(activeCtx, fileName, limit = 6) {
       if (!activeCtx?.valid || !fileName) return null;
       const cacheKey = `${activeCtx.key}::${fileName}`;
@@ -1290,20 +1293,20 @@
         peekCache.set(cacheKey, hit);
         return hit;
       }
-
+  
       const headers = await getRequestHeaders();
       const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
       const body = activeCtx.isGroup
         ? { id: fileName }
         : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
-
+  
       let result;
       try {
         result = await peekViaWorker(url, headers, body, limit);
       } catch {
         result = await peekMainThread(url, headers, body, limit, activeCtx);
       }
-
+  
       peekCache.set(cacheKey, result);
       if (peekCache.size > PEEK_CACHE_MAX) {
         const oldest = peekCache.keys().next().value;
@@ -1311,11 +1314,11 @@
       }
       return result;
     }
-
+  
     function clearPeekCache() {
       peekCache.clear();
     }
-
+  
     return {
       getContext,
       getActiveContext,
@@ -2708,6 +2711,7 @@
   }
   
   #st-lm-root [data-lm-part="peek-slot"].is-visible {
+    z-index: 28;
     display: flex;
     flex: 0 0 46%;
     width: 46%;
@@ -3068,6 +3072,12 @@
   }
   
   #st-lm-root .lm-patch-item,
+  #st-lm-root .lm-backup-icons {
+    display: inline-flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  
   #st-lm-root .lm-backup-actions {
     display: inline-flex;
     gap: 3px;
@@ -9876,12 +9886,13 @@
         return;
       }
   
+      const scopeName = s.ctx?.name || '当前角色';
       const q = s.backupsQuery.trim().toLowerCase();
       const list = q
         ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
         : s.backups;
   
-      const listHtml = s.backupsLoading && !s.backups.length
+      const listHtml = (s.backupsLoading && !s.backups.length)
         ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
         : (list.length
           ? list.map((b) => {
@@ -9894,54 +9905,58 @@
                 </div>
                 ${isConfirm
                   ? `<span class="lm-confirm-pill">
-                      <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}">确认删除</button>
-                      <button type="button" class="lm-backup-btn" data-action="backup-delete-cancel">取消</button>
+                      <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
                     </span>`
-                  : `<div class="lm-backup-actions">
-                      <button type="button" class="lm-backup-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}">${icons.render('peek')}<span>速览</span></button>
-                      <button type="button" class="lm-backup-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}">${icons.render('restore')}<span>还原</span></button>
-                      <button type="button" class="lm-backup-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}">${icons.render('exportJsonl')}<span>下载</span></button>
-                      <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}">${icons.render('delete')}<span>删除</span></button>
+                  : `<div class="lm-backup-icons">
+                      <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="还原为一份新存档">${icons.render('restore')}</button>
+                      <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
+                      <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
                     </div>`
                 }
               </div>
             `;
           }).join('')
-          : `<div class="lm-empty">${icons.render('empty')}<span>暂无可用聊天备份</span></div>`);
+          : `<div class="lm-empty">${icons.render('empty')}<span>「${escapeHtml(scopeName)}」还没有备份</span></div>`);
   
-      const existingInput = slot.querySelector('.lm-backup-search');
-      const keepFocus = existingInput && doc.activeElement === existingInput;
-      const selPos = keepFocus ? existingInput.selectionStart : null;
-  
-      slot.innerHTML = `
-        <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
-        <aside data-lm-part="backups">
-          <div class="lm-studio-head">
-            <span class="lm-studio-title">
-              <span class="lm-icon-medallion">${icons.render('backups')}</span>
-              <span>聊天备份 (${s.backups.length})</span>
-            </span>
-            <div style="display:inline-flex;gap:4px">
-              <button type="button" class="lm-icon-btn ${s.backupsLoading ? 'is-spinning' : ''}" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
-              <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+      // Mount the drawer ONCE, then only patch its list — a re-mount replays the slide-in and reads as a flash
+      let aside = slot.querySelector('[data-lm-part="backups"]');
+      if (!aside) {
+        slot.innerHTML = `
+          <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
+          <aside data-lm-part="backups">
+            <div class="lm-studio-head">
+              <span class="lm-studio-title">
+                <span class="lm-icon-medallion">${icons.render('backups')}</span>
+                <span class="lm-backups-title">聊天备份</span>
+              </span>
+              <div style="display:inline-flex;gap:4px">
+                <button type="button" class="lm-icon-btn" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
+                <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+              </div>
             </div>
-          </div>
-          <div class="lm-studio-body">
-            <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="搜索备份…">
-            <div class="lm-backup-list">${listHtml}</div>
-          </div>
-        </aside>
-      `;
-  
-      if (keepFocus) {
-        const next = slot.querySelector('.lm-backup-search');
-        if (next) {
-          next.focus({ preventScroll: true });
-          if (selPos !== null) try { next.setSelectionRange(selPos, selPos); } catch {}
-        }
+            <div class="lm-studio-body">
+              <input type="text" class="lm-field lm-backup-search" placeholder="搜索备份…" value="${escapeHtml(s.backupsQuery)}">
+              <div class="lm-backup-list"></div>
+            </div>
+          </aside>
+        `;
+        aside = slot.querySelector('[data-lm-part="backups"]');
       }
-    }
   
+      const titleEl = aside.querySelector('.lm-backups-title');
+      if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${s.backups.length})`;
+  
+      const listEl = aside.querySelector('.lm-backup-list');
+      if (listEl) listEl.innerHTML = listHtml;
+  
+      const refreshBtn = aside.querySelector('[data-action="backups-refresh"]');
+      if (refreshBtn) refreshBtn.classList.toggle('is-spinning', Boolean(s.backupsLoading));
+  
+      const search = aside.querySelector('.lm-backup-search');
+      if (search && doc.activeElement !== search) search.value = s.backupsQuery;
+    }
     function renderPeek() {
       const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
       if (!slot) return;
@@ -10199,6 +10214,7 @@
       const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
       if (!entity || !fileName) return;
       const tSwitch = performance.now();
+      const tMark = {};
       switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
   
       if (s.confirmBeforeCharacterSwitch) {
@@ -10223,8 +10239,10 @@
         await Promise.race([
           (async () => {
             await bridge.switchToEntity(entity);
+            tMark.character = performance.now() - tSwitch;
             switchLog('角色已切换', tSwitch, { detail: entity.name });
             await bridge.openChat(bridge.contextForEntity(entity), fileName);
+            tMark.open = performance.now() - tSwitch;
             switchLog('聊天已加载', tSwitch, { detail: fileName });
           })(),
           new Promise((_, reject) => {
@@ -10241,6 +10259,10 @@
       } finally {
         if (timeoutId) host.clearTimeout(timeoutId);
         switchLog('面板收起', tSwitch);
+        // TEMP · 手机上也能看到耗时（删掉这一行即可）
+        if (tMark.open != null) {
+          toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
+        }
         store.update({ switching: null }, 'switching');
       }
     }
@@ -10563,6 +10585,7 @@
         safeCall(renderBatchDock, 'batch');
         safeCall(renderPicker, 'picker');
         safeCall(renderSessionBanner, 'banner');
+        safeCall(renderSwitchOverlay, 'switch');
         return;
       }
       if (reason === 'deep' || reason === 'search') {
@@ -10614,6 +10637,7 @@
       safeCall(renderStudio, 'studio');
       safeCall(renderPicker, 'picker');
       safeCall(renderSessionBanner, 'banner');
+      safeCall(renderSwitchOverlay, 'switch');
     }
   
     async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
@@ -10655,7 +10679,7 @@
       backupsAbort = new host.AbortController();
       store.update({ backupsLoading: true }, 'backups');
       try {
-        const list = await bridge.fetchBackups(backupsAbort.signal);
+        const list = await bridge.fetchBackups(backupsAbort.signal, store.state.ctx?.name);
         if (backupsAbort.signal.aborted) return;
         store.update({ backups: list, backupsLoading: false }, 'backups');
       } catch (err) {
@@ -11078,7 +11102,6 @@
               void loadBackups();
               break;
             case 'backup-peek':
-              store.update({ backupsOpen: false }, 'backups');
               void openPeek(backupName, { isBackup: true });
               break;
             case 'backup-restore':

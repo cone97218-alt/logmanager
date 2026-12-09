@@ -602,7 +602,7 @@ LM.bridge = (() => {
     return false;
   }
 
-  async function fetchBackups(signal) {
+  async function fetchBackups(signal, scopeName = '') {
     const headers = await getRequestHeaders();
     const res = await host.fetch('/api/backups/chat/get', {
       method: 'POST',
@@ -612,7 +612,10 @@ LM.bridge = (() => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list)) return [];
+    const scope = String(scopeName || '').trim();
     return list
+      // SillyTavern names backups "<character> - <timestamp>.jsonl"; show only this character's
+      .filter((b) => !scope || String(b?.file_name || '').startsWith(scope + ' - '))
       .map((b) => ({
         fileName: String(b?.file_name || '').trim(),
         fileSizeStr: String(b?.file_size || '').trim(),

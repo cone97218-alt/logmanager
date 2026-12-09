@@ -855,6 +855,7 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root [data-lm-part="peek-slot"].is-visible {
+  z-index: 28;
   display: flex;
   flex: 0 0 46%;
   width: 46%;
@@ -1215,6 +1216,12 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root .lm-patch-item,
+#st-lm-root .lm-backup-icons {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
 #st-lm-root .lm-backup-actions {
   display: inline-flex;
   gap: 3px;

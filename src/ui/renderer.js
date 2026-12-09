@@ -645,12 +645,13 @@ LM.renderer = (() => {
       return;
     }
 
+    const scopeName = s.ctx?.name || '当前角色';
     const q = s.backupsQuery.trim().toLowerCase();
     const list = q
       ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
       : s.backups;
 
-    const listHtml = s.backupsLoading && !s.backups.length
+    const listHtml = (s.backupsLoading && !s.backups.length)
       ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
       : (list.length
         ? list.map((b) => {
@@ -663,54 +664,58 @@ LM.renderer = (() => {
               </div>
               ${isConfirm
                 ? `<span class="lm-confirm-pill">
-                    <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}">确认删除</button>
-                    <button type="button" class="lm-backup-btn" data-action="backup-delete-cancel">取消</button>
+                    <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
                   </span>`
-                : `<div class="lm-backup-actions">
-                    <button type="button" class="lm-backup-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}">${icons.render('peek')}<span>速览</span></button>
-                    <button type="button" class="lm-backup-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}">${icons.render('restore')}<span>还原</span></button>
-                    <button type="button" class="lm-backup-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}">${icons.render('exportJsonl')}<span>下载</span></button>
-                    <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}">${icons.render('delete')}<span>删除</span></button>
+                : `<div class="lm-backup-icons">
+                    <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="还原为一份新存档">${icons.render('restore')}</button>
+                    <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
+                    <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
                   </div>`
               }
             </div>
           `;
         }).join('')
-        : `<div class="lm-empty">${icons.render('empty')}<span>暂无可用聊天备份</span></div>`);
+        : `<div class="lm-empty">${icons.render('empty')}<span>「${escapeHtml(scopeName)}」还没有备份</span></div>`);
 
-    const existingInput = slot.querySelector('.lm-backup-search');
-    const keepFocus = existingInput && doc.activeElement === existingInput;
-    const selPos = keepFocus ? existingInput.selectionStart : null;
-
-    slot.innerHTML = `
-      <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
-      <aside data-lm-part="backups">
-        <div class="lm-studio-head">
-          <span class="lm-studio-title">
-            <span class="lm-icon-medallion">${icons.render('backups')}</span>
-            <span>聊天备份 (${s.backups.length})</span>
-          </span>
-          <div style="display:inline-flex;gap:4px">
-            <button type="button" class="lm-icon-btn ${s.backupsLoading ? 'is-spinning' : ''}" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
-            <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+    // Mount the drawer ONCE, then only patch its list — a re-mount replays the slide-in and reads as a flash
+    let aside = slot.querySelector('[data-lm-part="backups"]');
+    if (!aside) {
+      slot.innerHTML = `
+        <div class="lm-drawer-scrim" data-action="toggle-backups"></div>
+        <aside data-lm-part="backups">
+          <div class="lm-studio-head">
+            <span class="lm-studio-title">
+              <span class="lm-icon-medallion">${icons.render('backups')}</span>
+              <span class="lm-backups-title">聊天备份</span>
+            </span>
+            <div style="display:inline-flex;gap:4px">
+              <button type="button" class="lm-icon-btn" data-action="backups-refresh" title="刷新备份列表">${icons.render('refresh')}</button>
+              <button type="button" class="lm-icon-btn" data-action="toggle-backups" title="关闭">${icons.render('close')}</button>
+            </div>
           </div>
-        </div>
-        <div class="lm-studio-body">
-          <input type="text" class="lm-field lm-backup-search" value="${escapeHtml(s.backupsQuery)}" placeholder="搜索备份…">
-          <div class="lm-backup-list">${listHtml}</div>
-        </div>
-      </aside>
-    `;
-
-    if (keepFocus) {
-      const next = slot.querySelector('.lm-backup-search');
-      if (next) {
-        next.focus({ preventScroll: true });
-        if (selPos !== null) try { next.setSelectionRange(selPos, selPos); } catch {}
-      }
+          <div class="lm-studio-body">
+            <input type="text" class="lm-field lm-backup-search" placeholder="搜索备份…" value="${escapeHtml(s.backupsQuery)}">
+            <div class="lm-backup-list"></div>
+          </div>
+        </aside>
+      `;
+      aside = slot.querySelector('[data-lm-part="backups"]');
     }
-  }
 
+    const titleEl = aside.querySelector('.lm-backups-title');
+    if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${s.backups.length})`;
+
+    const listEl = aside.querySelector('.lm-backup-list');
+    if (listEl) listEl.innerHTML = listHtml;
+
+    const refreshBtn = aside.querySelector('[data-action="backups-refresh"]');
+    if (refreshBtn) refreshBtn.classList.toggle('is-spinning', Boolean(s.backupsLoading));
+
+    const search = aside.querySelector('.lm-backup-search');
+    if (search && doc.activeElement !== search) search.value = s.backupsQuery;
+  }
   function renderPeek() {
     const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
     if (!slot) return;
@@ -968,6 +973,7 @@ LM.renderer = (() => {
     const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
     if (!entity || !fileName) return;
     const tSwitch = performance.now();
+    const tMark = {};
     switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
 
     if (s.confirmBeforeCharacterSwitch) {
@@ -992,8 +998,10 @@ LM.renderer = (() => {
       await Promise.race([
         (async () => {
           await bridge.switchToEntity(entity);
+          tMark.character = performance.now() - tSwitch;
           switchLog('角色已切换', tSwitch, { detail: entity.name });
           await bridge.openChat(bridge.contextForEntity(entity), fileName);
+          tMark.open = performance.now() - tSwitch;
           switchLog('聊天已加载', tSwitch, { detail: fileName });
         })(),
         new Promise((_, reject) => {
@@ -1010,6 +1018,10 @@ LM.renderer = (() => {
     } finally {
       if (timeoutId) host.clearTimeout(timeoutId);
       switchLog('面板收起', tSwitch);
+      // TEMP · 手机上也能看到耗时（删掉这一行即可）
+      if (tMark.open != null) {
+        toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
+      }
       store.update({ switching: null }, 'switching');
     }
   }
@@ -1332,6 +1344,7 @@ LM.renderer = (() => {
       safeCall(renderBatchDock, 'batch');
       safeCall(renderPicker, 'picker');
       safeCall(renderSessionBanner, 'banner');
+      safeCall(renderSwitchOverlay, 'switch');
       return;
     }
     if (reason === 'deep' || reason === 'search') {
@@ -1383,6 +1396,7 @@ LM.renderer = (() => {
     safeCall(renderStudio, 'studio');
     safeCall(renderPicker, 'picker');
     safeCall(renderSessionBanner, 'banner');
+    safeCall(renderSwitchOverlay, 'switch');
   }
 
   async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
@@ -1424,7 +1438,7 @@ LM.renderer = (() => {
     backupsAbort = new host.AbortController();
     store.update({ backupsLoading: true }, 'backups');
     try {
-      const list = await bridge.fetchBackups(backupsAbort.signal);
+      const list = await bridge.fetchBackups(backupsAbort.signal, store.state.ctx?.name);
       if (backupsAbort.signal.aborted) return;
       store.update({ backups: list, backupsLoading: false }, 'backups');
     } catch (err) {
@@ -1847,7 +1861,6 @@ LM.renderer = (() => {
             void loadBackups();
             break;
           case 'backup-peek':
-            store.update({ backupsOpen: false }, 'backups');
             void openPeek(backupName, { isBackup: true });
             break;
           case 'backup-restore':
