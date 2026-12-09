@@ -696,6 +696,84 @@ LM.bridge = (() => {
     return true;
   }
 
+  /**
+   * A 3000-message chat is a ~2-5MB JSON payload; parsing it on the main thread freezes
+   * the UI for 200-800ms. Parse it in a blob worker instead and post back only the tail.
+   * Falls back to the main thread when workers are unavailable.
+   */
+  let peekWorker = null;
+  let peekSeq = 0;
+
+  function getPeekWorker() {
+    if (peekWorker) return peekWorker;
+    if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
+    const src = `
+      self.onmessage = async (ev) => {
+        const { id, url, headers, body, limit } = ev.data;
+        try {
+          const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const rows = await res.json();
+          const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
+          const tail = messages.slice(-limit).map((m) => ({
+            name: m.name || (m.is_user ? 'You' : ''),
+            isUser: Boolean(m.is_user),
+            sendDate: m.send_date || '',
+            mes: String(m.mes).trim(),
+          }));
+          self.postMessage({ id, ok: true, total: messages.length, messages: tail });
+        } catch (err) {
+          self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
+        }
+      };`;
+    try {
+      const url = host.URL.createObjectURL(new host.Blob([src], { type: 'text/javascript' }));
+      peekWorker = new host.Worker(url);
+      return peekWorker;
+    } catch {
+      peekWorker = null;
+      return null;
+    }
+  }
+
+  function peekViaWorker(url, headers, body, limit) {
+    return new Promise((resolve, reject) => {
+      const worker = getPeekWorker();
+      if (!worker) { reject(new Error('no-worker')); return; }
+      const id = ++peekSeq;
+      const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 15000);
+      const onMessage = (ev) => {
+        if (!ev.data || ev.data.id !== id) return;
+        cleanup();
+        if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages });
+        else reject(new Error(ev.data.error));
+      };
+      function cleanup() {
+        host.clearTimeout(timer);
+        worker.removeEventListener('message', onMessage);
+      }
+      worker.addEventListener('message', onMessage);
+      worker.postMessage({ id, url, headers, body, limit });
+    });
+  }
+
+  async function peekMainThread(url, headers, body, limit, activeCtx) {
+    const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`Peek failed (${res.status})`);
+    const raw = await res.json();
+    const rows = Array.isArray(raw) ? raw : [];
+    const messages = rows.filter((m) => m && typeof m.mes === 'string');
+    return {
+      total: messages.length,
+      messages: messages.slice(-limit).map((m) => ({
+        name: m.name || (m.is_user ? 'You' : activeCtx.name),
+        isUser: Boolean(m.is_user),
+        sendDate: m.send_date || '',
+        mes: m.mes.trim(),
+      })),
+    };
+  }
+
   async function peekChatMessages(activeCtx, fileName, limit = 6) {
     if (!activeCtx?.valid || !fileName) return null;
     const cacheKey = `${activeCtx.key}::${fileName}`;
@@ -712,26 +790,12 @@ LM.bridge = (() => {
       ? { id: fileName }
       : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
 
-    const res = await host.fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`Peek failed (${res.status})`);
-    const raw = await res.json();
-    const rows = Array.isArray(raw) ? raw : [];
-    // Filter out header metadata row if present (first row with chat_metadata / user_name and no mes)
-    const messages = rows.filter((m) => m && typeof m.mes === 'string');
-    const tail = messages.slice(-limit).map((m) => ({
-      name: m.name || (m.is_user ? 'You' : activeCtx.name),
-      isUser: Boolean(m.is_user),
-      sendDate: m.send_date || '',
-      mes: m.mes.trim(),
-    }));
-    const result = {
-      total: messages.length,
-      messages: tail,
-    };
+    let result;
+    try {
+      result = await peekViaWorker(url, headers, body, limit);
+    } catch {
+      result = await peekMainThread(url, headers, body, limit, activeCtx);
+    }
 
     peekCache.set(cacheKey, result);
     if (peekCache.size > PEEK_CACHE_MAX) {

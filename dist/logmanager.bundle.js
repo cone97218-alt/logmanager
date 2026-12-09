@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.9.4+31a7c11dbd
- * Built: 2026-12-09T23:05:19.340Z
+ * ST LogManager v1.10.0+2b067e8d17
+ * Built: 2026-12-09T23:17:23.885Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.9.4",
-    BUILD_HASH: "31a7c11dbd",
-    BUILD_TIME: "2026-12-09T23:05:19.340Z",
+    VERSION: "1.10.0",
+    BUILD_HASH: "2b067e8d17",
+    BUILD_TIME: "2026-12-09T23:17:23.885Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1192,6 +1192,84 @@
       return true;
     }
 
+    /**
+     * A 3000-message chat is a ~2-5MB JSON payload; parsing it on the main thread freezes
+     * the UI for 200-800ms. Parse it in a blob worker instead and post back only the tail.
+     * Falls back to the main thread when workers are unavailable.
+     */
+    let peekWorker = null;
+    let peekSeq = 0;
+
+    function getPeekWorker() {
+      if (peekWorker) return peekWorker;
+      if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
+      const src = `
+        self.onmessage = async (ev) => {
+          const { id, url, headers, body, limit } = ev.data;
+          try {
+            const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const rows = await res.json();
+            const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
+            const tail = messages.slice(-limit).map((m) => ({
+              name: m.name || (m.is_user ? 'You' : ''),
+              isUser: Boolean(m.is_user),
+              sendDate: m.send_date || '',
+              mes: String(m.mes).trim(),
+            }));
+            self.postMessage({ id, ok: true, total: messages.length, messages: tail });
+          } catch (err) {
+            self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
+          }
+        };`;
+      try {
+        const url = host.URL.createObjectURL(new host.Blob([src], { type: 'text/javascript' }));
+        peekWorker = new host.Worker(url);
+        return peekWorker;
+      } catch {
+        peekWorker = null;
+        return null;
+      }
+    }
+
+    function peekViaWorker(url, headers, body, limit) {
+      return new Promise((resolve, reject) => {
+        const worker = getPeekWorker();
+        if (!worker) { reject(new Error('no-worker')); return; }
+        const id = ++peekSeq;
+        const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 15000);
+        const onMessage = (ev) => {
+          if (!ev.data || ev.data.id !== id) return;
+          cleanup();
+          if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages });
+          else reject(new Error(ev.data.error));
+        };
+        function cleanup() {
+          host.clearTimeout(timer);
+          worker.removeEventListener('message', onMessage);
+        }
+        worker.addEventListener('message', onMessage);
+        worker.postMessage({ id, url, headers, body, limit });
+      });
+    }
+
+    async function peekMainThread(url, headers, body, limit, activeCtx) {
+      const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`Peek failed (${res.status})`);
+      const raw = await res.json();
+      const rows = Array.isArray(raw) ? raw : [];
+      const messages = rows.filter((m) => m && typeof m.mes === 'string');
+      return {
+        total: messages.length,
+        messages: messages.slice(-limit).map((m) => ({
+          name: m.name || (m.is_user ? 'You' : activeCtx.name),
+          isUser: Boolean(m.is_user),
+          sendDate: m.send_date || '',
+          mes: m.mes.trim(),
+        })),
+      };
+    }
+
     async function peekChatMessages(activeCtx, fileName, limit = 6) {
       if (!activeCtx?.valid || !fileName) return null;
       const cacheKey = `${activeCtx.key}::${fileName}`;
@@ -1208,26 +1286,12 @@
         ? { id: fileName }
         : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
 
-      const res = await host.fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Peek failed (${res.status})`);
-      const raw = await res.json();
-      const rows = Array.isArray(raw) ? raw : [];
-      // Filter out header metadata row if present (first row with chat_metadata / user_name and no mes)
-      const messages = rows.filter((m) => m && typeof m.mes === 'string');
-      const tail = messages.slice(-limit).map((m) => ({
-        name: m.name || (m.is_user ? 'You' : activeCtx.name),
-        isUser: Boolean(m.is_user),
-        sendDate: m.send_date || '',
-        mes: m.mes.trim(),
-      }));
-      const result = {
-        total: messages.length,
-        messages: tail,
-      };
+      let result;
+      try {
+        result = await peekViaWorker(url, headers, body, limit);
+      } catch {
+        result = await peekMainThread(url, headers, body, limit, activeCtx);
+      }
 
       peekCache.set(cacheKey, result);
       if (peekCache.size > PEEK_CACHE_MAX) {
@@ -10403,7 +10467,13 @@
           // Tapping the chat you are already in must never reload it:
           // a reload would reset the reading position and the composer.
           if (isCurrentChatOf(s, fileName)) {
-            close();
+            const ok = await openConfirmDialog({
+              title: '已在此对话',
+              message: `你正在「${fileName}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
+              confirmLabel: '关闭界面',
+              cancelLabel: '留在面板',
+            });
+            if (ok) close();
             return;
           }
   
@@ -10569,7 +10639,15 @@
         } else if (e.key === 'Enter' && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
           e.preventDefault();
           const targetFile = visible[s.focusedIndex].fileName;
-          if (isCurrentChatOf(s, targetFile)) { close(); return; }
+          if (isCurrentChatOf(s, targetFile)) {
+            void openConfirmDialog({
+              title: '已在此对话',
+              message: `你正在「${targetFile}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
+              confirmLabel: '关闭界面',
+              cancelLabel: '留在面板',
+            }).then((ok) => { if (ok) close(); });
+            return;
+          }
           if (s.confirmBeforeSwitch && targetFile !== s.ctx.currentChat) {
             void openConfirmDialog({
               title: '切换聊天记录',

@@ -2099,7 +2099,13 @@ LM.renderer = (() => {
         // Tapping the chat you are already in must never reload it:
         // a reload would reset the reading position and the composer.
         if (isCurrentChatOf(s, fileName)) {
-          close();
+          const ok = await openConfirmDialog({
+            title: '已在此对话',
+            message: `你正在「${fileName}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
+            confirmLabel: '关闭界面',
+            cancelLabel: '留在面板',
+          });
+          if (ok) close();
           return;
         }
 
@@ -2265,7 +2271,15 @@ LM.renderer = (() => {
       } else if (e.key === 'Enter' && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
         e.preventDefault();
         const targetFile = visible[s.focusedIndex].fileName;
-        if (isCurrentChatOf(s, targetFile)) { close(); return; }
+        if (isCurrentChatOf(s, targetFile)) {
+          void openConfirmDialog({
+            title: '已在此对话',
+            message: `你正在「${targetFile}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
+            confirmLabel: '关闭界面',
+            cancelLabel: '留在面板',
+          }).then((ok) => { if (ok) close(); });
+          return;
+        }
         if (s.confirmBeforeSwitch && targetFile !== s.ctx.currentChat) {
           void openConfirmDialog({
             title: '切换聊天记录',
