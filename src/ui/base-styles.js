@@ -1636,6 +1636,8 @@ LM.baseStyles = (() => {
   color: var(--lm-ink);
   text-align: left;
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
   transition: background-color 0.14s ease;
 }
 
@@ -1714,11 +1716,6 @@ LM.baseStyles = (() => {
   min-width: 0;
 }
 
-#st-lm-root .lm-pick-name {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
 #st-lm-root .lm-pick-star {
   flex-shrink: 0;
   font-size: 8px;
@@ -1777,6 +1774,8 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root .lm-pick-name {
+  flex: 0 1 auto;
+  min-width: 0;
   font-family: var(--lm-serif);
   font-size: 15.5px;
   font-weight: 600;

@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.9.0+5cb3737d91
- * Built: 2026-12-09T10:40:39.248Z
+ * ST LogManager v1.9.1+996486a42e
+ * Built: 2026-12-09T10:50:47.811Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.9.0",
-    BUILD_HASH: "5cb3737d91",
-    BUILD_TIME: "2026-12-09T10:40:39.248Z",
+    VERSION: "1.9.1",
+    BUILD_HASH: "996486a42e",
+    BUILD_TIME: "2026-12-09T10:50:47.811Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -697,24 +697,44 @@
       throw new Error('当前酒馆版本不支持切换角色');
     }
 
-    /**
-     * Mirror SillyTavern's own character ordering (power-user.js sortFunc/compareFunc),
-     * read live from ctx.powerUserSettings so changing the sort in ST immediately applies here.
-     */
+    /** Live SillyTavern sort settings — the very object ST's own character panel mutates. */
     function getSortSettings() {
-      const pu = getContext()?.powerUserSettings || {};
+      const pu = getContext()?.powerUserSettings;
+      if (!pu) return null;
       return {
-        field: pu.sort_field || 'name',
+        field: pu.sort_field || '',
         order: pu.sort_order || 'asc',
         rule: pu.sort_rule || '',
       };
     }
 
-    function sortEntitiesLikeSt(list) {
-      const { field, order, rule } = getSortSettings();
-      const arr = [...(list || [])];
+    /** chid order of the characters ST actually rendered (only the visible page, enough for direction). */
+    function renderedCharOrder() {
+      try {
+        const ids = [];
+        doc.querySelectorAll('#rm_print_characters_block .character_select').forEach((node) => {
+          const id = Number(node.getAttribute('chid'));
+          if (Number.isInteger(id)) ids.push(id);
+        });
+        return ids;
+      } catch {
+        return [];
+      }
+    }
 
-      // ST reshuffles on every reprint; we shuffle on every picker open
+    /**
+     * Order entities exactly like the tavern: mirror ST's compareFunc, then calibrate the
+     * direction against what ST actually rendered so a different build can never flip it.
+     */
+    function sortEntitiesLikeSt(list) {
+      const arr = [...(list || [])];
+      const settings = getSortSettings();
+      // No settings readable, or the tavern itself is not sorting → keep its own order
+      if (!settings || !settings.field) return arr;
+
+      const { field, order, rule } = settings;
+
+      // ST reshuffles on every reprint; we reshuffle on every picker open
       if (order === 'random') {
         for (let i = arr.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -725,14 +745,12 @@
 
       const read = (entity) => {
         const raw = entity.raw || {};
-        if (field === 'create_date' || field === 'date_added') {
-          return parseTimestamp(raw[field]) || 0;
-        }
+        if (field === 'create_date' || field === 'date_added') return parseTimestamp(raw[field]) || 0;
         const v = raw[field];
         return v === undefined || v === null ? '' : v;
       };
 
-      const compare = (x, y) => {
+      const base = (x, y) => {
         const a = read(x);
         const b = read(y);
         // ST: create_date is always compared newest-first
@@ -751,19 +769,30 @@
         return (a || 0) - (b || 0);
       };
 
-      arr.sort((x, y) => (order === 'asc' ? compare(x, y) : compare(y, x)));
-      return arr;
-    }
+      const ascending = order === 'asc';
+      arr.sort((x, y) => (ascending ? base(x, y) : base(y, x)));
 
-    async function ensureCharacterSelected() {
-      const current = getActiveContext();
-      if (current.valid) return current;
-      const [app] = await getModules();
-      if (typeof app?.openPermanentAssistantCard === 'function') {
-        await app.openPermanentAssistantCard();
-        return getActiveContext();
+      // Calibration: if ST rendered the same characters in the mirrored order, this build's
+      // sort_order semantics are the other way round — follow what the user actually sees.
+      const rendered = renderedCharOrder();
+      if (rendered.length >= 3) {
+        const pos = new Map();
+        arr.forEach((entity, i) => {
+          if (entity.kind === 'char') pos.set(entity.charIndex, i);
+        });
+        let up = 0;
+        let down = 0;
+        for (let i = 1; i < rendered.length; i++) {
+          const a = pos.get(rendered[i - 1]);
+          const b = pos.get(rendered[i]);
+          if (a === undefined || b === undefined) continue;
+          if (a < b) up++;
+          else if (a > b) down++;
+        }
+        if (down > 0 && up === 0) arr.sort((x, y) => (ascending ? base(y, x) : base(x, y)));
       }
-      return { valid: false };
+
+      return arr;
     }
 
     function normalizeChatRow(raw) {
@@ -1213,7 +1242,6 @@
       getSortSettings,
       contextForEntity,
       switchToEntity,
-      ensureCharacterSelected,
       fetchChats,
       openChat,
       renameChat,
@@ -3377,6 +3405,8 @@
     color: var(--lm-ink);
     text-align: left;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 68px;
     transition: background-color 0.14s ease;
   }
 
@@ -3455,11 +3485,6 @@
     min-width: 0;
   }
 
-  #st-lm-root .lm-pick-name {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
   #st-lm-root .lm-pick-star {
     flex-shrink: 0;
     font-size: 8px;
@@ -3518,6 +3543,8 @@
   }
 
   #st-lm-root .lm-pick-name {
+    flex: 0 1 auto;
+    min-width: 0;
     font-family: var(--lm-serif);
     font-size: 15.5px;
     font-weight: 600;
@@ -8260,6 +8287,11 @@
       return darkMedia?.matches ? 'dark' : 'light';
     }
   
+    /** True when the panel is showing an entity other than the live chat session (or the tavern is on its home screen). */
+    function isAway(s = store.state) {
+      return Boolean(s.ctx?.valid && (!s.sessionCtx?.valid || s.ctx.key !== s.sessionCtx.key));
+    }
+  
     function syncColorModeAttr() {
       if (!rootEl) return;
       rootEl.dataset.lmMode = resolveEffectiveMode();
@@ -8359,7 +8391,7 @@
       const collapsed = !s.toolbarExpanded;
       const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
       // Cross-entity browsing: the switch button doubles as a "you are away from home" indicator
-      const previewing = Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+      const previewing = isAway(s);
       return `
         <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
           <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -8934,15 +8966,15 @@
   
       titleEl.textContent = s.peekFile;
       titleEl.title = s.peekFile;
-      const isAway = Boolean(s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+      const away = isAway(s);
       subEl.textContent = (s.peekLoading
         ? '正在读取对话正文…'
         : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
-        + (isAway ? ' · 预览，未切换' : '');
+        + (away ? ' · 预览，未切换' : '');
   
       const primaryAction = s.peekIsBackup
         ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
-        : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${isAway ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(isAway ? 'switchChar' : 'openArrow')}</button>`;
+        : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${away ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(away ? 'switchChar' : 'openArrow')}</button>`;
   
       actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
   
@@ -9019,7 +9051,7 @@
         if (!q) return true;
         return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
       });
-      const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+      const previewing = isAway(s) && Boolean(s.sessionCtx?.valid);
   
       // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
       let card = slot.querySelector('[data-lm-part="picker"]');
@@ -9142,7 +9174,7 @@
       const el = rootEl?.querySelector('[data-lm-part="session-banner"]');
       if (!el) return;
       const s = store.state;
-      const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+      const previewing = isAway(s) && Boolean(s.sessionCtx?.valid);
       el.classList.toggle('is-on', previewing);
       if (!previewing) {
         el.innerHTML = '';
@@ -9952,7 +9984,7 @@
               }
               break;
             case 'toggle-batch':
-              if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+              if (isAway(s)) {
                 toast('warning', '预览其他角色时不可批量操作，请先回到当前角色');
                 break;
               }
@@ -10073,7 +10105,7 @@
               break;
             }
             case 'open-peeked':
-              if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+              if (isAway(s)) {
                 void jumpToViewed(file);
                 break;
               }
@@ -10199,7 +10231,7 @@
           if (s.editingFile === fileName) return;
   
           // Previewing another character: a tap only peeks, it never hijacks the live session
-          if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+          if (isAway(s)) {
             void openPeek(fileName);
             return;
           }
@@ -10405,16 +10437,38 @@
     }
   
     async function open() {
-      const sessionCtx = await bridge.ensureCharacterSelected();
-      if (!sessionCtx.valid) {
-        toast('warning', '请先选择一个角色或群组');
-        return;
-      }
+      const sessionCtx = bridge.getActiveContext();
   
       ensureRoot();
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;
+  
+      // Tavern home screen (no character/group selected): go straight to the character switcher
+      if (!sessionCtx.valid) {
+        store.update({
+          open: true,
+          sessionCtx: { valid: false },
+          ctx: { valid: false },
+          entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+          pickerOpen: true,
+          pickerQuery: '',
+          pickerFavOnly: false,
+          items: [],
+          query: '',
+          deepResults: null,
+          timelineBucket: null,
+          editingFile: null,
+          actionSheetFile: null,
+          backupsOpen: false,
+          batchMode: false,
+          selectedFiles: new Set(),
+          focusedIndex: -1,
+        }, 'open');
+        void rootEl.offsetWidth;
+        rootEl.classList.add('is-open');
+        return;
+      }
   
       const entities = bridge.listEntities();
   

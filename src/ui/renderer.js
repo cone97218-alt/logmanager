@@ -24,6 +24,11 @@ LM.renderer = (() => {
     return darkMedia?.matches ? 'dark' : 'light';
   }
 
+  /** True when the panel is showing an entity other than the live chat session (or the tavern is on its home screen). */
+  function isAway(s = store.state) {
+    return Boolean(s.ctx?.valid && (!s.sessionCtx?.valid || s.ctx.key !== s.sessionCtx.key));
+  }
+
   function syncColorModeAttr() {
     if (!rootEl) return;
     rootEl.dataset.lmMode = resolveEffectiveMode();
@@ -123,7 +128,7 @@ LM.renderer = (() => {
     const collapsed = !s.toolbarExpanded;
     const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
     // Cross-entity browsing: the switch button doubles as a "you are away from home" indicator
-    const previewing = Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+    const previewing = isAway(s);
     return `
       <div class="lm-tool-group ${collapsed ? 'is-collapsed' : ''}" data-lm-part="toolbar">
         <button type="button" class="lm-icon-btn lm-tool-toggle" data-action="toggle-toolbar" title="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-label="${collapsed ? '展开工具栏' : '收起工具栏'}" aria-expanded="${!collapsed}"><i class="fa-fw fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -698,15 +703,15 @@ LM.renderer = (() => {
 
     titleEl.textContent = s.peekFile;
     titleEl.title = s.peekFile;
-    const isAway = Boolean(s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key);
+    const away = isAway(s);
     subEl.textContent = (s.peekLoading
       ? '正在读取对话正文…'
       : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
-      + (isAway ? ' · 预览，未切换' : '');
+      + (away ? ' · 预览，未切换' : '');
 
     const primaryAction = s.peekIsBackup
       ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
-      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${isAway ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(isAway ? 'switchChar' : 'openArrow')}</button>`;
+      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${away ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(away ? 'switchChar' : 'openArrow')}</button>`;
 
     actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
 
@@ -783,7 +788,7 @@ LM.renderer = (() => {
       if (!q) return true;
       return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
     });
-    const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+    const previewing = isAway(s) && Boolean(s.sessionCtx?.valid);
 
     // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
     let card = slot.querySelector('[data-lm-part="picker"]');
@@ -906,7 +911,7 @@ LM.renderer = (() => {
     const el = rootEl?.querySelector('[data-lm-part="session-banner"]');
     if (!el) return;
     const s = store.state;
-    const previewing = Boolean(s.sessionCtx?.valid && s.ctx?.valid && s.ctx.key !== s.sessionCtx.key);
+    const previewing = isAway(s) && Boolean(s.sessionCtx?.valid);
     el.classList.toggle('is-on', previewing);
     if (!previewing) {
       el.innerHTML = '';
@@ -1716,7 +1721,7 @@ LM.renderer = (() => {
             }
             break;
           case 'toggle-batch':
-            if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+            if (isAway(s)) {
               toast('warning', '预览其他角色时不可批量操作，请先回到当前角色');
               break;
             }
@@ -1837,7 +1842,7 @@ LM.renderer = (() => {
             break;
           }
           case 'open-peeked':
-            if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+            if (isAway(s)) {
               void jumpToViewed(file);
               break;
             }
@@ -1963,7 +1968,7 @@ LM.renderer = (() => {
         if (s.editingFile === fileName) return;
 
         // Previewing another character: a tap only peeks, it never hijacks the live session
-        if (s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
+        if (isAway(s)) {
           void openPeek(fileName);
           return;
         }
@@ -2169,16 +2174,38 @@ LM.renderer = (() => {
   }
 
   async function open() {
-    const sessionCtx = await bridge.ensureCharacterSelected();
-    if (!sessionCtx.valid) {
-      toast('warning', '请先选择一个角色或群组');
-      return;
-    }
+    const sessionCtx = bridge.getActiveContext();
 
     ensureRoot();
     pendingDeleteFile = null;
     pendingBackupDelete = null;
     sheetConfirmDelete = false;
+
+    // Tavern home screen (no character/group selected): go straight to the character switcher
+    if (!sessionCtx.valid) {
+      store.update({
+        open: true,
+        sessionCtx: { valid: false },
+        ctx: { valid: false },
+        entities: bridge.sortEntitiesLikeSt(bridge.listEntities()),
+        pickerOpen: true,
+        pickerQuery: '',
+        pickerFavOnly: false,
+        items: [],
+        query: '',
+        deepResults: null,
+        timelineBucket: null,
+        editingFile: null,
+        actionSheetFile: null,
+        backupsOpen: false,
+        batchMode: false,
+        selectedFiles: new Set(),
+        focusedIndex: -1,
+      }, 'open');
+      void rootEl.offsetWidth;
+      rootEl.classList.add('is-open');
+      return;
+    }
 
     const entities = bridge.listEntities();
 

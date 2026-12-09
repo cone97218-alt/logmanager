@@ -201,24 +201,44 @@ LM.bridge = (() => {
     throw new Error('当前酒馆版本不支持切换角色');
   }
 
-  /**
-   * Mirror SillyTavern's own character ordering (power-user.js sortFunc/compareFunc),
-   * read live from ctx.powerUserSettings so changing the sort in ST immediately applies here.
-   */
+  /** Live SillyTavern sort settings — the very object ST's own character panel mutates. */
   function getSortSettings() {
-    const pu = getContext()?.powerUserSettings || {};
+    const pu = getContext()?.powerUserSettings;
+    if (!pu) return null;
     return {
-      field: pu.sort_field || 'name',
+      field: pu.sort_field || '',
       order: pu.sort_order || 'asc',
       rule: pu.sort_rule || '',
     };
   }
 
-  function sortEntitiesLikeSt(list) {
-    const { field, order, rule } = getSortSettings();
-    const arr = [...(list || [])];
+  /** chid order of the characters ST actually rendered (only the visible page, enough for direction). */
+  function renderedCharOrder() {
+    try {
+      const ids = [];
+      doc.querySelectorAll('#rm_print_characters_block .character_select').forEach((node) => {
+        const id = Number(node.getAttribute('chid'));
+        if (Number.isInteger(id)) ids.push(id);
+      });
+      return ids;
+    } catch {
+      return [];
+    }
+  }
 
-    // ST reshuffles on every reprint; we shuffle on every picker open
+  /**
+   * Order entities exactly like the tavern: mirror ST's compareFunc, then calibrate the
+   * direction against what ST actually rendered so a different build can never flip it.
+   */
+  function sortEntitiesLikeSt(list) {
+    const arr = [...(list || [])];
+    const settings = getSortSettings();
+    // No settings readable, or the tavern itself is not sorting → keep its own order
+    if (!settings || !settings.field) return arr;
+
+    const { field, order, rule } = settings;
+
+    // ST reshuffles on every reprint; we reshuffle on every picker open
     if (order === 'random') {
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -229,14 +249,12 @@ LM.bridge = (() => {
 
     const read = (entity) => {
       const raw = entity.raw || {};
-      if (field === 'create_date' || field === 'date_added') {
-        return parseTimestamp(raw[field]) || 0;
-      }
+      if (field === 'create_date' || field === 'date_added') return parseTimestamp(raw[field]) || 0;
       const v = raw[field];
       return v === undefined || v === null ? '' : v;
     };
 
-    const compare = (x, y) => {
+    const base = (x, y) => {
       const a = read(x);
       const b = read(y);
       // ST: create_date is always compared newest-first
@@ -255,19 +273,30 @@ LM.bridge = (() => {
       return (a || 0) - (b || 0);
     };
 
-    arr.sort((x, y) => (order === 'asc' ? compare(x, y) : compare(y, x)));
-    return arr;
-  }
+    const ascending = order === 'asc';
+    arr.sort((x, y) => (ascending ? base(x, y) : base(y, x)));
 
-  async function ensureCharacterSelected() {
-    const current = getActiveContext();
-    if (current.valid) return current;
-    const [app] = await getModules();
-    if (typeof app?.openPermanentAssistantCard === 'function') {
-      await app.openPermanentAssistantCard();
-      return getActiveContext();
+    // Calibration: if ST rendered the same characters in the mirrored order, this build's
+    // sort_order semantics are the other way round — follow what the user actually sees.
+    const rendered = renderedCharOrder();
+    if (rendered.length >= 3) {
+      const pos = new Map();
+      arr.forEach((entity, i) => {
+        if (entity.kind === 'char') pos.set(entity.charIndex, i);
+      });
+      let up = 0;
+      let down = 0;
+      for (let i = 1; i < rendered.length; i++) {
+        const a = pos.get(rendered[i - 1]);
+        const b = pos.get(rendered[i]);
+        if (a === undefined || b === undefined) continue;
+        if (a < b) up++;
+        else if (a > b) down++;
+      }
+      if (down > 0 && up === 0) arr.sort((x, y) => (ascending ? base(y, x) : base(x, y)));
     }
-    return { valid: false };
+
+    return arr;
   }
 
   function normalizeChatRow(raw) {
@@ -717,7 +746,6 @@ LM.bridge = (() => {
     getSortSettings,
     contextForEntity,
     switchToEntity,
-    ensureCharacterSelected,
     fetchChats,
     openChat,
     renameChat,
