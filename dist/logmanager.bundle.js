@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.10.0+2b067e8d17
- * Built: 2026-12-09T23:17:23.885Z
+ * ST LogManager v1.10.1+b521914aa5
+ * Built: 2026-12-09T23:20:08.426Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.10.0",
-    BUILD_HASH: "2b067e8d17",
-    BUILD_TIME: "2026-12-09T23:17:23.885Z",
+    VERSION: "1.10.1",
+    BUILD_HASH: "b521914aa5",
+    BUILD_TIME: "2026-12-09T23:20:08.426Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1199,11 +1199,19 @@
      */
     let peekWorker = null;
     let peekSeq = 0;
+    // One 200KB message is enough to bloat the DOM by hundreds of KB; a peek only needs the opening
+    const PEEK_TEXT_MAX = 2000;
+
+    function clampText(text) {
+      const s = String(text || '').trim();
+      return s.length > PEEK_TEXT_MAX ? `${s.slice(0, PEEK_TEXT_MAX)}…` : s;
+    }
 
     function getPeekWorker() {
       if (peekWorker) return peekWorker;
       if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
       const src = `
+        const MAX = ${PEEK_TEXT_MAX};
         self.onmessage = async (ev) => {
           const { id, url, headers, body, limit } = ev.data;
           try {
@@ -1211,12 +1219,15 @@
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const rows = await res.json();
             const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
-            const tail = messages.slice(-limit).map((m) => ({
-              name: m.name || (m.is_user ? 'You' : ''),
-              isUser: Boolean(m.is_user),
-              sendDate: m.send_date || '',
-              mes: String(m.mes).trim(),
-            }));
+            const tail = messages.slice(-limit).map((m) => {
+              const text = String(m.mes).trim();
+              return {
+                name: m.name || (m.is_user ? 'You' : ''),
+                isUser: Boolean(m.is_user),
+                sendDate: m.send_date || '',
+                mes: text.length > MAX ? text.slice(0, MAX) + '…' : text,
+              };
+            });
             self.postMessage({ id, ok: true, total: messages.length, messages: tail });
           } catch (err) {
             self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
@@ -1265,7 +1276,7 @@
           name: m.name || (m.is_user ? 'You' : activeCtx.name),
           isUser: Boolean(m.is_user),
           sendDate: m.send_date || '',
-          mes: m.mes.trim(),
+          mes: clampText(m.mes),
         })),
       };
     }
@@ -9155,13 +9166,15 @@
           ? s.peekData.messages.map((m) => {
             const ts = LM.env.parseTimestamp(m.sendDate);
             const dateLabel = ts ? formatCompactDate(ts) : (m.sendDate || '');
+            // Defensive: one 200KB message must never bloat the DOM
+            const text = m.mes.length > 2000 ? `${m.mes.slice(0, 2000)}…` : m.mes;
             return `
               <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
                 <div class="lm-peek-msg-head">
                   <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
                   <span class="lm-peek-msg-date">${escapeHtml(dateLabel)}</span>
                 </div>
-                <div class="lm-peek-msg-text">${escapeHtml(m.mes)}</div>
+                <div class="lm-peek-msg-text">${escapeHtml(text)}</div>
               </div>
             `;
           }).join('')

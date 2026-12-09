@@ -787,13 +787,15 @@ LM.renderer = (() => {
         ? s.peekData.messages.map((m) => {
           const ts = LM.env.parseTimestamp(m.sendDate);
           const dateLabel = ts ? formatCompactDate(ts) : (m.sendDate || '');
+          // Defensive: one 200KB message must never bloat the DOM
+          const text = m.mes.length > 2000 ? `${m.mes.slice(0, 2000)}…` : m.mes;
           return `
             <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
               <div class="lm-peek-msg-head">
                 <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
                 <span class="lm-peek-msg-date">${escapeHtml(dateLabel)}</span>
               </div>
-              <div class="lm-peek-msg-text">${escapeHtml(m.mes)}</div>
+              <div class="lm-peek-msg-text">${escapeHtml(text)}</div>
             </div>
           `;
         }).join('')

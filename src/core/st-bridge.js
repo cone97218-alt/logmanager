@@ -703,11 +703,19 @@ LM.bridge = (() => {
    */
   let peekWorker = null;
   let peekSeq = 0;
+  // One 200KB message is enough to bloat the DOM by hundreds of KB; a peek only needs the opening
+  const PEEK_TEXT_MAX = 2000;
+
+  function clampText(text) {
+    const s = String(text || '').trim();
+    return s.length > PEEK_TEXT_MAX ? `${s.slice(0, PEEK_TEXT_MAX)}…` : s;
+  }
 
   function getPeekWorker() {
     if (peekWorker) return peekWorker;
     if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
     const src = `
+      const MAX = ${PEEK_TEXT_MAX};
       self.onmessage = async (ev) => {
         const { id, url, headers, body, limit } = ev.data;
         try {
@@ -715,12 +723,15 @@ LM.bridge = (() => {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const rows = await res.json();
           const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
-          const tail = messages.slice(-limit).map((m) => ({
-            name: m.name || (m.is_user ? 'You' : ''),
-            isUser: Boolean(m.is_user),
-            sendDate: m.send_date || '',
-            mes: String(m.mes).trim(),
-          }));
+          const tail = messages.slice(-limit).map((m) => {
+            const text = String(m.mes).trim();
+            return {
+              name: m.name || (m.is_user ? 'You' : ''),
+              isUser: Boolean(m.is_user),
+              sendDate: m.send_date || '',
+              mes: text.length > MAX ? text.slice(0, MAX) + '…' : text,
+            };
+          });
           self.postMessage({ id, ok: true, total: messages.length, messages: tail });
         } catch (err) {
           self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
@@ -769,7 +780,7 @@ LM.bridge = (() => {
         name: m.name || (m.is_user ? 'You' : activeCtx.name),
         isUser: Boolean(m.is_user),
         sendDate: m.send_date || '',
-        mes: m.mes.trim(),
+        mes: clampText(m.mes),
       })),
     };
   }
