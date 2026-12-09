@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.11.1+b6ccb1d557
- * Built: 2026-12-09T23:39:03.445Z
+ * ST LogManager v1.12.0+94ef4b96ce
+ * Built: 2026-12-09T23:50:42.162Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.11.1",
-    BUILD_HASH: "b6ccb1d557",
-    BUILD_TIME: "2026-12-09T23:39:03.445Z",
+    VERSION: "1.12.0",
+    BUILD_HASH: "94ef4b96ce",
+    BUILD_TIME: "2026-12-09T23:50:42.162Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1883,7 +1883,7 @@
     --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
     --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
+  
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
@@ -1905,7 +1905,7 @@
     transition: opacity 0.22s var(--lm-ease);
     -webkit-tap-highlight-color: transparent;
   }
-
+  
   @supports (color: rgb(from #000 r g b / 1)) {
     #st-lm-root {
       --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.99);
@@ -1914,52 +1914,52 @@
       --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.96) 84%, var(--lm-ink) 6%);
     }
   }
-
+  
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
     #st-lm-root {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
   }
-
+  
   #st-lm-root.is-open {
     opacity: 1;
     pointer-events: auto;
   }
-
+  
   #st-lm-root *,
   #st-lm-root *::before,
   #st-lm-root *::after {
     box-sizing: border-box;
   }
-
+  
   /* Global optional scrollbar hiding (default ON, toggleable in Studio) */
   #st-lm-root[data-lm-scrollbar="hidden"],
   #st-lm-root[data-lm-scrollbar="hidden"] * {
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
   }
-
+  
   #st-lm-root[data-lm-scrollbar="hidden"]::-webkit-scrollbar,
   #st-lm-root[data-lm-scrollbar="hidden"] *::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
   }
-
+  
   /* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
   #st-lm-root i.fa-regular {
     font-family: "Font Awesome 6 Free" !important;
     font-weight: 400 !important;
     font-style: normal !important;
   }
-
+  
   #st-lm-root i.fa-solid {
     font-family: "Font Awesome 6 Free" !important;
     font-weight: 900 !important;
     font-style: normal !important;
   }
-
+  
   #st-lm-root [data-lm-part="backdrop"] {
     position: fixed;
     inset: 0;
@@ -1967,7 +1967,7 @@
     backdrop-filter: blur(16px) saturate(1.12);
     -webkit-backdrop-filter: blur(16px) saturate(1.12);
   }
-
+  
   #st-lm-root [data-lm-part="shell"] {
     position: relative;
     z-index: 1;
@@ -1989,15 +1989,15 @@
     transform: translateY(10px) scale(0.985);
     transition: transform 0.28s var(--lm-ease);
   }
-
+  
   #st-lm-root.is-open [data-lm-part="shell"] {
     transform: translateY(0) scale(1);
   }
-
+  
   #st-lm-root.is-split [data-lm-part="shell"] {
     width: min(1140px, 100%);
   }
-
+  
   /* Designer Icon Buttons & Tinted Squircle Medallions */
   #st-lm-root .lm-icon-btn {
     display: inline-flex;
@@ -2015,43 +2015,43 @@
     flex-shrink: 0;
     transition: transform 0.16s var(--lm-ease), color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
   }
-
+  
   #st-lm-root .lm-icon-btn i {
     transition: transform 0.2s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-icon-btn:hover {
     color: var(--lm-ink);
     background: var(--lm-pill);
     border-color: var(--lm-line);
     transform: translateY(-1px);
   }
-
+  
   #st-lm-root .lm-icon-btn:active {
     transform: scale(0.91);
   }
-
+  
   #st-lm-root .lm-icon-btn.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
     box-shadow: 0 4px 12px -4px var(--lm-shadow-deep);
   }
-
+  
   #st-lm-root .lm-icon-btn.is-pinned-active i {
     transform: rotate(35deg);
   }
-
+  
   #st-lm-root .lm-icon-btn.is-danger:hover {
     background: var(--lm-danger-bg);
     border-color: rgba(239, 68, 68, 0.34);
     color: var(--lm-danger);
   }
-
+  
   #st-lm-root .lm-icon-btn.is-spinning i {
     animation: lmSpin 0.8s linear infinite;
   }
-
+  
   #st-lm-root .lm-icon-medallion {
     width: 34px;
     height: 34px;
@@ -2067,7 +2067,7 @@
     flex-shrink: 0;
     transition: transform 0.2s var(--lm-ease), background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
   }
-
+  
   #st-lm-root .lm-tool-group {
     position: relative;
     display: inline-flex;
@@ -2081,7 +2081,7 @@
     flex-shrink: 0;
     z-index: 25;
   }
-
+  
   /* Pure GPU-composited floating tool pill (zero header reflow, 120fps silky on mobile) */
   #st-lm-root .lm-tool-extras {
     position: absolute;
@@ -2101,37 +2101,37 @@
     transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1), opacity 0.11s ease;
     will-change: transform, opacity;
   }
-
+  
   #st-lm-root .lm-tool-extras-inner {
     display: inline-flex;
     align-items: center;
     gap: 2px;
   }
-
+  
   #st-lm-root .lm-tool-extras .lm-icon-btn {
     color: var(--lm-ink) !important;
   }
-
+  
   #st-lm-root .lm-tool-extras .lm-icon-btn.is-active {
     background: var(--lm-solid) !important;
     color: var(--lm-solid-ink) !important;
     border-color: var(--lm-solid) !important;
   }
-
+  
   #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
     transform: translate3d(10px, -50%, 0) scale(0.94);
     opacity: 0;
     pointer-events: none;
   }
-
+  
   #st-lm-root .lm-tool-toggle i {
     transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1);
   }
-
+  
   #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
     transform: rotate(180deg);
   }
-
+  
   /* Universal Shared Compact Timeline Strip (themed via --lm-accent / --lm-solid across all themes) */
   #st-lm-root [data-lm-part="timeline"] {
     display: flex;
@@ -2145,11 +2145,11 @@
     scrollbar-width: none;
     max-width: 100%;
   }
-
+  
   #st-lm-root [data-lm-part="timeline"]::-webkit-scrollbar {
     display: none;
   }
-
+  
   #st-lm-root .lm-pulse-btn {
     display: inline-flex;
     flex-direction: column;
@@ -2164,7 +2164,7 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-pulse-bar {
     width: 5px;
     min-height: 4px;
@@ -2172,29 +2172,29 @@
     background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
     transition: height 0.26s var(--lm-ease), background-color 0.16s ease, transform 0.16s ease;
   }
-
+  
   #st-lm-root .lm-pulse-btn:hover .lm-pulse-bar {
     background: color-mix(in srgb, var(--lm-accent) 72%, var(--lm-ink));
     transform: scaleX(1.25);
   }
-
+  
   #st-lm-root .lm-pulse-btn.is-active .lm-pulse-bar {
     background: var(--lm-solid);
     transform: scaleX(1.3);
   }
-
+  
   #st-lm-root .lm-pulse-lbl {
     font-family: var(--lm-mono);
     font-size: 8.5px;
     color: var(--lm-faint);
     line-height: 1;
   }
-
+  
   #st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
     color: var(--lm-ink);
     font-weight: 700;
   }
-
+  
   /* Organic Horizontal Date/Issue Tab Timeline (styled natively by each theme) */
   #st-lm-root [data-lm-part="timeline"].is-tabs {
     display: flex;
@@ -2207,7 +2207,7 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-
+  
   #st-lm-root .lm-tl-tab {
     display: inline-flex;
     align-items: center;
@@ -2226,23 +2226,23 @@
     flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
-
+  
   #st-lm-root .lm-tl-tab:hover {
     color: var(--lm-ink);
     border-color: var(--lm-line-strong);
   }
-
+  
   #st-lm-root .lm-tl-tab.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-tl-tab-n {
     font-size: 9.5px;
     opacity: 0.72;
   }
-
+  
   /* Controls Row */
   #st-lm-root [data-lm-part="controls"] {
     display: flex;
@@ -2253,7 +2253,7 @@
     flex-wrap: wrap;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-search-box {
     position: relative;
     flex: 1 1 200px;
@@ -2267,20 +2267,20 @@
     border: 1px solid var(--lm-line);
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
   }
-
+  
   #st-lm-root .lm-search-box:focus-within {
     border-color: var(--lm-line-strong);
     background: var(--lm-card-hover);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--lm-ink) 6%, transparent);
   }
-
+  
   #st-lm-root .lm-search-icon {
     color: var(--lm-faint);
     font-size: 12px;
     margin-right: 8px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-search-input {
     flex: 1;
     min-width: 0;
@@ -2295,17 +2295,17 @@
     margin: 0;
     box-shadow: none !important;
   }
-
+  
   #st-lm-root .lm-search-input::placeholder {
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-search-box .lm-icon-btn {
     width: 28px;
     height: 28px;
     font-size: 12px;
   }
-
+  
   #st-lm-root .lm-controls-right {
     display: flex;
     align-items: center;
@@ -2315,11 +2315,11 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-
+  
   #st-lm-root .lm-controls-right::-webkit-scrollbar {
     display: none;
   }
-
+  
   #st-lm-root .lm-filter-chips {
     display: inline-flex;
     align-items: center;
@@ -2330,7 +2330,7 @@
     border: 1px solid var(--lm-line);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-chip {
     display: inline-flex;
     align-items: center;
@@ -2348,22 +2348,22 @@
     flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
   }
-
+  
   #st-lm-root .lm-chip:hover {
     color: var(--lm-ink);
   }
-
+  
   #st-lm-root .lm-chip.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
   }
-
+  
   #st-lm-root .lm-chip-count {
     font-size: 10px;
     opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
-
+  
   /* Main Workspace */
   #st-lm-root [data-lm-part="workspace"] {
     position: relative;
@@ -2372,7 +2372,7 @@
     display: flex;
     overflow: hidden;
   }
-
+  
   #st-lm-root [data-lm-part="feed-scroll"] {
     flex: 1 1 auto;
     min-width: 0;
@@ -2382,28 +2382,28 @@
     scrollbar-width: thin;
     scrollbar-color: var(--lm-line-strong) transparent;
   }
-
+  
   #st-lm-root [data-lm-part="feed-scroll"]::-webkit-scrollbar {
     width: 5px;
   }
-
+  
   #st-lm-root [data-lm-part="feed-scroll"]::-webkit-scrollbar-thumb {
     background: var(--lm-line-strong);
     border-radius: 999px;
   }
-
+  
   #st-lm-root [data-lm-part="feed"] {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-
+  
   #st-lm-root [data-lm-part="feed"].is-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 10px;
   }
-
+  
   /* Chat Card Base */
   #st-lm-root [data-lm-part="card"] {
     position: relative;
@@ -2419,22 +2419,22 @@
     contain-intrinsic-size: auto 86px;
     transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s var(--lm-ease), box-shadow 0.18s ease;
   }
-
+  
   #st-lm-root [data-lm-part="card"]:hover {
     background: var(--lm-card-hover);
     border-color: var(--lm-line-strong);
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-focused {
     outline: 1.5px solid var(--lm-ink);
     outline-offset: -1.5px;
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-current {
     border-color: color-mix(in srgb, var(--lm-ink) 34%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 24%, transparent);
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-pinned::before {
     content: "";
     position: absolute;
@@ -2445,19 +2445,19 @@
     border-radius: 0 999px 999px 0;
     background: var(--lm-ink);
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-selected {
     background: color-mix(in srgb, var(--lm-ink) 9%, var(--lm-card));
     border-color: var(--lm-ink);
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-removing {
     opacity: 0;
     transform: translateX(18px) scale(0.97);
     pointer-events: none;
     transition: opacity 0.2s ease, transform 0.2s ease;
   }
-
+  
   #st-lm-root .lm-card-top {
     display: flex;
     align-items: center;
@@ -2465,7 +2465,7 @@
     gap: 8px;
     min-width: 0;
   }
-
+  
   #st-lm-root .lm-card-title-wrap {
     display: flex;
     align-items: center;
@@ -2473,7 +2473,7 @@
     min-width: 0;
     flex: 1;
   }
-
+  
   #st-lm-root .lm-card-check {
     width: 18px;
     height: 18px;
@@ -2488,26 +2488,26 @@
     flex-shrink: 0;
     transition: background-color 0.15s ease, border-color 0.15s ease;
   }
-
+  
   #st-lm-root [data-lm-part="card"].is-selected .lm-card-check {
     background: var(--lm-solid);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-card-active-dot {
     color: var(--lm-ink);
     font-size: 9px;
     flex-shrink: 0;
     opacity: 0.9;
   }
-
+  
   #st-lm-root .lm-card-pin-mark {
     color: var(--lm-muted);
     font-size: 10px;
     flex-shrink: 0;
     transform: rotate(35deg);
   }
-
+  
   #st-lm-root .lm-card-title {
     font-size: 13.5px;
     font-weight: 600;
@@ -2517,7 +2517,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-inline-input {
     flex: 1;
     min-width: 0;
@@ -2531,14 +2531,14 @@
     font-weight: 600;
     outline: none !important;
   }
-
+  
   #st-lm-root .lm-card-actions {
     display: inline-flex;
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-card-hover-actions {
     display: inline-flex;
     align-items: center;
@@ -2546,23 +2546,23 @@
     opacity: 0;
     transition: opacity 0.16s ease;
   }
-
+  
   #st-lm-root [data-lm-part="card"]:hover .lm-card-hover-actions,
   #st-lm-root [data-lm-part="card"]:focus-within .lm-card-hover-actions,
   #st-lm-root [data-lm-part="card"].is-editing .lm-card-hover-actions {
     opacity: 1;
   }
-
+  
   #st-lm-root .lm-card-mobile-trigger {
     display: none;
   }
-
+  
   #st-lm-root .lm-card-actions .lm-icon-btn {
     width: 28px;
     height: 28px;
     font-size: 12px;
   }
-
+  
   #st-lm-root .lm-card-preview {
     font-size: 12.2px;
     line-height: 1.5;
@@ -2573,7 +2573,7 @@
     overflow: hidden;
     word-break: break-word;
   }
-
+  
   #st-lm-root .lm-card-meta {
     display: flex;
     align-items: center;
@@ -2584,18 +2584,18 @@
     font-variant-numeric: tabular-nums;
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-meta-item {
     display: inline-flex;
     align-items: center;
     gap: 4px;
   }
-
+  
   #st-lm-root .lm-meta-item i {
     font-size: 10px;
     opacity: 0.82;
   }
-
+  
   /* Mobile-First Bottom Action Sheet */
   #st-lm-root [data-lm-part="sheet-backdrop"] {
     position: absolute;
@@ -2606,7 +2606,7 @@
     -webkit-backdrop-filter: blur(8px);
     animation: lmFadeIn 0.18s ease;
   }
-
+  
   #st-lm-root [data-lm-part="sheet"] {
     position: absolute;
     left: 0;
@@ -2625,7 +2625,7 @@
     gap: 14px;
     animation: lmSlideUp 0.24s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-sheet-handle {
     width: 36px;
     height: 4px;
@@ -2633,14 +2633,14 @@
     background: var(--lm-line-strong);
     margin: 0 auto 2px;
   }
-
+  
   #st-lm-root .lm-sheet-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
   }
-
+  
   #st-lm-root .lm-sheet-title {
     font-family: var(--lm-serif);
     font-size: 15px;
@@ -2649,20 +2649,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-sheet-sub {
     font-family: var(--lm-mono);
     font-size: 10.5px;
     color: var(--lm-faint);
     margin-top: 2px;
   }
-
+  
   #st-lm-root .lm-sheet-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
   }
-
+  
   #st-lm-root .lm-sheet-tile {
     display: flex;
     flex-direction: column;
@@ -2679,34 +2679,34 @@
     cursor: pointer;
     transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
   }
-
+  
   #st-lm-root .lm-sheet-tile:active {
     transform: scale(0.95);
   }
-
+  
   #st-lm-root .lm-sheet-tile.is-active {
     border-color: var(--lm-ink);
     background: color-mix(in srgb, var(--lm-ink) 8%, var(--lm-recessed));
   }
-
+  
   #st-lm-root .lm-sheet-tile.is-danger {
     color: var(--lm-danger);
     border-color: rgba(239, 68, 68, 0.24);
     background: rgba(239, 68, 68, 0.08);
   }
-
+  
   #st-lm-root .lm-sheet-tile.is-danger .lm-icon-medallion {
     color: var(--lm-danger);
     border-color: rgba(239, 68, 68, 0.28);
     background: rgba(239, 68, 68, 0.12);
   }
-
+  
   /* Live Message Peek Drawer (Desktop Split-Pane + Mobile Full-Sheet) */
   #st-lm-root [data-lm-part="peek-slot"] {
     display: none;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root [data-lm-part="peek-slot"].is-visible {
     display: flex;
     flex: 0 0 46%;
@@ -2715,7 +2715,7 @@
     max-width: 520px;
     height: 100%;
   }
-
+  
   #st-lm-root [data-lm-part="peek"] {
     width: 100%;
     height: 100%;
@@ -2728,7 +2728,7 @@
     overflow: hidden;
     animation: lmSlideInRight 0.2s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-peek-head {
     display: flex;
     align-items: center;
@@ -2738,7 +2738,7 @@
     border-bottom: 1px solid var(--lm-line);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-peek-head-left {
     display: flex;
     flex-direction: column;
@@ -2746,7 +2746,7 @@
     min-width: 0;
     flex: 1;
   }
-
+  
   #st-lm-root .lm-peek-title {
     font-family: var(--lm-serif);
     font-size: 14.5px;
@@ -2756,13 +2756,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-peek-sub {
     font-family: var(--lm-mono);
     font-size: 10px;
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-peek-body {
     flex: 1 1 auto;
     min-height: 0;
@@ -2775,7 +2775,7 @@
     scrollbar-width: thin;
     scrollbar-color: var(--lm-line-strong) transparent;
   }
-
+  
   #st-lm-root .lm-peek-msg {
     padding: 12px 14px;
     border-radius: 14px;
@@ -2784,25 +2784,25 @@
     font-size: 12.8px;
     line-height: 1.62;
   }
-
+  
   /* Optimistic first paint: the list's last message, shown while the full chat downloads */
   #st-lm-root .lm-peek-msg.is-seed {
     opacity: 0.72;
     border-style: dashed;
   }
-
+  
   #st-lm-root .lm-peek-msg.is-seed .lm-peek-msg-text {
     display: -webkit-box;
     -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-
+  
   #st-lm-root .lm-peek-msg.is-user {
     background: color-mix(in srgb, var(--lm-ink) 6.5%, var(--lm-recessed));
     border-color: var(--lm-line-strong);
   }
-
+  
   #st-lm-root .lm-peek-msg-head {
     display: flex;
     align-items: center;
@@ -2813,7 +2813,7 @@
     font-size: 10.5px;
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-peek-msg-name {
     font-family: var(--lm-sans);
     font-size: 11.5px;
@@ -2823,12 +2823,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-peek-msg-date {
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
   }
-
+  
   #st-lm-root .lm-peek-msg-text {
     color: color-mix(in srgb, var(--lm-ink) 78%, transparent);
     white-space: pre-wrap;
@@ -2838,7 +2838,7 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-
+  
   /* Batch Floating Dock */
   #st-lm-root [data-lm-part="batch-dock"] {
     position: absolute;
@@ -2856,23 +2856,23 @@
     box-shadow: 0 16px 36px -10px var(--lm-shadow-deep);
     animation: lmFadeUp 0.2s var(--lm-ease);
   }
-
+  
   #st-lm-root [data-lm-part="batch-dock"] .lm-batch-count {
     font-family: var(--lm-mono);
     font-size: 11.5px;
     font-weight: 700;
     margin-right: 4px;
   }
-
+  
   #st-lm-root [data-lm-part="batch-dock"] .lm-icon-btn {
     color: var(--lm-solid-ink);
     background: color-mix(in srgb, var(--lm-solid-ink) 14%, transparent);
   }
-
+  
   #st-lm-root [data-lm-part="batch-dock"] .lm-icon-btn:hover {
     background: color-mix(in srgb, var(--lm-solid-ink) 24%, transparent);
   }
-
+  
   /* High-Legibility Slide-Over Drawers (Theme Studio & Chat Backups) */
   #st-lm-root [data-lm-part="studio"],
   #st-lm-root [data-lm-part="backups"] {
@@ -2891,7 +2891,7 @@
     flex-direction: column;
     animation: lmSlideInRight 0.22s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-drawer-scrim {
     position: absolute;
     inset: 0;
@@ -2901,7 +2901,7 @@
     -webkit-backdrop-filter: blur(6px);
     animation: lmFadeIn 0.18s ease;
   }
-
+  
   #st-lm-root .lm-studio-head {
     display: flex;
     align-items: center;
@@ -2909,7 +2909,7 @@
     padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
     border-bottom: 1px solid var(--lm-line);
   }
-
+  
   #st-lm-root .lm-studio-title {
     display: inline-flex;
     align-items: center;
@@ -2917,7 +2917,7 @@
     font-size: 14px;
     font-weight: 600;
   }
-
+  
   #st-lm-root .lm-studio-body {
     flex: 1;
     overflow-y: auto;
@@ -2927,7 +2927,7 @@
     flex-direction: column;
     gap: 16px;
   }
-
+  
   #st-lm-root .lm-studio-section-title {
     font-family: var(--lm-mono);
     font-size: 10px;
@@ -2936,14 +2936,14 @@
     color: var(--lm-faint);
     margin-bottom: 8px;
   }
-
+  
   #st-lm-root .lm-theme-cats {
     display: flex;
     align-items: center;
     gap: 6px;
     margin-bottom: 8px;
   }
-
+  
   #st-lm-root .lm-theme-cat {
     height: 26px;
     padding: 0 10px;
@@ -2956,19 +2956,19 @@
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-
+  
   #st-lm-root .lm-theme-cat.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-theme-list {
     display: flex;
     flex-direction: column;
     gap: 5px;
   }
-
+  
   #st-lm-root .lm-theme-row {
     display: flex;
     align-items: center;
@@ -2983,17 +2983,17 @@
     text-align: left;
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
-
+  
   #st-lm-root .lm-theme-row:hover {
     border-color: var(--lm-line-strong);
     background: var(--lm-card-hover);
   }
-
+  
   #st-lm-root .lm-theme-row.is-active {
     border-color: var(--lm-ink);
     background: color-mix(in srgb, var(--lm-ink) 7%, var(--lm-recessed));
   }
-
+  
   #st-lm-root .lm-theme-swatch {
     width: 28px;
     height: 28px;
@@ -3007,7 +3007,7 @@
     color: #ffffff;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
-
+  
   #st-lm-root .lm-theme-row-info {
     flex: 1;
     min-width: 0;
@@ -3015,7 +3015,7 @@
     flex-direction: column;
     gap: 1px;
   }
-
+  
   #st-lm-root .lm-theme-row-name {
     font-size: 12.5px;
     font-weight: 700;
@@ -3023,7 +3023,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-theme-row-desc {
     font-size: 10.5px;
     color: var(--lm-muted);
@@ -3031,7 +3031,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-theme-row-check {
     width: 18px;
     text-align: center;
@@ -3039,7 +3039,7 @@
     color: var(--lm-ink);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-sheet-cover-row {
     display: flex;
     align-items: center;
@@ -3049,7 +3049,7 @@
     background: var(--lm-recessed);
     border: 1px solid var(--lm-line);
   }
-
+  
   #st-lm-root .lm-sheet-cover-preview {
     width: 34px;
     height: 44px;
@@ -3059,15 +3059,44 @@
     flex-shrink: 0;
     background: var(--lm-card);
   }
-
+  
   #st-lm-root .lm-patch-list,
   #st-lm-root .lm-backup-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-
+  
   #st-lm-root .lm-patch-item,
+  #st-lm-root .lm-backup-actions {
+    display: inline-flex;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  
+  #st-lm-root .lm-backup-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--lm-line);
+    background: transparent;
+    color: var(--lm-muted);
+    font-family: var(--lm-sans);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  
+  #st-lm-root .lm-backup-btn i { font-size: 9px; }
+  #st-lm-root .lm-backup-btn:active { background: var(--lm-pill-hover); }
+  #st-lm-root .lm-backup-btn.is-danger {
+    color: var(--lm-danger);
+    border-color: color-mix(in srgb, var(--lm-danger) 32%, var(--lm-line));
+  }
+  
   #st-lm-root .lm-backup-item {
     display: flex;
     align-items: center;
@@ -3079,7 +3108,7 @@
     background: var(--lm-recessed);
     font-size: 12px;
   }
-
+  
   #st-lm-root .lm-patch-meta {
     min-width: 0;
     flex: 1;
@@ -3087,14 +3116,14 @@
     flex-direction: column;
     gap: 3px;
   }
-
+  
   #st-lm-root .lm-patch-name {
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-patch-sub {
     font-family: var(--lm-mono);
     font-size: 10px;
@@ -3103,7 +3132,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-patch-form {
     display: flex;
     flex-direction: column;
@@ -3113,7 +3142,7 @@
     border: 1px solid var(--lm-line);
     background: var(--lm-recessed);
   }
-
+  
   #st-lm-root .lm-field,
   #st-lm-root .lm-textarea {
     width: 100%;
@@ -3126,12 +3155,12 @@
     font-size: 11.5px;
     outline: none !important;
   }
-
+  
   #st-lm-root .lm-textarea {
     min-height: 74px;
     resize: vertical;
   }
-
+  
   #st-lm-root .lm-studio-footer {
     display: flex;
     align-items: center;
@@ -3142,7 +3171,7 @@
     font-size: 10.5px;
     color: var(--lm-faint);
   }
-
+  
   /* Studio Display Preference Toggle Row */
   #st-lm-root .lm-pref-row {
     display: flex;
@@ -3154,25 +3183,25 @@
     border: 1px solid var(--lm-line);
     background: var(--lm-recessed);
   }
-
+  
   #st-lm-root .lm-pref-info {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
-
+  
   #st-lm-root .lm-pref-title {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--lm-ink);
   }
-
+  
   #st-lm-root .lm-pref-desc {
     font-size: 10.5px;
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-switch {
     position: relative;
     width: 38px;
@@ -3185,7 +3214,7 @@
     padding: 0;
     transition: background-color 0.16s ease, border-color 0.16s ease;
   }
-
+  
   #st-lm-root .lm-switch::after {
     content: "";
     position: absolute;
@@ -3197,17 +3226,17 @@
     background: var(--lm-ink);
     transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s ease;
   }
-
+  
   #st-lm-root .lm-switch.is-on {
     background: var(--lm-solid);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-switch.is-on::after {
     transform: translateX(16px);
     background: var(--lm-solid-ink);
   }
-
+  
   /* Skeleton & Empty States */
   #st-lm-root .lm-skeleton {
     height: 76px;
@@ -3216,7 +3245,7 @@
     background-size: 200% 100%;
     animation: lmShimmer 1.3s ease-in-out infinite;
   }
-
+  
   #st-lm-root .lm-empty {
     display: flex;
     flex-direction: column;
@@ -3230,7 +3259,7 @@
     font-size: 12.5px;
     text-align: center;
   }
-
+  
   /* Windowed feed sentinel: keeps the DOM bounded on very large archives */
   #st-lm-root .lm-feed-more {
     display: flex;
@@ -3245,17 +3274,17 @@
     cursor: pointer;
     border-radius: 12px;
   }
-
+  
   #st-lm-root .lm-feed-more:hover {
     color: var(--lm-ink);
     background: var(--lm-recessed);
   }
-
+  
   #st-lm-root .lm-empty i {
     font-size: 24px;
     opacity: 0.5;
   }
-
+  
   /* Drag & Drop Overlay */
   #st-lm-root [data-lm-part="dropzone"] {
     position: absolute;
@@ -3273,15 +3302,15 @@
     color: var(--lm-ink);
     pointer-events: none;
   }
-
+  
   #st-lm-root.is-dragging [data-lm-part="dropzone"] {
     display: flex;
   }
-
+  
   #st-lm-root [data-lm-part="dropzone"] i {
     font-size: 30px;
   }
-
+  
   /* Inline Delete Confirmation Popover */
   #st-lm-root .lm-confirm-pill {
     display: inline-flex;
@@ -3292,23 +3321,23 @@
     background: var(--lm-danger-bg);
     border: 1px solid rgba(239, 68, 68, 0.35);
   }
-
+  
   #st-lm-root .lm-confirm-pill .lm-icon-btn {
     width: 26px;
     height: 26px;
     font-size: 11px;
   }
-
+  
   #st-lm-root .lm-confirm-pill .lm-confirm-yes {
     background: var(--lm-danger);
     color: #fff;
   }
-
+  
   /* ── "Browsing someone else" session banner (hidden unless previewing) ── */
   #st-lm-root [data-lm-part="session-banner"] {
     display: none;
   }
-
+  
   #st-lm-root [data-lm-part="session-banner"].is-on {
     display: flex;
     align-items: center;
@@ -3319,13 +3348,13 @@
     border-bottom: 1px solid var(--lm-line);
     animation: lmFadeIn 0.18s ease;
   }
-
+  
   #st-lm-root .lm-sb-eye {
     color: var(--lm-accent);
     font-size: 11px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-sb-text {
     flex: 1;
     min-width: 0;
@@ -3336,12 +3365,12 @@
     line-height: 1.35;
     color: var(--lm-muted);
   }
-
+  
   #st-lm-root .lm-sb-text b {
     color: var(--lm-ink);
     font-weight: 600;
   }
-
+  
   #st-lm-root .lm-sb-back {
     flex-shrink: 0;
     padding: 4px 10px;
@@ -3358,11 +3387,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-sb-back:active {
     background: var(--lm-pill-hover);
   }
-
+  
   /* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
   #st-lm-root [data-lm-part="switch-slot"] {
     position: absolute;
@@ -3370,7 +3399,7 @@
     z-index: 58;
     display: none;
   }
-
+  
   #st-lm-root [data-lm-part="switch-slot"].is-on {
     display: flex;
     align-items: center;
@@ -3379,7 +3408,7 @@
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
   }
-
+  
   #st-lm-root .lm-switch-card {
     display: flex;
     flex-direction: column;
@@ -3394,7 +3423,7 @@
     box-shadow: 0 24px 60px -20px var(--lm-shadow-deep);
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-switch-av {
     display: flex;
     align-items: center;
@@ -3408,25 +3437,25 @@
     font-size: 22px;
     animation: lmPulse 1.7s ease-in-out infinite;
   }
-
+  
   #st-lm-root .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-
+  
   #st-lm-root .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
-
+  
   #st-lm-root .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
-
+  
   #st-lm-root .lm-switch-bar {
     position: relative;
     width: 100%;
@@ -3435,7 +3464,7 @@
     background: var(--lm-pill);
     overflow: hidden;
   }
-
+  
   #st-lm-root .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
@@ -3444,45 +3473,24 @@
     background: var(--lm-ink);
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
-
+  
   #st-lm-root .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
     color: var(--lm-faint);
   }
-
+  
   @keyframes lmSwitchBar {
     0% { transform: translateX(-110%); }
     100% { transform: translateX(260%); }
   }
-
+  
   @keyframes lmPulse {
     0%, 100% { box-shadow: 0 0 0 2px var(--lm-line-strong); }
     50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lm-ink) 9%, transparent); }
   }
-
-  /* Entrance cascade — only on a freshly opened picker, never on every keystroke */
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > * {
-    animation: pkRise 0.30s var(--lm-ease) both;
-  }
-
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(2) { animation-delay: 0.025s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(3) { animation-delay: 0.05s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(4) { animation-delay: 0.075s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(5) { animation-delay: 0.1s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(6) { animation-delay: 0.125s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(7) { animation-delay: 0.15s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(8) { animation-delay: 0.175s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(9) { animation-delay: 0.2s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(10) { animation-delay: 0.22s; }
-  #st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(n + 11) { animation-delay: 0.24s; }
-
-  @keyframes pkRise {
-    from { opacity: 0; transform: translateY(7px); }
-    to { opacity: 1; transform: none; }
-  }
-
+  
   /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */
   #st-lm-root [data-lm-part="picker-slot"] {
     position: absolute;
@@ -3490,18 +3498,18 @@
     z-index: 55;
     display: none;
   }
-
+  
   #st-lm-root [data-lm-part="picker-slot"].is-open {
     display: block;
   }
-
+  
   #st-lm-root .lm-picker-scrim {
     position: absolute;
     inset: 0;
     background: color-mix(in srgb, var(--lm-ink) 12%, transparent);
     animation: lmFadeIn 0.16s ease;
   }
-
+  
   #st-lm-root [data-lm-part="picker"] {
     position: absolute;
     inset: 0;
@@ -3514,7 +3522,7 @@
     overflow: hidden;
     animation: lmPickerIn 0.2s var(--lm-ease);
   }
-
+  
   #st-lm-root .lm-picker-head {
     display: flex;
     align-items: flex-start;
@@ -3522,14 +3530,14 @@
     gap: 10px;
     padding: 16px 16px 10px;
   }
-
+  
   #st-lm-root .lm-picker-heading {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
-
+  
   #st-lm-root .lm-picker-eyebrow {
     font-family: var(--lm-mono);
     font-size: 9px;
@@ -3541,7 +3549,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
+  
   #st-lm-root .lm-picker-title {
     font-family: var(--lm-serif);
     font-size: 21px;
@@ -3550,7 +3558,7 @@
     color: var(--lm-ink);
     line-height: 1.2;
   }
-
+  
   #st-lm-root .lm-picker-search {
     display: flex;
     align-items: center;
@@ -3564,7 +3572,7 @@
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-input {
     flex: 1;
     min-width: 0;
@@ -3578,11 +3586,11 @@
     font-size: 13px;
     color: var(--lm-ink);
   }
-
+  
   #st-lm-root .lm-picker-input::placeholder {
     color: var(--lm-faint);
   }
-
+  
   #st-lm-root .lm-picker-return {
     display: flex;
     align-items: center;
@@ -3598,11 +3606,11 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-return:active {
     background: var(--lm-recessed);
   }
-
+  
   #st-lm-root .lm-picker-return-text {
     flex: 1;
     min-width: 0;
@@ -3613,12 +3621,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-picker-return-go {
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -3626,7 +3634,7 @@
     overscroll-behavior: contain;
     padding: 0 8px 8px;
   }
-
+  
   #st-lm-root .lm-pick-row {
     position: relative;
     display: grid;
@@ -3646,20 +3654,20 @@
     contain-intrinsic-size: auto 68px;
     transition: background-color 0.14s ease;
   }
-
+  
   #st-lm-root .lm-pick-row:last-of-type {
     border-bottom: none;
   }
-
+  
   #st-lm-root .lm-pick-row:active,
   #st-lm-root .lm-pick-row:hover {
     background: var(--lm-card-hover);
   }
-
+  
   #st-lm-root .lm-pick-row.is-viewing {
     background: linear-gradient(90deg, color-mix(in srgb, var(--lm-accent) 10%, transparent), transparent 72%);
   }
-
+  
   #st-lm-root .lm-pick-row.is-viewing::before {
     content: "";
     position: absolute;
@@ -3670,7 +3678,7 @@
     border-radius: 2px;
     background: var(--lm-ink);
   }
-
+  
   #st-lm-root .lm-pick-idx {
     font-family: var(--lm-mono);
     font-size: 9.5px;
@@ -3678,7 +3686,7 @@
     color: var(--lm-faint);
     font-variant-numeric: tabular-nums;
   }
-
+  
   #st-lm-root .lm-pick-portrait {
     display: flex;
     align-items: center;
@@ -3693,7 +3701,7 @@
     font-size: 15px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-pick-portrait img {
     width: 100%;
     height: 100%;
@@ -3701,34 +3709,34 @@
     object-position: 50% 22%;
     display: block;
   }
-
+  
   #st-lm-root .lm-pick-portrait.is-tiny {
     width: 22px;
     height: 22px;
     border-radius: 7px;
   }
-
+  
   #st-lm-root .lm-pick-main {
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
   }
-
+  
   #st-lm-root .lm-pick-name-row {
     display: flex;
     align-items: center;
     gap: 5px;
     min-width: 0;
   }
-
+  
   #st-lm-root .lm-pick-star {
     flex-shrink: 0;
     font-size: 8px;
     color: color-mix(in srgb, #e0b162 76%, var(--lm-ink));
     opacity: 0.95;
   }
-
+  
   /* Favourites filter — only rendered when the tavern actually has favourites */
   #st-lm-root .lm-picker-chips {
     display: flex;
@@ -3736,11 +3744,11 @@
     padding: 0 16px 9px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-chips:empty {
     display: none;
   }
-
+  
   #st-lm-root .lm-pick-chip {
     display: inline-flex;
     align-items: center;
@@ -3757,28 +3765,28 @@
     cursor: pointer;
     transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   }
-
+  
   #st-lm-root .lm-pick-chip b {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     font-weight: 700;
     opacity: 0.7;
   }
-
+  
   #st-lm-root .lm-pick-chip i {
     font-size: 9px;
   }
-
+  
   #st-lm-root .lm-pick-chip.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-pick-chip.is-active b {
     opacity: 0.6;
   }
-
+  
   #st-lm-root .lm-pick-name {
     flex: 0 1 auto;
     min-width: 0;
@@ -3791,7 +3799,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-pick-sub {
     font-family: var(--lm-mono);
     font-size: 9.5px;
@@ -3801,7 +3809,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root .lm-pick-badge {
     font-family: var(--lm-mono);
     font-size: 8.5px;
@@ -3814,19 +3822,19 @@
     color: var(--lm-solid-ink);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-pick-badge.is-soft {
     background: transparent;
     border: 1px solid var(--lm-line-strong);
     color: var(--lm-muted);
   }
-
+  
   #st-lm-root .lm-pick-go {
     color: var(--lm-faint);
     font-size: 11px;
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-empty {
     display: flex;
     flex-direction: column;
@@ -3837,7 +3845,7 @@
     color: var(--lm-faint);
     font-size: 12px;
   }
-
+  
   #st-lm-root .lm-picker-foot {
     display: flex;
     align-items: center;
@@ -3851,18 +3859,18 @@
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root .lm-picker-tip {
     text-align: right;
     opacity: 0.85;
   }
-
+  
   /* Away-from-home indicator on the always-visible toolbar switch */
   #st-lm-root .lm-char-switch.is-previewing {
     border-color: color-mix(in srgb, var(--lm-accent) 46%, var(--lm-line-strong));
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--lm-accent) 16%, transparent);
   }
-
+  
   #st-lm-root .lm-char-switch.is-previewing img {
     width: 19px;
     height: 19px;
@@ -3870,12 +3878,12 @@
     object-fit: cover;
     display: block;
   }
-
+  
   @keyframes lmPickerIn {
     from { opacity: 0; transform: translateY(10px) scale(0.992); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
-
+  
   /* Themed In-App Confirmation Modal (replaces native window.confirm) */
   #st-lm-root [data-lm-part="confirm-slot"] {
     position: absolute;
@@ -3886,11 +3894,11 @@
     justify-content: center;
     padding: 20px;
   }
-
+  
   #st-lm-root [data-lm-part="confirm-slot"].is-open {
     display: flex;
   }
-
+  
   #st-lm-root .lm-confirm-scrim {
     position: absolute;
     inset: 0;
@@ -3899,7 +3907,7 @@
     -webkit-backdrop-filter: blur(6px);
     animation: lmFadeIn 0.14s ease;
   }
-
+  
   #st-lm-root .lm-confirm-card {
     position: relative;
     z-index: 1;
@@ -3914,7 +3922,7 @@
     gap: 10px;
     animation: lmConfirmPop 0.16s cubic-bezier(0.2, 0, 0, 1);
   }
-
+  
   #st-lm-root .lm-confirm-title {
     font-size: 14.5px;
     font-weight: 700;
@@ -3923,14 +3931,14 @@
     align-items: center;
     gap: 8px;
   }
-
+  
   #st-lm-root .lm-confirm-msg {
     font-size: 12.5px;
     line-height: 1.55;
     color: var(--lm-muted);
     word-break: break-word;
   }
-
+  
   #st-lm-root .lm-confirm-input {
     width: 100%;
     height: 36px;
@@ -3943,18 +3951,18 @@
     font-size: 12.5px;
     outline: none !important;
   }
-
+  
   #st-lm-root .lm-confirm-input:focus {
     border-color: var(--lm-solid) !important;
   }
-
+  
   #st-lm-root .lm-confirm-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
     margin-top: 6px;
   }
-
+  
   #st-lm-root .lm-confirm-btn {
     height: 34px;
     padding: 0 16px;
@@ -3968,58 +3976,58 @@
     cursor: pointer;
     transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.14s ease;
   }
-
+  
   #st-lm-root .lm-confirm-btn:active {
     transform: scale(0.95);
   }
-
+  
   #st-lm-root .lm-confirm-btn.is-primary {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-
+  
   #st-lm-root .lm-confirm-btn.is-danger {
     background: var(--lm-danger);
     color: #ffffff;
     border-color: var(--lm-danger);
   }
-
+  
   @keyframes lmConfirmPop {
     from { opacity: 0; transform: scale(0.94) translateY(6px); }
     to { opacity: 1; transform: scale(1) translateY(0); }
   }
-
+  
   @keyframes lmSpin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
   }
-
+  
   @keyframes lmShimmer {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
   }
-
+  
   @keyframes lmFadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
   }
-
+  
   @keyframes lmFadeUp {
     from { opacity: 0; transform: translate(-50%, 10px); }
     to { opacity: 1; transform: translate(-50%, 0); }
   }
-
+  
   @keyframes lmSlideUp {
     from { transform: translateY(100%); }
     to { transform: translateY(0); }
   }
-
+  
   @keyframes lmSlideInRight {
     from { opacity: 0; transform: translateX(16px); }
     to { opacity: 1; transform: translateX(0); }
   }
-
+  
   /* Mobile & Touch-First Adaptation */
   @media (max-width: 720px), (hover: none) {
     #st-lm-root .lm-card-hover-actions {
@@ -4036,7 +4044,7 @@
       display: none !important;
     }
   }
-
+  
   @media (max-width: 720px) {
     #st-lm-root {
       padding: 0;
@@ -4102,7 +4110,7 @@
       border-left: none;
     }
   }
-
+  
   @media (prefers-reduced-motion: reduce) {
     #st-lm-root,
     #st-lm-root * {
@@ -8550,10 +8558,11 @@
     font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 19px; font-weight: 700; color: #fff;
   }
   #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-search {
-    border-radius: 4px; height: 36px; margin: 0 16px 8px;
+    border: none; border-bottom: 1px solid var(--lm-line-strong); border-radius: 0;
+    background: transparent; height: 38px; margin: 8px 16px 10px; padding-left: 2px;
   }
   #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-list { padding: 0 8px 8px; }
-
+  
   .pk-row {
     display: flex; align-items: center; gap: 11px; width: 100%;
     padding: 11px 8px; border: none; border-bottom: 1px solid var(--lm-line);
@@ -8595,7 +8604,7 @@
     --lm-radius-shell: 20px;
     --lm-radius-card: 10px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="light"] {
     --lm-ink: #222625;
     --lm-muted: #66706d;
@@ -8616,7 +8625,7 @@
     --lm-solid-ink: #ffffff;
     --lm-jj-sky: linear-gradient(180deg, rgba(38, 159, 125, 0.14) 0%, rgba(255, 255, 255, 0) 100%);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] {
     --lm-ink: #b8bab9;
     --lm-muted: #808482;
@@ -8643,36 +8652,36 @@
     --lm-solid-ink: #101413;
     --lm-jj-sky: #1b1c1b;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar {
     border-bottom: 1px solid #245f50;
     color: #c8cac9;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-top-name {
     color: #c8cac9;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar [data-lm-part="toolbar"] {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.12);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn {
     color: #b8bab9;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"][data-lm-mode="dark"] .lm-jj-topbar .lm-icon-btn.is-active {
     background: #3a9b82;
     color: #101413;
     border-color: #3a9b82;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="shell"] {
     background: var(--lm-bg);
     border: 1px solid var(--lm-line);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="hero"] {
     padding: 0;
     background: var(--lm-card);
@@ -8681,7 +8690,7 @@
     flex-direction: column;
     flex-shrink: 0;
   }
-
+  
   /* Signature JJWXC Emerald Top Bar — strict single-row no-overlap */
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar {
     display: flex;
@@ -8693,23 +8702,23 @@
     background: var(--lm-jj-green);
     color: #ffffff;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar [data-lm-part="toolbar"] {
     background: rgba(255, 255, 255, 0.18);
     border-color: rgba(255, 255, 255, 0.3);
     flex-shrink: 0;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar .lm-icon-btn {
     color: #ffffff;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-topbar .lm-icon-btn.is-active {
     background: #ffffff;
     color: #1b8869;
     border-color: #ffffff;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-top-title {
     display: flex;
     align-items: center;
@@ -8718,7 +8727,7 @@
     flex: 1 1 auto;
     overflow: hidden;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-top-name {
     font-size: 16px;
     font-weight: 700;
@@ -8727,7 +8736,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-v {
     display: inline-flex;
     align-items: center;
@@ -8741,7 +8750,7 @@
     font-weight: 900;
     flex-shrink: 0;
   }
-
+  
   /* Author Column Strip */
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author {
     padding: 10px 14px 8px;
@@ -8750,13 +8759,13 @@
     flex-direction: column;
     gap: 8px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author-row {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ava {
     width: 44px;
     height: 44px;
@@ -8767,14 +8776,14 @@
     flex-shrink: 0;
     background: var(--lm-recessed);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ava img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-author-meta {
     flex: 1;
     min-width: 0;
@@ -8782,7 +8791,7 @@
     flex-direction: column;
     gap: 3px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-stat-line {
     font-size: 11.5px;
     color: var(--lm-muted);
@@ -8791,12 +8800,12 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-stat-line strong {
     color: var(--lm-jj-green-deep);
     font-weight: 700;
   }
-
+  
   /* Iconic JJWXC Red Plum-Blossom ("小红花") Update Calendar Timeline */
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flowers {
     display: flex;
@@ -8806,11 +8815,11 @@
     scrollbar-width: none;
     padding: 2px 0;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flowers::-webkit-scrollbar {
     display: none;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn {
     position: relative;
     width: 36px;
@@ -8826,18 +8835,18 @@
     color: var(--lm-jj-flower);
     transition: transform 0.14s var(--lm-ease);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn:hover {
     transform: scale(1.08);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn svg {
     width: 34px;
     height: 34px;
     display: block;
     overflow: visible;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn .lm-jj-f-path {
     fill: color-mix(in srgb, var(--lm-jj-flower) 10%, transparent);
     stroke: var(--lm-jj-flower);
@@ -8845,11 +8854,11 @@
     stroke-linejoin: round;
     transition: fill 0.14s ease;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-f-path {
     fill: var(--lm-jj-flower);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-text {
     font-family: var(--lm-mono);
     font-size: 11.5px;
@@ -8858,11 +8867,11 @@
     user-select: none;
     pointer-events: none;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-flower-btn.is-active .lm-jj-flower-text {
     fill: #ffffff;
   }
-
+  
   /* Native JJWXC Bookshelf Utility Bar */
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="controls"] {
     padding: 7px 14px;
@@ -8871,14 +8880,14 @@
     background: var(--lm-card);
     border-bottom: 1px solid var(--lm-line);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-search {
     flex: 1;
     min-width: 0;
     height: 32px;
     border-radius: 999px;
   }
-
+  
   /* List Mode = Author Column Works */
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"]:not(.is-grid) [data-lm-part="card"] {
     padding: 10px 12px;
@@ -8886,13 +8895,13 @@
     background: var(--lm-card);
     border: 1px solid var(--lm-line);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-list-card {
     display: flex;
     gap: 11px;
     min-width: 0;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-cover {
     position: relative;
     width: 64px;
@@ -8904,14 +8913,14 @@
     border: 1px solid var(--lm-line);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-cover img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-
+  
   /* Authentic Diagonal Corner Ribbon (完结 / 有更新) */
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon {
     position: absolute;
@@ -8926,15 +8935,15 @@
     transform: rotate(45deg);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon.is-done {
     background: var(--lm-jj-orange);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-ribbon.is-new {
     background: var(--lm-jj-update);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-info {
     flex: 1;
     min-width: 0;
@@ -8943,13 +8952,13 @@
     justify-content: space-between;
     gap: 4px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-card-title {
     font-size: 14px;
     font-weight: 700;
     color: var(--lm-jj-green-deep);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-tags {
     display: flex;
     align-items: center;
@@ -8958,25 +8967,25 @@
     font-size: 10px;
     color: var(--lm-jj-pink);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-tag-chip {
     padding: 1px 6px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--lm-jj-pink) 11%, transparent);
   }
-
+  
   /* Grid Mode = Authentic 3-Column JJWXC Bookshelf! */
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px 9px;
   }
-
+  
   @media (min-width: 721px) {
     #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid {
       grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
     }
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid [data-lm-part="card"] {
     padding: 0;
     background: transparent;
@@ -8984,7 +8993,7 @@
     box-shadow: none;
     gap: 5px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-cover {
     position: relative;
     width: 100%;
@@ -8995,14 +9004,14 @@
     border: 1px solid var(--lm-line);
     box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.18);
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-cover img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-more {
     position: absolute;
     right: 4px;
@@ -9019,7 +9028,7 @@
     justify-content: center;
     cursor: pointer;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] [data-lm-part="feed"].is-grid .lm-jj-shelf-title {
     font-size: 11.5px;
     font-weight: 600;
@@ -9031,7 +9040,7 @@
     overflow: hidden;
     word-break: break-all;
   }
-
+  
   /* JJWXC 4-Tab Bottom Navigation Bar */
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-bottombar {
     display: grid;
@@ -9041,7 +9050,7 @@
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
     flex-shrink: 0;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab {
     display: flex;
     flex-direction: column;
@@ -9055,11 +9064,11 @@
     font-weight: 600;
     cursor: pointer;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab i {
     font-size: 15px;
   }
-
+  
   #st-lm-root[data-lm-theme="jjwxc"] .lm-jj-btab.is-active {
     color: var(--lm-jj-green-deep);
   }
@@ -9160,11 +9169,11 @@
           isEditing ? 'is-editing' : '',
           isFocused ? 'is-focused' : '',
         ].filter(Boolean).join(' ');
-
+  
         const ribbonHtml = isCurrent
           ? '<span class="lm-jj-ribbon is-new">有更新</span>'
           : (item.messageCount >= 50 ? '<span class="lm-jj-ribbon is-done">完结</span>' : '');
-
+  
         // 3-Column Bookshelf Grid Mode (Screenshot 1!)
         if (state.layout === 'grid' && !isEditing) {
           return `
@@ -9179,12 +9188,12 @@
             </article>
           `;
         }
-
+  
         // Author Column List Mode (Screenshot 3!)
         const titleHtml = isEditing
           ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
           : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
-
+  
         return `
           <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
             <div class="lm-jj-list-card">
@@ -9282,7 +9291,6 @@
     let feedLimit = FEED_PAGE;
     let feedSig = '';
     let feedObserver = null;
-    let pickerFresh = false;
     let fetchAbort = null;
     let deepAbort = null;
     let backupsAbort = null;
@@ -9873,7 +9881,7 @@
         ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
         : s.backups;
   
-      const listHtml = s.backupsLoading
+      const listHtml = s.backupsLoading && !s.backups.length
         ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
         : (list.length
           ? list.map((b) => {
@@ -9886,14 +9894,14 @@
                 </div>
                 ${isConfirm
                   ? `<span class="lm-confirm-pill">
-                      <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
-                      <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
+                      <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}">确认删除</button>
+                      <button type="button" class="lm-backup-btn" data-action="backup-delete-cancel">取消</button>
                     </span>`
-                  : `<div style="display:inline-flex;gap:2px;flex-shrink:0">
-                      <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
-                      <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="恢复到当前角色/群组">${icons.render('restore')}</button>
-                      <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
-                      <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
+                  : `<div class="lm-backup-actions">
+                      <button type="button" class="lm-backup-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}">${icons.render('peek')}<span>速览</span></button>
+                      <button type="button" class="lm-backup-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}">${icons.render('restore')}<span>还原</span></button>
+                      <button type="button" class="lm-backup-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}">${icons.render('exportJsonl')}<span>下载</span></button>
+                      <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}">${icons.render('delete')}<span>删除</span></button>
                     </div>`
                 }
               </div>
@@ -10135,11 +10143,6 @@
           : (list.length
             ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
             : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
-        if (pickerFresh) {
-          pickerFresh = false;
-          listEl.classList.add('is-fresh');
-          host.setTimeout(() => listEl.classList.remove('is-fresh'), 700);
-        }
       }
   
       const countEl = card.querySelector('.lm-picker-count');
@@ -10173,11 +10176,30 @@
       void refreshChats({ force: false, ctx });
     }
   
+    // ═══════════════════════════════════════════════════════════════════════
+    // TEMP · 切换耗时日志（测试用）
+    // 删除方式：删掉本块，以及 jumpToViewed 里 4 处 switchLog(...) 调用
+    // 复制日志：酒馆控制台执行  copy(JSON.stringify(window.__LM_SWITCH_LOG__))
+    // ═══════════════════════════════════════════════════════════════════════
+    window.__LM_SWITCH_LOG__ = window.__LM_SWITCH_LOG__ || [];
+    function switchLog(phase, startedAt, extra) {
+      const row = {
+        at: new Date().toISOString().slice(11, 23),
+        phase,
+        sinceStart: startedAt == null ? null : Math.round(performance.now() - startedAt),
+        ...(extra || {}),
+      };
+      window.__LM_SWITCH_LOG__.push(row);
+      console.log('[LM-SWITCH]', row.phase, row.sinceStart + 'ms', (extra && extra.detail) || '');
+    }
+  
     /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
     async function jumpToViewed(fileName) {
       const s = store.state;
       const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
       if (!entity || !fileName) return;
+      const tSwitch = performance.now();
+      switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
   
       if (s.confirmBeforeCharacterSwitch) {
         const ok = await openConfirmDialog({
@@ -10195,9 +10217,20 @@
         switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
       }, 'switching');
   
+      let timeoutId = null;
       try {
-        await bridge.switchToEntity(entity);
-        await bridge.openChat(bridge.contextForEntity(entity), fileName);
+        // Never let a stuck tavern call keep the panel locked on the switching overlay
+        await Promise.race([
+          (async () => {
+            await bridge.switchToEntity(entity);
+            switchLog('角色已切换', tSwitch, { detail: entity.name });
+            await bridge.openChat(bridge.contextForEntity(entity), fileName);
+            switchLog('聊天已加载', tSwitch, { detail: fileName });
+          })(),
+          new Promise((_, reject) => {
+            timeoutId = host.setTimeout(() => reject(new Error('切换超时：酒馆没有响应，请重试')), 12000);
+          }),
+        ]);
         close();
         const live = bridge.getActiveContext();
         if (live.valid) store.update({ sessionCtx: live }, 'session');
@@ -10206,6 +10239,8 @@
         console.error('[LogManager:jump]', err);
         toast('error', `切换失败：${err.message}`);
       } finally {
+        if (timeoutId) host.clearTimeout(timeoutId);
+        switchLog('面板收起', tSwitch);
         store.update({ switching: null }, 'switching');
       }
     }
@@ -10898,7 +10933,6 @@
               close();
               break;
             case 'open-picker': {
-              pickerFresh = true;
               const entities = bridge.sortEntitiesLikeSt(bridge.listEntities());
               store.update({
                 pickerOpen: true,
@@ -11037,16 +11071,22 @@
               const nextOpen = !s.backupsOpen;
               pendingBackupDelete = null;
               store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null }, 'backups');
-              if (nextOpen) void loadBackups();
+              if (nextOpen && !s.backups.length) void loadBackups();
               break;
             }
             case 'backups-refresh':
               void loadBackups();
               break;
             case 'backup-peek':
+              store.update({ backupsOpen: false }, 'backups');
               void openPeek(backupName, { isBackup: true });
               break;
             case 'backup-restore':
+              if (!(await openConfirmDialog({
+                title: '还原聊天备份',
+                message: `将把「${backupName}」导入为当前角色 / 群组的一份新存档，现有聊天不会被覆盖。确定继续吗？`,
+                confirmLabel: '还原备份',
+              }))) break;
               try {
                 await bridge.restoreBackup(s.ctx, backupName);
                 toast('success', `已恢复备份：${backupName}`);
@@ -11632,6 +11672,7 @@
         entities,
         pickerOpen: false,
         pickerQuery: '',
+        switching: null,
         query: '',
         deepResults: null,
         timelineBucket: null,
@@ -11681,6 +11722,7 @@
         studioOpen: false,
         pickerOpen: false,
         pickerQuery: '',
+        switching: null,
         batchMode: false,
         selectedFiles: new Set(),
       }, 'close');

@@ -1215,6 +1215,35 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root .lm-patch-item,
+#st-lm-root .lm-backup-actions {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-backup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--lm-line);
+  background: transparent;
+  color: var(--lm-muted);
+  font-family: var(--lm-sans);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#st-lm-root .lm-backup-btn i { font-size: 9px; }
+#st-lm-root .lm-backup-btn:active { background: var(--lm-pill-hover); }
+#st-lm-root .lm-backup-btn.is-danger {
+  color: var(--lm-danger);
+  border-color: color-mix(in srgb, var(--lm-danger) 32%, var(--lm-line));
+}
+
 #st-lm-root .lm-backup-item {
   display: flex;
   align-items: center;
@@ -1607,27 +1636,6 @@ LM.baseStyles = (() => {
 @keyframes lmPulse {
   0%, 100% { box-shadow: 0 0 0 2px var(--lm-line-strong); }
   50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lm-ink) 9%, transparent); }
-}
-
-/* Entrance cascade — only on a freshly opened picker, never on every keystroke */
-#st-lm-root [data-lm-part="picker-list"].is-fresh > * {
-  animation: pkRise 0.30s var(--lm-ease) both;
-}
-
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(2) { animation-delay: 0.025s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(3) { animation-delay: 0.05s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(4) { animation-delay: 0.075s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(5) { animation-delay: 0.1s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(6) { animation-delay: 0.125s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(7) { animation-delay: 0.15s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(8) { animation-delay: 0.175s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(9) { animation-delay: 0.2s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(10) { animation-delay: 0.22s; }
-#st-lm-root [data-lm-part="picker-list"].is-fresh > *:nth-child(n + 11) { animation-delay: 0.24s; }
-
-@keyframes pkRise {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: none; }
 }
 
 /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */

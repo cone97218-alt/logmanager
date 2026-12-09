@@ -60,7 +60,6 @@ LM.renderer = (() => {
   let feedLimit = FEED_PAGE;
   let feedSig = '';
   let feedObserver = null;
-  let pickerFresh = false;
   let fetchAbort = null;
   let deepAbort = null;
   let backupsAbort = null;
@@ -651,7 +650,7 @@ LM.renderer = (() => {
       ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
       : s.backups;
 
-    const listHtml = s.backupsLoading
+    const listHtml = s.backupsLoading && !s.backups.length
       ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
       : (list.length
         ? list.map((b) => {
@@ -664,14 +663,14 @@ LM.renderer = (() => {
               </div>
               ${isConfirm
                 ? `<span class="lm-confirm-pill">
-                    <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}" title="确认删除备份">${icons.render('check')}</button>
-                    <button type="button" class="lm-icon-btn" data-action="backup-delete-cancel" title="取消">${icons.render('close')}</button>
+                    <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete-confirm" data-backup="${escapeHtml(b.fileName)}">确认删除</button>
+                    <button type="button" class="lm-backup-btn" data-action="backup-delete-cancel">取消</button>
                   </span>`
-                : `<div style="display:inline-flex;gap:2px;flex-shrink:0">
-                    <button type="button" class="lm-icon-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}" title="速览备份内容">${icons.render('peek')}</button>
-                    <button type="button" class="lm-icon-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}" title="恢复到当前角色/群组">${icons.render('restore')}</button>
-                    <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
-                    <button type="button" class="lm-icon-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}" title="删除备份">${icons.render('delete')}</button>
+                : `<div class="lm-backup-actions">
+                    <button type="button" class="lm-backup-btn" data-action="backup-peek" data-backup="${escapeHtml(b.fileName)}">${icons.render('peek')}<span>速览</span></button>
+                    <button type="button" class="lm-backup-btn" data-action="backup-restore" data-backup="${escapeHtml(b.fileName)}">${icons.render('restore')}<span>还原</span></button>
+                    <button type="button" class="lm-backup-btn" data-action="backup-download" data-backup="${escapeHtml(b.fileName)}">${icons.render('exportJsonl')}<span>下载</span></button>
+                    <button type="button" class="lm-backup-btn is-danger" data-action="backup-delete" data-backup="${escapeHtml(b.fileName)}">${icons.render('delete')}<span>删除</span></button>
                   </div>`
               }
             </div>
@@ -913,11 +912,6 @@ LM.renderer = (() => {
         : (list.length
           ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
           : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
-      if (pickerFresh) {
-        pickerFresh = false;
-        listEl.classList.add('is-fresh');
-        host.setTimeout(() => listEl.classList.remove('is-fresh'), 700);
-      }
     }
 
     const countEl = card.querySelector('.lm-picker-count');
@@ -951,11 +945,30 @@ LM.renderer = (() => {
     void refreshChats({ force: false, ctx });
   }
 
+  // ═══════════════════════════════════════════════════════════════════════
+  // TEMP · 切换耗时日志（测试用）
+  // 删除方式：删掉本块，以及 jumpToViewed 里 4 处 switchLog(...) 调用
+  // 复制日志：酒馆控制台执行  copy(JSON.stringify(window.__LM_SWITCH_LOG__))
+  // ═══════════════════════════════════════════════════════════════════════
+  window.__LM_SWITCH_LOG__ = window.__LM_SWITCH_LOG__ || [];
+  function switchLog(phase, startedAt, extra) {
+    const row = {
+      at: new Date().toISOString().slice(11, 23),
+      phase,
+      sinceStart: startedAt == null ? null : Math.round(performance.now() - startedAt),
+      ...(extra || {}),
+    };
+    window.__LM_SWITCH_LOG__.push(row);
+    console.log('[LM-SWITCH]', row.phase, row.sinceStart + 'ms', (extra && extra.detail) || '');
+  }
+
   /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
   async function jumpToViewed(fileName) {
     const s = store.state;
     const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
     if (!entity || !fileName) return;
+    const tSwitch = performance.now();
+    switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
 
     if (s.confirmBeforeCharacterSwitch) {
       const ok = await openConfirmDialog({
@@ -973,9 +986,20 @@ LM.renderer = (() => {
       switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
     }, 'switching');
 
+    let timeoutId = null;
     try {
-      await bridge.switchToEntity(entity);
-      await bridge.openChat(bridge.contextForEntity(entity), fileName);
+      // Never let a stuck tavern call keep the panel locked on the switching overlay
+      await Promise.race([
+        (async () => {
+          await bridge.switchToEntity(entity);
+          switchLog('角色已切换', tSwitch, { detail: entity.name });
+          await bridge.openChat(bridge.contextForEntity(entity), fileName);
+          switchLog('聊天已加载', tSwitch, { detail: fileName });
+        })(),
+        new Promise((_, reject) => {
+          timeoutId = host.setTimeout(() => reject(new Error('切换超时：酒馆没有响应，请重试')), 12000);
+        }),
+      ]);
       close();
       const live = bridge.getActiveContext();
       if (live.valid) store.update({ sessionCtx: live }, 'session');
@@ -984,6 +1008,8 @@ LM.renderer = (() => {
       console.error('[LogManager:jump]', err);
       toast('error', `切换失败：${err.message}`);
     } finally {
+      if (timeoutId) host.clearTimeout(timeoutId);
+      switchLog('面板收起', tSwitch);
       store.update({ switching: null }, 'switching');
     }
   }
@@ -1676,7 +1702,6 @@ LM.renderer = (() => {
             close();
             break;
           case 'open-picker': {
-            pickerFresh = true;
             const entities = bridge.sortEntitiesLikeSt(bridge.listEntities());
             store.update({
               pickerOpen: true,
@@ -1815,16 +1840,22 @@ LM.renderer = (() => {
             const nextOpen = !s.backupsOpen;
             pendingBackupDelete = null;
             store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null }, 'backups');
-            if (nextOpen) void loadBackups();
+            if (nextOpen && !s.backups.length) void loadBackups();
             break;
           }
           case 'backups-refresh':
             void loadBackups();
             break;
           case 'backup-peek':
+            store.update({ backupsOpen: false }, 'backups');
             void openPeek(backupName, { isBackup: true });
             break;
           case 'backup-restore':
+            if (!(await openConfirmDialog({
+              title: '还原聊天备份',
+              message: `将把「${backupName}」导入为当前角色 / 群组的一份新存档，现有聊天不会被覆盖。确定继续吗？`,
+              confirmLabel: '还原备份',
+            }))) break;
             try {
               await bridge.restoreBackup(s.ctx, backupName);
               toast('success', `已恢复备份：${backupName}`);
@@ -2410,6 +2441,7 @@ LM.renderer = (() => {
       entities,
       pickerOpen: false,
       pickerQuery: '',
+      switching: null,
       query: '',
       deepResults: null,
       timelineBucket: null,
@@ -2459,6 +2491,7 @@ LM.renderer = (() => {
       studioOpen: false,
       pickerOpen: false,
       pickerQuery: '',
+      switching: null,
       batchMode: false,
       selectedFiles: new Set(),
     }, 'close');

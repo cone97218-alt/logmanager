@@ -24,7 +24,8 @@ LM.themes.jjwxc = {
   font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 19px; font-weight: 700; color: #fff;
 }
 #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-search {
-  border-radius: 4px; height: 36px; margin: 0 16px 8px;
+  border: none; border-bottom: 1px solid var(--lm-line-strong); border-radius: 0;
+  background: transparent; height: 38px; margin: 8px 16px 10px; padding-left: 2px;
 }
 #st-lm-root[data-lm-theme="jjwxc"] .lm-picker-list { padding: 0 8px 8px; }
 
