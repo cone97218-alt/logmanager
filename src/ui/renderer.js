@@ -29,6 +29,16 @@ LM.renderer = (() => {
     return Boolean(s.ctx?.valid && (!s.sessionCtx?.valid || s.ctx.key !== s.sessionCtx.key));
   }
 
+  /** True when this file is the very chat the tavern is currently sitting in. */
+  function isCurrentChatOf(s, fileName) {
+    return Boolean(
+      s.sessionCtx?.valid
+      && s.ctx?.key === s.sessionCtx.key
+      && fileName
+      && fileName === s.sessionCtx.currentChat,
+    );
+  }
+
   function syncColorModeAttr() {
     if (!rootEl) return;
     rootEl.dataset.lmMode = resolveEffectiveMode();
@@ -1934,6 +1944,11 @@ LM.renderer = (() => {
               void jumpToViewed(file);
               break;
             }
+            // Already sitting in this chat — close the panel instead of reloading it
+            if (isCurrentChatOf(s, file)) {
+              close();
+              break;
+            }
             if (s.confirmBeforeSwitch && file !== s.sessionCtx?.currentChat) {
               const ok = await openConfirmDialog({
                 title: '切换聊天记录',
@@ -2079,6 +2094,13 @@ LM.renderer = (() => {
             void openPeek(fileName);
             return;
           }
+        }
+
+        // Tapping the chat you are already in must never reload it:
+        // a reload would reset the reading position and the composer.
+        if (isCurrentChatOf(s, fileName)) {
+          close();
+          return;
         }
 
         if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
@@ -2243,6 +2265,7 @@ LM.renderer = (() => {
       } else if (e.key === 'Enter' && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
         e.preventDefault();
         const targetFile = visible[s.focusedIndex].fileName;
+        if (isCurrentChatOf(s, targetFile)) { close(); return; }
         if (s.confirmBeforeSwitch && targetFile !== s.ctx.currentChat) {
           void openConfirmDialog({
             title: '切换聊天记录',
