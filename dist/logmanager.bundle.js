@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.13.1+ddbbd9487f
- * Built: 2026-12-10T01:04:35.218Z
+ * ST LogManager v1.13.2+f4e281f338
+ * Built: 2026-12-10T01:19:49.701Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.13.1",
-    BUILD_HASH: "ddbbd9487f",
-    BUILD_TIME: "2026-12-10T01:04:35.218Z",
+    VERSION: "1.13.2",
+    BUILD_HASH: "f4e281f338",
+    BUILD_TIME: "2026-12-10T01:19:49.701Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -676,15 +676,28 @@
       };
     }
   
-    /** Make `entity` the live SillyTavern character (does NOT open any chat file). */
-    async function switchToEntity(entity) {
+    /**
+     * Make `entity` the live SillyTavern character.
+     * When `chatFile` is given we preset the character's chat id BEFORE selecting it, so the
+     * tavern's own getChat() loads that very chat in the same pass. Without this the tavern
+     * loads the character's default chat first and we immediately throw it away to load
+     * another one — the single biggest cost of a cross-character jump.
+     */
+    async function switchToEntity(entity, { chatFile = '' } = {}) {
       if (!entity) return false;
+      const target = normalizeChatId(chatFile);
       if (entity.kind === 'group') {
-        await openChat(contextForEntity(entity), entity.lastChat || '');
+        await openChat(contextForEntity(entity), target || entity.lastChat || '');
         return true;
       }
       const ctx = getContext();
       if (!ctx?.characters) throw new Error('无法读取角色列表');
+      if (target) {
+        try {
+          const char = ctx.characters[entity.charIndex];
+          if (char) char.chat = target;
+        } catch {}
+      }
       const [app] = await getModules();
       if (typeof app?.selectCharacterById === 'function') {
         await app.selectCharacterById(entity.charIndex, { switchMenu: false });
@@ -996,8 +1009,8 @@
       const succeeded = [];
       const failed = [];
   
-      // Delete all non-current chats concurrently in chunks of 4 (zero ST chat-reload race conditions)
-      const CONCURRENCY = 4;
+      // Delete all non-current chats concurrently in chunks (each call is a 5ms local round trip)
+      const CONCURRENCY = 8;
       for (let i = 0; i < nonCurrent.length; i += CONCURRENCY) {
         const chunk = nonCurrent.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
@@ -1336,6 +1349,7 @@
     return {
       getContext,
       getActiveContext,
+      normalizeChatId,
       listEntities,
       sortEntitiesLikeSt,
       getSortSettings,
@@ -10470,23 +10484,32 @@
       }, 'switching');
   
       let timeoutId = null;
+      const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
+      const wantChat = bridge.normalizeChatId(fileName);
       try {
         // Never let a stuck tavern call keep the panel locked on the switching overlay
         await Promise.race([
           (async () => {
-            const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
-            if (!sameEntity) await bridge.switchToEntity(entity);
-            tMark.character = performance.now() - tSwitch;
-            switchLog('角色已切换', tSwitch, { detail: entity.name });
-            store.update({ switching: { ...store.state.switching, phase: '正在加载聊天记录…' } }, 'switching');
-            if (fileName) {
-              await bridge.openChat(bridge.contextForEntity(entity), fileName);
-              tMark.open = performance.now() - tSwitch;
+            if (!sameEntity) {
+              // One pass: preset the chat id, then let the tavern load character + chat together
+              await bridge.switchToEntity(entity, { chatFile: fileName });
+              tMark.character = performance.now() - tSwitch;
+              switchLog('角色已切换', tSwitch, { detail: entity.name });
             }
+            const live = bridge.getActiveContext();
+            const landed = live.valid && live.key === entity.key
+              && (!wantChat || live.currentChat === wantChat);
+            if (wantChat && !landed) {
+              // Older taverns (or a stale chat id) ignore the preset — load it explicitly
+              store.update({ switching: { ...store.state.switching, phase: '正在加载聊天记录…' } }, 'switching');
+              await bridge.openChat(bridge.contextForEntity(entity), wantChat);
+            }
+            tMark.open = performance.now() - tSwitch;
+            if (tMark.character == null) tMark.character = tMark.open;
             switchLog('聊天已加载', tSwitch, { detail: fileName });
           })(),
           new Promise((_, reject) => {
-            timeoutId = host.setTimeout(() => reject(new Error('切换超时：酒馆没有响应，请重试')), 12000);
+            timeoutId = host.setTimeout(() => reject(new Error('切换超时：酒馆没有响应，请重试')), 20000);
           }),
         ]);
         close();
@@ -10494,8 +10517,19 @@
         if (live.valid) store.update({ sessionCtx: live }, 'session');
         toast('success', `已切换到「${entity.name}」`);
       } catch (err) {
-        console.error('[LogManager:jump]', err);
-        toast('error', `切换失败：${err.message}`);
+        // A slow tavern often finishes the jump after our watchdog fired — never blame the
+        // user for a switch that actually happened.
+        const live = bridge.getActiveContext();
+        const arrived = live.valid && live.key === entity.key
+          && (!wantChat || live.currentChat === wantChat);
+        if (arrived) {
+          close();
+          store.update({ sessionCtx: live }, 'session');
+          toast('success', `已切换到「${entity.name}」`);
+        } else {
+          console.error('[LogManager:jump]', err);
+          toast('error', `切换失败：${err.message}`);
+        }
       } finally {
         if (timeoutId) host.clearTimeout(timeoutId);
         switchLog('面板收起', tSwitch);
@@ -10581,19 +10615,42 @@
       if (!slot) return;
       const s = store.state;
       if (!s.batchMode) {
-        slot.innerHTML = '';
+        if (slot.innerHTML) slot.innerHTML = '';
         return;
       }
       const count = s.selectedFiles.size;
-      slot.innerHTML = `
-        <div data-lm-part="batch-dock">
-          <span class="lm-batch-count">${count}</span>
-          <button type="button" class="lm-icon-btn" data-action="batch-select-all" title="全选 / 取消全选">${icons.render('selectAll')}</button>
-          <button type="button" class="lm-icon-btn" data-action="batch-export" title="批量导出 JSONL" ${count === 0 ? 'disabled' : ''}>${icons.render('exportJsonl')}</button>
-          <button type="button" class="lm-icon-btn is-danger" data-action="batch-delete" title="批量删除所选" ${count === 0 ? 'disabled' : ''}>${icons.render('delete')}</button>
-          <button type="button" class="lm-icon-btn" data-action="toggle-batch" title="退出批量模式">${icons.render('close')}</button>
-        </div>
-      `;
+      // Mount the dock once and only patch it afterwards: rebuilding it on every tap
+      // replayed the entrance animation, so the pill visibly jumped while ticking rows.
+      let dock = slot.querySelector('[data-lm-part="batch-dock"]');
+      if (!dock) {
+        slot.innerHTML = `
+          <div data-lm-part="batch-dock">
+            <span class="lm-batch-count"></span>
+            <button type="button" class="lm-icon-btn" data-action="batch-select-all" title="全选 / 取消全选">${icons.render('selectAll')}</button>
+            <button type="button" class="lm-icon-btn" data-action="batch-export" title="批量导出 JSONL">${icons.render('exportJsonl')}</button>
+            <button type="button" class="lm-icon-btn is-danger" data-action="batch-delete" title="批量删除所选">${icons.render('delete')}</button>
+            <button type="button" class="lm-icon-btn" data-action="toggle-batch" title="退出批量模式">${icons.render('close')}</button>
+          </div>
+        `;
+        dock = slot.querySelector('[data-lm-part="batch-dock"]');
+      }
+      const countEl = dock.querySelector('.lm-batch-count');
+      if (countEl) countEl.textContent = String(count);
+      dock.querySelectorAll('[data-action="batch-export"], [data-action="batch-delete"]')
+        .forEach((btn) => { btn.disabled = count === 0; });
+    }
+  
+    /** Repaint only the selection decoration of the visible cards (no list rebuild, no scroll jump). */
+    function paintSelection() {
+      const selected = store.state.selectedFiles;
+      rootEl.querySelectorAll('[data-lm-part="card"]').forEach((card) => {
+        const fileName = card.dataset.file;
+        if (!fileName) return;
+        const on = selected.has(fileName);
+        card.classList.toggle('is-selected', on);
+        const check = card.querySelector('.lm-card-check');
+        if (check) check.innerHTML = on ? icons.render('check') : '';
+      });
     }
   
     function renderStudio() {
@@ -10809,6 +10866,11 @@
       }
       if (reason === 'nav') {
         safeCall(paintFocus, 'focus');
+        return;
+      }
+      if (reason === 'select') {
+        safeCall(renderBatchDock, 'batch');
+        safeCall(paintSelection, 'select');
         return;
       }
       if (LIST_REASONS.has(reason)) {
@@ -11680,7 +11742,7 @@
               const selectable = store.getVisibleItems();
               const allSelected = selectable.length > 0 && selectable.every((it) => s.selectedFiles.has(it.fileName));
               const nextSet = allSelected ? new Set() : new Set(selectable.map((it) => it.fileName));
-              store.update({ selectedFiles: nextSet }, 'batch');
+              store.update({ selectedFiles: nextSet }, 'select');
               break;
             }
             case 'batch-export':
@@ -11756,7 +11818,7 @@
             const nextSet = new Set(s.selectedFiles);
             if (nextSet.has(fileName)) nextSet.delete(fileName);
             else nextSet.add(fileName);
-            store.update({ selectedFiles: nextSet }, 'batch');
+            store.update({ selectedFiles: nextSet }, 'select');
             return;
           }
   

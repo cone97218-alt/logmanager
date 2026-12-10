@@ -180,15 +180,28 @@ LM.bridge = (() => {
     };
   }
 
-  /** Make `entity` the live SillyTavern character (does NOT open any chat file). */
-  async function switchToEntity(entity) {
+  /**
+   * Make `entity` the live SillyTavern character.
+   * When `chatFile` is given we preset the character's chat id BEFORE selecting it, so the
+   * tavern's own getChat() loads that very chat in the same pass. Without this the tavern
+   * loads the character's default chat first and we immediately throw it away to load
+   * another one — the single biggest cost of a cross-character jump.
+   */
+  async function switchToEntity(entity, { chatFile = '' } = {}) {
     if (!entity) return false;
+    const target = normalizeChatId(chatFile);
     if (entity.kind === 'group') {
-      await openChat(contextForEntity(entity), entity.lastChat || '');
+      await openChat(contextForEntity(entity), target || entity.lastChat || '');
       return true;
     }
     const ctx = getContext();
     if (!ctx?.characters) throw new Error('无法读取角色列表');
+    if (target) {
+      try {
+        const char = ctx.characters[entity.charIndex];
+        if (char) char.chat = target;
+      } catch {}
+    }
     const [app] = await getModules();
     if (typeof app?.selectCharacterById === 'function') {
       await app.selectCharacterById(entity.charIndex, { switchMenu: false });
@@ -500,8 +513,8 @@ LM.bridge = (() => {
     const succeeded = [];
     const failed = [];
 
-    // Delete all non-current chats concurrently in chunks of 4 (zero ST chat-reload race conditions)
-    const CONCURRENCY = 4;
+    // Delete all non-current chats concurrently in chunks (each call is a 5ms local round trip)
+    const CONCURRENCY = 8;
     for (let i = 0; i < nonCurrent.length; i += CONCURRENCY) {
       const chunk = nonCurrent.slice(i, i + CONCURRENCY);
       const results = await Promise.allSettled(
@@ -840,6 +853,7 @@ LM.bridge = (() => {
   return {
     getContext,
     getActiveContext,
+    normalizeChatId,
     listEntities,
     sortEntitiesLikeSt,
     getSortSettings,
