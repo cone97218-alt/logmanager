@@ -105,6 +105,14 @@ LM.renderer = (() => {
     store.update({ deepResults: results, deepSearching: false }, 'deep');
   }, 180);
 
+  // Typing waits until the user pauses: filtering on every keystroke makes the list jump
+  // around mid-word (and, in deep mode, started a scan per letter).
+  const applySearchQuery = debounce((value) => {
+    if (store.state.query === value) return;
+    store.update({ query: value, focusedIndex: -1 }, 'search');
+    if (store.state.deepSearch) triggerDeepSearch(value);
+  }, 350);
+
   function ensureRoot() {
     if (rootEl && rootEl.isConnected) return rootEl;
     doc.getElementById(ROOT_ID)?.remove();
@@ -396,13 +404,19 @@ LM.renderer = (() => {
 
   /** The input and the clear button are the only parts of the controls that follow typing. */
   function syncSearchChrome() {
+    const s = store.state;
     const input = rootEl?.querySelector('.lm-search-input');
     const box = input?.parentElement;
     if (!box) return;
-    const query = store.state.query || '';
-    if (input.value !== query) input.value = query;
+    // Never rewrite the value of the box the user is typing in — that would jump the caret
+    if (input && doc.activeElement !== input && input.value !== s.query) input.value = s.query;
+    if (input) {
+      const ph = s.deepSearch ? '搜索全部聊天正文…' : '搜索聊天记录…';
+      if (input.getAttribute('placeholder') !== ph) input.setAttribute('placeholder', ph);
+    }
+
     const existing = box.querySelector('[data-action="clear-search"]');
-    const want = Boolean(query);
+    const want = Boolean(s.query);
     if (want && !existing) {
       const btn = doc.createElement('button');
       btn.type = 'button';
@@ -411,9 +425,24 @@ LM.renderer = (() => {
       btn.title = '清空搜索';
       btn.setAttribute('aria-label', '清空搜索');
       btn.innerHTML = icons.render('clear');
-      input.after(btn);
+      input?.after(btn);
     } else if (!want && existing) {
       existing.remove();
+    }
+
+    // Search/deep mode state is patched in place: rebuilding the row would drop focus
+    // and collapse the on-screen keyboard after a single character.
+    const icon = box.querySelector('.lm-search-icon');
+    if (icon) icon.innerHTML = icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '');
+
+    const deepBtn = box.querySelector('[data-action="toggle-deep"]');
+    if (deepBtn && deepBtn.classList.contains('lm-icon-btn')) {
+      deepBtn.classList.toggle('is-active', Boolean(s.deepSearch));
+      const title = s.deepSearch ? '当前：正文搜索（点击切回标题搜索）' : '切换为正文搜索';
+      if (deepBtn.title !== title) {
+        deepBtn.title = title;
+        deepBtn.setAttribute('aria-label', title);
+      }
     }
   }
 
@@ -1655,7 +1684,7 @@ LM.renderer = (() => {
     }
     if (reason === 'deep') {
       safeCall(renderFeed, 'feed');
-      safeCall(renderControls, 'controls');
+      safeCall(syncSearchChrome, 'search');
       return;
     }
     if (reason === 'peek') {
@@ -2635,9 +2664,8 @@ LM.renderer = (() => {
 
     rootEl.addEventListener('input', (e) => {
       if (e.target.classList.contains('lm-search-input')) {
-        const val = e.target.value;
-        store.update({ query: val, focusedIndex: -1 }, 'search');
-        if (store.state.deepSearch) triggerDeepSearch(val);
+        // Buffer until the user stops typing, then filter/search once
+        applySearchQuery(e.target.value);
       } else if (e.target.classList.contains('lm-backup-search')) {
         store.update({ backupsQuery: e.target.value }, 'backups');
       } else if (e.target.classList.contains('lm-picker-input')) {
@@ -2890,6 +2918,8 @@ LM.renderer = (() => {
     fetchAbort?.abort();
     deepAbort?.abort();
     backupsAbort?.abort();
+    applySearchQuery.cancel();
+    triggerDeepSearch.cancel();
     pendingDeleteFile = null;
     pendingBackupDelete = null;
     sheetConfirmDelete = false;
