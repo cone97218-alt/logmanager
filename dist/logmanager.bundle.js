@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.13.2+f4e281f338
- * Built: 2026-12-10T01:19:49.701Z
+ * ST LogManager v1.14.0+391e9898b6
+ * Built: 2026-12-10T01:32:17.229Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.13.2",
-    BUILD_HASH: "f4e281f338",
-    BUILD_TIME: "2026-12-10T01:19:49.701Z",
+    VERSION: "1.14.0",
+    BUILD_HASH: "391e9898b6",
+    BUILD_TIME: "2026-12-10T01:32:17.229Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -537,6 +537,39 @@
         }
       } catch {}
       return headers;
+    }
+  
+    // ── Tavern persona notices ────────────────────────────────────────────────
+    // Whenever a chat/character loads, SillyTavern fires its own toast:
+    //   "Persona Auto Selected — Your messages will now be sent as <name>"
+    // gated by power_user.persona_show_notifications. During our own jump we mute it
+    // and report the same fact inside our single switcher toast instead.
+    let personaNoticeToken = 0;
+  
+    function personaState() {
+      const ctx = getContext();
+      const pu = ctx?.powerUserSettings;
+      return {
+        // name1 is the persona name the tavern is currently sending as
+        name: String(ctx?.name1 || ''),
+        enabled: pu ? pu.persona_show_notifications !== false : true,
+      };
+    }
+  
+    /** Mute the tavern's persona toast for a few seconds, then put the user's own setting back. */
+    function mutePersonaNotice(ms = 6000) {
+      const ctx = getContext();
+      const pu = ctx?.powerUserSettings;
+      if (!pu || pu.persona_show_notifications === false) return false;
+      pu.persona_show_notifications = false;
+      try { ctx.saveSettingsDebounced?.(); } catch {}
+      const token = ++personaNoticeToken;
+      host.setTimeout(() => {
+        if (token !== personaNoticeToken) return;
+        pu.persona_show_notifications = true;
+        try { ctx.saveSettingsDebounced?.(); } catch {}
+      }, ms);
+      return true;
     }
   
     function getActiveContext() {
@@ -1350,6 +1383,8 @@
       getContext,
       getActiveContext,
       normalizeChatId,
+      personaState,
+      mutePersonaNotice,
       listEntities,
       sortEntitiesLikeSt,
       getSortSettings,
@@ -1447,6 +1482,12 @@
         ? savedPrefs.confirmBeforeCharacterSwitch
         : true,
       rememberBrowsed: Boolean(savedPrefs.rememberBrowsed),
+      // Diagnostics are opt-in: a timing toast on every jump is noise for normal use
+      showSwitchTiming: Boolean(savedPrefs.showSwitchTiming),
+      // The tavern pops its own "persona auto-selected" toast on every jump; fold it into ours
+      mergeTavernNotices: typeof savedPrefs.mergeTavernNotices === 'boolean'
+        ? savedPrefs.mergeTavernNotices
+        : true,
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1477,6 +1518,8 @@
         confirmBeforeNewChat: state.confirmBeforeNewChat,
         confirmBeforeCharacterSwitch: state.confirmBeforeCharacterSwitch,
         rememberBrowsed: state.rememberBrowsed,
+        showSwitchTiming: state.showSwitchTiming,
+        mergeTavernNotices: state.mergeTavernNotices,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1698,6 +1741,8 @@
         'confirmBeforeNewChat' in patch ||
         'confirmBeforeCharacterSwitch' in patch ||
         'rememberBrowsed' in patch ||
+        'showSwitchTiming' in patch ||
+        'mergeTavernNotices' in patch ||
         'toolbarExpanded' in patch
       ) {
         persistPrefs();
@@ -3564,6 +3609,20 @@
     font-size: 9.5px;
     letter-spacing: 0.04em;
     color: var(--lm-faint);
+  }
+  
+  /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
+  #st-lm-root .lm-switch-hint.is-note {
+    font-family: var(--lm-sans);
+    font-size: 11.5px;
+    letter-spacing: 0;
+    color: var(--lm-ink);
+    margin-top: -4px;
+    padding: 4px 11px;
+    border-radius: var(--lm-radius-pill);
+    border: 1px solid var(--lm-line);
+    background: var(--lm-pill);
+    animation: lmFadeIn 0.18s ease;
   }
   
   @keyframes lmSwitchBar {
@@ -10440,12 +10499,14 @@
     }
   
     // ═══════════════════════════════════════════════════════════════════════
-    // TEMP · 切换耗时日志（测试用）
-    // 删除方式：删掉本块，以及 jumpToViewed 里 4 处 switchLog(...) 调用
-    // 复制日志：酒馆控制台执行  copy(JSON.stringify(window.__LM_SWITCH_LOG__))
+    // ═══════════════════════════════════════════════════════════════════════
+    // 切换耗时记录（设置里可开关，默认关闭）
+    // 开发排查用：开启后手机上会多看一条耗时提示，控制台也会追加一条 [LM-SWITCH]
+    // 复制完整日志：酒馆控制台执行  copy(JSON.stringify(window.__LM_SWITCH_LOG__))
     // ═══════════════════════════════════════════════════════════════════════
     window.__LM_SWITCH_LOG__ = window.__LM_SWITCH_LOG__ || [];
     function switchLog(phase, startedAt, extra) {
+      if (!store.state.showSwitchTiming) return;
       const row = {
         at: new Date().toISOString().slice(11, 23),
         phase,
@@ -10476,6 +10537,12 @@
         if (!ok) return;
       }
   
+      // The tavern prints its own "persona auto-selected" toast on every load. When the
+      // user keeps the merge on, we mute it and report the same fact inside our own one.
+      const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
+      const personaBefore = bridge.personaState();
+      if (s.mergeTavernNotices) bridge.mutePersonaNotice();
+  
       store.update({
         pickerOpen: false,
         pickerQuery: '',
@@ -10484,7 +10551,6 @@
       }, 'switching');
   
       let timeoutId = null;
-      const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
       const wantChat = bridge.normalizeChatId(fileName);
       try {
         // Never let a stuck tavern call keep the panel locked on the switching overlay
@@ -10512,10 +10578,7 @@
             timeoutId = host.setTimeout(() => reject(new Error('切换超时：酒馆没有响应，请重试')), 20000);
           }),
         ]);
-        close();
-        const live = bridge.getActiveContext();
-        if (live.valid) store.update({ sessionCtx: live }, 'session');
-        toast('success', `已切换到「${entity.name}」`);
+        await settleJump(entity.name, personaBefore);
       } catch (err) {
         // A slow tavern often finishes the jump after our watchdog fired — never blame the
         // user for a switch that actually happened.
@@ -10523,9 +10586,7 @@
         const arrived = live.valid && live.key === entity.key
           && (!wantChat || live.currentChat === wantChat);
         if (arrived) {
-          close();
-          store.update({ sessionCtx: live }, 'session');
-          toast('success', `已切换到「${entity.name}」`);
+          await settleJump(entity.name, personaBefore);
         } else {
           console.error('[LogManager:jump]', err);
           toast('error', `切换失败：${err.message}`);
@@ -10533,12 +10594,37 @@
       } finally {
         if (timeoutId) host.clearTimeout(timeoutId);
         switchLog('面板收起', tSwitch);
-        // TEMP · 手机上也能看到耗时（删掉这一行即可）
-        if (tMark.open != null) {
+        if (store.state.showSwitchTiming && tMark.open != null) {
           toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
         }
         store.update({ switching: null }, 'switching');
       }
+    }
+  
+    /** Close the panel and say exactly one thing: where we are, and who we now speak as. */
+    async function settleJump(entityName, personaBefore) {
+      const live = bridge.getActiveContext();
+      const personaAfter = bridge.personaState();
+      const personaChanged = Boolean(
+        store.state.mergeTavernNotices
+        && personaAfter.name
+        && personaBefore?.name
+        && personaAfter.name !== personaBefore.name
+      );
+  
+      // Show the persona as a small line inside the switcher card before it fades away
+      if (personaChanged) {
+        const sw = store.state.switching;
+        if (sw) {
+          store.update({ switching: { ...sw, note: `用户设定：${personaAfter.name}` } }, 'switching');
+          await new Promise((resolve) => host.setTimeout(resolve, 420));
+        }
+      }
+      close();
+      if (live.valid) store.update({ sessionCtx: live }, 'session');
+      toast('success', personaChanged
+        ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
+        : `已切换到「${entityName}」`);
     }
   
     /**
@@ -10580,6 +10666,11 @@
       if (existing) {
         const title = existing.querySelector('.lm-switch-title');
         if (title) title.innerHTML = `${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b>`;
+        const hint = existing.querySelector('.lm-switch-hint');
+        if (hint) {
+          hint.textContent = sw.note || '正在加载聊天记录，请稍候…';
+          hint.classList.toggle('is-note', Boolean(sw.note));
+        }
         return;
       }
       slot.innerHTML = `
@@ -10589,7 +10680,7 @@
             : icons.render(sw.isGroup ? 'group' : 'character')}</span>
           <span class="lm-switch-title">${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b></span>
           <span class="lm-switch-bar"><i></i></span>
-          <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
+          <span class="lm-switch-hint ${sw.note ? 'is-note' : ''}">${escapeHtml(sw.note || '正在加载聊天记录，请稍候…')}</span>
         </div>
       `;
     }
@@ -10710,33 +10801,24 @@
         const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
         const themeList = existingAside.querySelector('.lm-theme-list');
         const patchList = existingAside.querySelector('.lm-patch-list');
-        const scrollSwitch = existingAside.querySelector('[data-action="toggle-scrollbars"]');
-        const confirmSwitch = existingAside.querySelector('[data-action="toggle-confirm-switch"]');
-        const confirmNewSwitch = existingAside.querySelector('[data-action="toggle-confirm-new-chat"]');
-        const confirmCharSwitch = existingAside.querySelector('[data-action="toggle-confirm-char-switch"]');
-        const rememberSwitch = existingAside.querySelector('[data-action="toggle-remember-browsed"]');
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
-        if (scrollSwitch) {
-          scrollSwitch.classList.toggle('is-on', Boolean(s.hideScrollbars));
-          scrollSwitch.setAttribute('aria-checked', String(Boolean(s.hideScrollbars)));
-        }
-        if (confirmSwitch) {
-          confirmSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeSwitch));
-          confirmSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeSwitch)));
-        }
-        if (confirmNewSwitch) {
-          confirmNewSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeNewChat));
-          confirmNewSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeNewChat)));
-        }
-        if (confirmCharSwitch) {
-          confirmCharSwitch.classList.toggle('is-on', Boolean(s.confirmBeforeCharacterSwitch));
-          confirmCharSwitch.setAttribute('aria-checked', String(Boolean(s.confirmBeforeCharacterSwitch)));
-        }
-        if (rememberSwitch) {
-          rememberSwitch.classList.toggle('is-on', Boolean(s.rememberBrowsed));
-          rememberSwitch.setAttribute('aria-checked', String(Boolean(s.rememberBrowsed)));
+        // Every preference switch, so a new one can never be left showing a stale value
+        const switchState = {
+          'toggle-scrollbars': s.hideScrollbars,
+          'toggle-confirm-switch': s.confirmBeforeSwitch,
+          'toggle-confirm-new-chat': s.confirmBeforeNewChat,
+          'toggle-confirm-char-switch': s.confirmBeforeCharacterSwitch,
+          'toggle-remember-browsed': s.rememberBrowsed,
+          'toggle-merge-notices': s.mergeTavernNotices,
+          'toggle-switch-timing': s.showSwitchTiming,
+        };
+        for (const [action, on] of Object.entries(switchState)) {
+          const el = existingAside.querySelector(`[data-action="${action}"]`);
+          if (!el) continue;
+          el.classList.toggle('is-on', Boolean(on));
+          el.setAttribute('aria-checked', String(Boolean(on)));
         }
         return;
       }
@@ -10795,6 +10877,20 @@
                     <span class="lm-pref-desc">关闭面板时若正在预览其他角色，下次打开回到该角色；关闭此选项则始终回到当前聊天角色</span>
                   </div>
                   <button type="button" role="switch" aria-checked="${Boolean(s.rememberBrowsed)}" class="lm-switch ${s.rememberBrowsed ? 'is-on' : ''}" data-action="toggle-remember-browsed" title="记住上次浏览的角色"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">合并酒馆的用户设定提示</span>
+                    <span class="lm-pref-desc">酒馆切换聊天时会弹出“已自动选择用户设定”的提示；开启后由本面板统一显示，不再重复弹窗</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.mergeTavernNotices)}" class="lm-switch ${s.mergeTavernNotices ? 'is-on' : ''}" data-action="toggle-merge-notices" title="合并酒馆的用户设定提示"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">显示切换耗时日志</span>
+                    <span class="lm-pref-desc">排查卡顿时开启：每次切换后额外提示一条耗时（角色 / 加载各多少毫秒），平时保持关闭</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
                 </div>
               </div>
             </div>
@@ -11356,6 +11452,12 @@
             }
             case 'toggle-confirm-char-switch':
               store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
+              break;
+            case 'toggle-merge-notices':
+              store.update({ mergeTavernNotices: !s.mergeTavernNotices }, 'studio');
+              break;
+            case 'toggle-switch-timing':
+              store.update({ showSwitchTiming: !s.showSwitchTiming }, 'studio');
               break;
             case 'toggle-toolbar':
               store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');

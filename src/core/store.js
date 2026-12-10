@@ -70,6 +70,12 @@ LM.store = (() => {
       ? savedPrefs.confirmBeforeCharacterSwitch
       : true,
     rememberBrowsed: Boolean(savedPrefs.rememberBrowsed),
+    // Diagnostics are opt-in: a timing toast on every jump is noise for normal use
+    showSwitchTiming: Boolean(savedPrefs.showSwitchTiming),
+    // The tavern pops its own "persona auto-selected" toast on every jump; fold it into ours
+    mergeTavernNotices: typeof savedPrefs.mergeTavernNotices === 'boolean'
+      ? savedPrefs.mergeTavernNotices
+      : true,
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -100,6 +106,8 @@ LM.store = (() => {
       confirmBeforeNewChat: state.confirmBeforeNewChat,
       confirmBeforeCharacterSwitch: state.confirmBeforeCharacterSwitch,
       rememberBrowsed: state.rememberBrowsed,
+      showSwitchTiming: state.showSwitchTiming,
+      mergeTavernNotices: state.mergeTavernNotices,
       toolbarExpanded: state.toolbarExpanded,
     });
   }
@@ -321,6 +329,8 @@ LM.store = (() => {
       'confirmBeforeNewChat' in patch ||
       'confirmBeforeCharacterSwitch' in patch ||
       'rememberBrowsed' in patch ||
+      'showSwitchTiming' in patch ||
+      'mergeTavernNotices' in patch ||
       'toolbarExpanded' in patch
     ) {
       persistPrefs();

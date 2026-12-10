@@ -43,6 +43,39 @@ LM.bridge = (() => {
     return headers;
   }
 
+  // ── Tavern persona notices ────────────────────────────────────────────────
+  // Whenever a chat/character loads, SillyTavern fires its own toast:
+  //   "Persona Auto Selected — Your messages will now be sent as <name>"
+  // gated by power_user.persona_show_notifications. During our own jump we mute it
+  // and report the same fact inside our single switcher toast instead.
+  let personaNoticeToken = 0;
+
+  function personaState() {
+    const ctx = getContext();
+    const pu = ctx?.powerUserSettings;
+    return {
+      // name1 is the persona name the tavern is currently sending as
+      name: String(ctx?.name1 || ''),
+      enabled: pu ? pu.persona_show_notifications !== false : true,
+    };
+  }
+
+  /** Mute the tavern's persona toast for a few seconds, then put the user's own setting back. */
+  function mutePersonaNotice(ms = 6000) {
+    const ctx = getContext();
+    const pu = ctx?.powerUserSettings;
+    if (!pu || pu.persona_show_notifications === false) return false;
+    pu.persona_show_notifications = false;
+    try { ctx.saveSettingsDebounced?.(); } catch {}
+    const token = ++personaNoticeToken;
+    host.setTimeout(() => {
+      if (token !== personaNoticeToken) return;
+      pu.persona_show_notifications = true;
+      try { ctx.saveSettingsDebounced?.(); } catch {}
+    }, ms);
+    return true;
+  }
+
   function getActiveContext() {
     const ctx = getContext();
     if (!ctx) return { valid: false };
@@ -854,6 +887,8 @@ LM.bridge = (() => {
     getContext,
     getActiveContext,
     normalizeChatId,
+    personaState,
+    mutePersonaNotice,
     listEntities,
     sortEntitiesLikeSt,
     getSortSettings,

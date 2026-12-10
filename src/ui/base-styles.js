@@ -1681,6 +1681,20 @@ LM.baseStyles = (() => {
   color: var(--lm-faint);
 }
 
+/* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
+#st-lm-root .lm-switch-hint.is-note {
+  font-family: var(--lm-sans);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  color: var(--lm-ink);
+  margin-top: -4px;
+  padding: 4px 11px;
+  border-radius: var(--lm-radius-pill);
+  border: 1px solid var(--lm-line);
+  background: var(--lm-pill);
+  animation: lmFadeIn 0.18s ease;
+}
+
 @keyframes lmSwitchBar {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(260%); }
