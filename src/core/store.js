@@ -86,6 +86,8 @@ LM.store = (() => {
     mergeTavernNotices: typeof savedPrefs.mergeTavernNotices === 'boolean'
       ? savedPrefs.mergeTavernNotices
       : true,
+    // Tags whose content is never shown (nor indexed): `<think>`, `details`, `.thought` …
+    hiddenTags: typeof savedPrefs.hiddenTags === 'string' ? savedPrefs.hiddenTags : '',
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -118,6 +120,7 @@ LM.store = (() => {
       rememberBrowsed: state.rememberBrowsed,
       showSwitchTiming: state.showSwitchTiming,
       mergeTavernNotices: state.mergeTavernNotices,
+      hiddenTags: state.hiddenTags,
       toolbarExpanded: state.toolbarExpanded,
     });
   }
@@ -134,6 +137,9 @@ LM.store = (() => {
         items: v.items.slice(0, 200).map((it) => ({
           ...it,
           preview: it.preview.length > 220 ? it.preview.slice(0, 220) + '…' : it.preview,
+          // The unfiltered preview is kept so hidden-tag rules can be re-applied without
+          // refetching; cap it, or 20 entities × 200 chats would swell localStorage.
+          previewRaw: typeof it.previewRaw === 'string' ? it.previewRaw.slice(0, 240) : '',
         })),
       };
     }
@@ -361,6 +367,7 @@ LM.store = (() => {
     Object.assign(state, patch);
     if ('items' in patch) itemsVersion++;
     if ('deepResults' in patch) deepVersion++;
+    if ('hiddenTags' in patch) LM.textFilter.set(patch.hiddenTags);
     if (
       'sort' in patch ||
       'layout' in patch ||
@@ -373,12 +380,16 @@ LM.store = (() => {
       'rememberBrowsed' in patch ||
       'showSwitchTiming' in patch ||
       'mergeTavernNotices' in patch ||
+      'hiddenTags' in patch ||
       'toolbarExpanded' in patch
     ) {
       persistPrefs();
     }
     emit(reason);
   }
+
+  // Hidden-tag rules must be live before the first chat row is normalised
+  LM.textFilter.set(state.hiddenTags);
 
   return {
     state,

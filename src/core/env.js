@@ -237,3 +237,93 @@ LM.env = (() => {
     frameIsAlive,
   };
 })();
+
+// ── Content filter ─────────────────────────────────────────────────────────
+// Users keep reasoning/state blocks inside tags (<think>, <details>, <div class="thought">).
+// Hiding them is a display decision, so it is applied once at the data boundary — previews,
+// peeks, search context AND the full-text index all read filtered text — instead of being
+// patched into every view that happens to render a message.
+LM.textFilter = (() => {
+  let sources = [];   // [{ source, flags }]
+  let regexes = [];
+  let entries = [];
+
+  function escapeRe(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** Accepts `think`, `<think>`, `think, details` and `.thought` shorthands. */
+  function parse(input) {
+    const out = { tags: [], classes: [] };
+    for (const rawEntry of String(input || '').split(/[,，;；\n]+/)) {
+      const entry = rawEntry.trim();
+      if (!entry) continue;
+      if (entry.startsWith('.')) {
+        const cls = entry.slice(1).trim();
+        if (/^[A-Za-z_-][\w-]*$/.test(cls)) out.classes.push(cls);
+        continue;
+      }
+      const name = entry.replace(/^<\/?/, '').replace(/\s*\/?>$/, '').trim();
+      if (/^[A-Za-z][\w:-]*$/.test(name)) out.tags.push(name);
+    }
+    return out;
+  }
+
+  function compile(input) {
+    const { tags, classes } = parse(input);
+    entries = [...new Set([...tags, ...classes.map((c) => `.${c}`)])];
+    const specs = [];
+    if (tags.length) {
+      // <tag …> … </tag>
+      const alt = [...new Set(tags)].map(escapeRe).join('|');
+      specs.push({ source: `<(${alt})\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>`, flags: 'gi' });
+    }
+    if (classes.length) {
+      // <div class="…thought…"> … </div>  (any element, any tag, quotes required)
+      const alt = [...new Set(classes)].map(escapeRe).join('|');
+      specs.push({
+        source: `<([A-Za-z][\\w:-]*)\\b[^>]*\\bclass\\s*=\\s*("[^"]*\\b(?:${alt})\\b[^"]*"|'[^']*\\b(?:${alt})\\b[^']*')[^>]*>[\\s\\S]*?<\\/\\1\\s*>`,
+        flags: 'gi',
+      });
+    }
+    sources = specs;
+    regexes = [];
+    for (const s of specs) {
+      try {
+        regexes.push(new RegExp(s.source, s.flags));
+      } catch {
+        // A pattern that cannot compile is a bug, never a crash
+      }
+    }
+  }
+
+  function strip(text) {
+    if (!regexes.length) return text == null ? '' : String(text);
+    let s = String(text == null ? '' : text);
+    if (s.indexOf('<') === -1) return s;
+    for (const re of regexes) {
+      re.lastIndex = 0;
+      s = s.replace(re, '');
+    }
+    return s;
+  }
+
+  function set(input) {
+    compile(input);
+  }
+
+  function spec() {
+    return sources;
+  }
+
+  function list() {
+    return entries;
+  }
+
+  function isActive() {
+    return regexes.length > 0;
+  }
+
+  compile('');
+  return { set, strip, spec, list, isActive };
+})();

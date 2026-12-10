@@ -1387,6 +1387,32 @@ LM.baseStyles = (() => {
   color: var(--lm-faint);
 }
 
+#st-lm-root .lm-pref-desc code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lm-ink) 8%, transparent);
+  font-family: var(--lm-mono);
+  font-size: 10px;
+}
+
+/* A preference that needs an input: label on top, field below */
+#st-lm-root .lm-pref-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#st-lm-root .lm-hide-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#st-lm-root .lm-hide-row .lm-field {
+  flex: 1;
+  min-width: 0;
+}
+
 #st-lm-root .lm-switch {
   position: relative;
   width: 38px;

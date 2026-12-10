@@ -650,6 +650,23 @@ LM.renderer = (() => {
     paintContextCard(fileName);
   }
 
+  // Changing which tags are hidden invalidates every derived text: previews, the snippet
+  // cache, the full-text index and any running search. Rebuilding those is instant
+  // (previews are re-derived from the raw string), so no refetch is needed.
+  function applyHiddenTags(value) {
+    const v = String(value || '').trim();
+    if (store.state.hiddenTags === v) return;
+    LM.textFilter.set(v);
+    for (const it of store.state.items) {
+      if (typeof it.previewRaw === 'string') it.preview = LM.textFilter.strip(it.previewRaw).trim();
+    }
+    LM.searchIndex.clear();
+    clearContext();
+    store.update({ hiddenTags: v, items: store.state.items.slice() }, 'list');
+    if (store.state.deepSearch && store.state.query.trim()) triggerDeepSearch(store.state.query.trim());
+  }
+  const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
+
   function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
     const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
     const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
@@ -1783,6 +1800,16 @@ LM.renderer = (() => {
                 </div>
                 <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
               </div>
+              <div class="lm-pref-row lm-pref-row-stack">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">隐藏指定标签内的内容</span>
+                  <span class="lm-pref-desc">填入标签名（逗号分隔），标签里的内容不会出现在列表预览、剧情速览、搜索上下文里，也不参与全文搜索。支持 <code>think</code>、<code>&lt;details&gt;</code>、<code>.thought</code> 三种写法</span>
+                </div>
+                <div class="lm-hide-row">
+                  <input type="text" class="lm-field lm-hide-tags" value="${escapeHtml(s.hiddenTags)}" placeholder="例如：think, details, .thought" autocomplete="off" spellcheck="false">
+                  ${s.hiddenTags ? `<button type="button" class="lm-icon-btn" data-action="clear-hide-tags" title="清空过滤规则" aria-label="清空过滤规则">${icons.render('clear')}</button>` : ''}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2360,6 +2387,10 @@ LM.renderer = (() => {
           case 'toggle-switch-timing':
             store.update({ showSwitchTiming: !s.showSwitchTiming }, 'studio');
             break;
+          case 'clear-hide-tags':
+            applyHiddenTags('');
+            renderStudio();
+            break;
           case 'toggle-toolbar':
             store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
             break;
@@ -2895,6 +2926,8 @@ LM.renderer = (() => {
         store.update({ backupsQuery: e.target.value }, 'backups');
       } else if (e.target.classList.contains('lm-picker-input')) {
         store.update({ pickerQuery: e.target.value }, 'picker');
+      } else if (e.target.classList.contains('lm-hide-tags')) {
+        applyHiddenTagsDebounced(e.target.value);
       }
     }, { signal });
 

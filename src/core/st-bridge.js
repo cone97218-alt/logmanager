@@ -421,7 +421,8 @@ LM.bridge = (() => {
     const fileSizeStr = String(raw?.file_size || '').trim();
     const fileSizeBytes = parseFileSizeBytes(fileSizeStr);
     const messageCount = Number(raw?.message_count ?? raw?.chat_items ?? 0) || 0;
-    const preview = String(raw?.preview_message ?? raw?.mes ?? '').trim();
+    const previewRaw = String(raw?.preview_message ?? raw?.mes ?? '').trim().slice(0, 600);
+    const preview = LM.textFilter.strip(previewRaw).trim();
 
     return {
       fileName,
@@ -431,6 +432,7 @@ LM.bridge = (() => {
       lastMesRaw,
       timestamp,
       preview,
+      previewRaw,
     };
   }
 
@@ -775,7 +777,7 @@ LM.bridge = (() => {
             name: row.name || (row.is_user ? 'You' : 'AI'),
             isUser: Boolean(row.is_user),
             sendDate: row.send_date || '',
-            mes: row.mes.trim(),
+            mes: LM.textFilter.strip(row.mes).trim(),
           });
         }
       } catch {}
@@ -930,7 +932,7 @@ LM.bridge = (() => {
         return rows;
       }
       self.onmessage = async (ev) => {
-        const { id, url, headers, body, limit, op, query, radius, maxMatches } = ev.data;
+        const { id, url, headers, body, limit, op, query, radius, maxMatches, hide } = ev.data;
         try {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -938,6 +940,22 @@ LM.bridge = (() => {
           // The first row is the chat header; it may carry a chat-bound persona
           const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
           const messages = list.filter((m) => m && typeof m.mes === 'string');
+          // Hide configured tag blocks before anything is measured or lowercased, so a
+          // hidden phrase can never match a search or show up in a preview either.
+          if (Array.isArray(hide) && hide.length) {
+            const hiders = [];
+            for (const spec of hide) {
+              try { hiders.push(new RegExp(spec.source, spec.flags)); } catch {}
+            }
+            if (hiders.length) {
+              for (let i = 0; i < messages.length; i++) {
+                let text = String(messages[i].mes);
+                if (text.indexOf('<') === -1) continue;
+                for (const re of hiders) text = text.replace(re, '');
+                messages[i].mes = text;
+              }
+            }
+          }
           if (op === 'text') {
             // Whole chat, lowercased once, so later searches only scan plain text
             let text = '';
@@ -1029,7 +1047,16 @@ LM.bridge = (() => {
         worker.removeEventListener('message', onMessage);
       }
       worker.addEventListener('message', onMessage);
-      worker.postMessage({ id, url: absUrl, headers, body, limit, op, ...(extra || {}) });
+      worker.postMessage({
+        id,
+        url: absUrl,
+        headers,
+        body,
+        limit,
+        op,
+        hide: LM.textFilter.spec(),
+        ...(extra || {}),
+      });
     });
   }
 
@@ -1082,6 +1109,10 @@ LM.bridge = (() => {
       throw new Error(`响应不是 JSON（${res.status} · ${type}）`);
     }
     if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
+    // Same rule as the worker: hidden tag blocks never reach any view or the index
+    for (const row of rows) {
+      if (row && typeof row.mes === 'string') row.mes = LM.textFilter.strip(row.mes);
+    }
     return rows;
   }
 

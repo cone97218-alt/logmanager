@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.20.1+32996e86c1
- * Built: 2026-12-10T04:31:47.618Z
+ * ST LogManager v1.21.0+18d8592a41
+ * Built: 2026-12-10T04:38:42.972Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.20.1",
-    BUILD_HASH: "32996e86c1",
-    BUILD_TIME: "2026-12-10T04:31:47.618Z",
+    VERSION: "1.21.0",
+    BUILD_HASH: "18d8592a41",
+    BUILD_TIME: "2026-12-10T04:38:42.972Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -253,6 +253,96 @@
       toast,
       frameIsAlive,
     };
+  })();
+
+  // ── Content filter ─────────────────────────────────────────────────────────
+  // Users keep reasoning/state blocks inside tags (<think>, <details>, <div class="thought">).
+  // Hiding them is a display decision, so it is applied once at the data boundary — previews,
+  // peeks, search context AND the full-text index all read filtered text — instead of being
+  // patched into every view that happens to render a message.
+  LM.textFilter = (() => {
+    let sources = [];   // [{ source, flags }]
+    let regexes = [];
+    let entries = [];
+
+    function escapeRe(s) {
+      return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    /** Accepts `think`, `<think>`, `think, details` and `.thought` shorthands. */
+    function parse(input) {
+      const out = { tags: [], classes: [] };
+      for (const rawEntry of String(input || '').split(/[,，;；\n]+/)) {
+        const entry = rawEntry.trim();
+        if (!entry) continue;
+        if (entry.startsWith('.')) {
+          const cls = entry.slice(1).trim();
+          if (/^[A-Za-z_-][\w-]*$/.test(cls)) out.classes.push(cls);
+          continue;
+        }
+        const name = entry.replace(/^<\/?/, '').replace(/\s*\/?>$/, '').trim();
+        if (/^[A-Za-z][\w:-]*$/.test(name)) out.tags.push(name);
+      }
+      return out;
+    }
+
+    function compile(input) {
+      const { tags, classes } = parse(input);
+      entries = [...new Set([...tags, ...classes.map((c) => `.${c}`)])];
+      const specs = [];
+      if (tags.length) {
+        // <tag …> … </tag>
+        const alt = [...new Set(tags)].map(escapeRe).join('|');
+        specs.push({ source: `<(${alt})\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>`, flags: 'gi' });
+      }
+      if (classes.length) {
+        // <div class="…thought…"> … </div>  (any element, any tag, quotes required)
+        const alt = [...new Set(classes)].map(escapeRe).join('|');
+        specs.push({
+          source: `<([A-Za-z][\\w:-]*)\\b[^>]*\\bclass\\s*=\\s*("[^"]*\\b(?:${alt})\\b[^"]*"|'[^']*\\b(?:${alt})\\b[^']*')[^>]*>[\\s\\S]*?<\\/\\1\\s*>`,
+          flags: 'gi',
+        });
+      }
+      sources = specs;
+      regexes = [];
+      for (const s of specs) {
+        try {
+          regexes.push(new RegExp(s.source, s.flags));
+        } catch {
+          // A pattern that cannot compile is a bug, never a crash
+        }
+      }
+    }
+
+    function strip(text) {
+      if (!regexes.length) return text == null ? '' : String(text);
+      let s = String(text == null ? '' : text);
+      if (s.indexOf('<') === -1) return s;
+      for (const re of regexes) {
+        re.lastIndex = 0;
+        s = s.replace(re, '');
+      }
+      return s;
+    }
+
+    function set(input) {
+      compile(input);
+    }
+
+    function spec() {
+      return sources;
+    }
+
+    function list() {
+      return entries;
+    }
+
+    function isActive() {
+      return regexes.length > 0;
+    }
+
+    compile('');
+    return { set, strip, spec, list, isActive };
   })();
 
   // === MODULE: core/covers.js ===
@@ -980,7 +1070,8 @@
       const fileSizeStr = String(raw?.file_size || '').trim();
       const fileSizeBytes = parseFileSizeBytes(fileSizeStr);
       const messageCount = Number(raw?.message_count ?? raw?.chat_items ?? 0) || 0;
-      const preview = String(raw?.preview_message ?? raw?.mes ?? '').trim();
+      const previewRaw = String(raw?.preview_message ?? raw?.mes ?? '').trim().slice(0, 600);
+      const preview = LM.textFilter.strip(previewRaw).trim();
   
       return {
         fileName,
@@ -990,6 +1081,7 @@
         lastMesRaw,
         timestamp,
         preview,
+        previewRaw,
       };
     }
   
@@ -1334,7 +1426,7 @@
               name: row.name || (row.is_user ? 'You' : 'AI'),
               isUser: Boolean(row.is_user),
               sendDate: row.send_date || '',
-              mes: row.mes.trim(),
+              mes: LM.textFilter.strip(row.mes).trim(),
             });
           }
         } catch {}
@@ -1489,7 +1581,7 @@
           return rows;
         }
         self.onmessage = async (ev) => {
-          const { id, url, headers, body, limit, op, query, radius, maxMatches } = ev.data;
+          const { id, url, headers, body, limit, op, query, radius, maxMatches, hide } = ev.data;
           try {
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1497,6 +1589,22 @@
             // The first row is the chat header; it may carry a chat-bound persona
             const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
             const messages = list.filter((m) => m && typeof m.mes === 'string');
+            // Hide configured tag blocks before anything is measured or lowercased, so a
+            // hidden phrase can never match a search or show up in a preview either.
+            if (Array.isArray(hide) && hide.length) {
+              const hiders = [];
+              for (const spec of hide) {
+                try { hiders.push(new RegExp(spec.source, spec.flags)); } catch {}
+              }
+              if (hiders.length) {
+                for (let i = 0; i < messages.length; i++) {
+                  let text = String(messages[i].mes);
+                  if (text.indexOf('<') === -1) continue;
+                  for (const re of hiders) text = text.replace(re, '');
+                  messages[i].mes = text;
+                }
+              }
+            }
             if (op === 'text') {
               // Whole chat, lowercased once, so later searches only scan plain text
               let text = '';
@@ -1588,7 +1696,16 @@
           worker.removeEventListener('message', onMessage);
         }
         worker.addEventListener('message', onMessage);
-        worker.postMessage({ id, url: absUrl, headers, body, limit, op, ...(extra || {}) });
+        worker.postMessage({
+          id,
+          url: absUrl,
+          headers,
+          body,
+          limit,
+          op,
+          hide: LM.textFilter.spec(),
+          ...(extra || {}),
+        });
       });
     }
   
@@ -1641,6 +1758,10 @@
         throw new Error(`响应不是 JSON（${res.status} · ${type}）`);
       }
       if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
+      // Same rule as the worker: hidden tag blocks never reach any view or the index
+      for (const row of rows) {
+        if (row && typeof row.mes === 'string') row.mes = LM.textFilter.strip(row.mes);
+      }
       return rows;
     }
   
@@ -1905,6 +2026,8 @@
       mergeTavernNotices: typeof savedPrefs.mergeTavernNotices === 'boolean'
         ? savedPrefs.mergeTavernNotices
         : true,
+      // Tags whose content is never shown (nor indexed): `<think>`, `details`, `.thought` …
+      hiddenTags: typeof savedPrefs.hiddenTags === 'string' ? savedPrefs.hiddenTags : '',
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -1937,6 +2060,7 @@
         rememberBrowsed: state.rememberBrowsed,
         showSwitchTiming: state.showSwitchTiming,
         mergeTavernNotices: state.mergeTavernNotices,
+        hiddenTags: state.hiddenTags,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -1953,6 +2077,9 @@
           items: v.items.slice(0, 200).map((it) => ({
             ...it,
             preview: it.preview.length > 220 ? it.preview.slice(0, 220) + '…' : it.preview,
+            // The unfiltered preview is kept so hidden-tag rules can be re-applied without
+            // refetching; cap it, or 20 entities × 200 chats would swell localStorage.
+            previewRaw: typeof it.previewRaw === 'string' ? it.previewRaw.slice(0, 240) : '',
           })),
         };
       }
@@ -2180,6 +2307,7 @@
       Object.assign(state, patch);
       if ('items' in patch) itemsVersion++;
       if ('deepResults' in patch) deepVersion++;
+      if ('hiddenTags' in patch) LM.textFilter.set(patch.hiddenTags);
       if (
         'sort' in patch ||
         'layout' in patch ||
@@ -2192,12 +2320,16 @@
         'rememberBrowsed' in patch ||
         'showSwitchTiming' in patch ||
         'mergeTavernNotices' in patch ||
+        'hiddenTags' in patch ||
         'toolbarExpanded' in patch
       ) {
         persistPrefs();
       }
       emit(reason);
     }
+  
+    // Hidden-tag rules must be live before the first chat row is normalised
+    LM.textFilter.set(state.hiddenTags);
   
     return {
       state,
@@ -3937,6 +4069,32 @@
   #st-lm-root .lm-pref-desc {
     font-size: 10.5px;
     color: var(--lm-faint);
+  }
+  
+  #st-lm-root .lm-pref-desc code {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--lm-ink) 8%, transparent);
+    font-family: var(--lm-mono);
+    font-size: 10px;
+  }
+  
+  /* A preference that needs an input: label on top, field below */
+  #st-lm-root .lm-pref-row-stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  
+  #st-lm-root .lm-hide-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  
+  #st-lm-root .lm-hide-row .lm-field {
+    flex: 1;
+    min-width: 0;
   }
   
   #st-lm-root .lm-switch {
@@ -11032,6 +11190,23 @@
       paintContextCard(fileName);
     }
   
+    // Changing which tags are hidden invalidates every derived text: previews, the snippet
+    // cache, the full-text index and any running search. Rebuilding those is instant
+    // (previews are re-derived from the raw string), so no refetch is needed.
+    function applyHiddenTags(value) {
+      const v = String(value || '').trim();
+      if (store.state.hiddenTags === v) return;
+      LM.textFilter.set(v);
+      for (const it of store.state.items) {
+        if (typeof it.previewRaw === 'string') it.preview = LM.textFilter.strip(it.previewRaw).trim();
+      }
+      LM.searchIndex.clear();
+      clearContext();
+      store.update({ hiddenTags: v, items: store.state.items.slice() }, 'list');
+      if (store.state.deepSearch && store.state.query.trim()) triggerDeepSearch(store.state.query.trim());
+    }
+    const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
+  
     function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
       const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
@@ -12165,6 +12340,16 @@
                   </div>
                   <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
                 </div>
+                <div class="lm-pref-row lm-pref-row-stack">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">隐藏指定标签内的内容</span>
+                    <span class="lm-pref-desc">填入标签名（逗号分隔），标签里的内容不会出现在列表预览、剧情速览、搜索上下文里，也不参与全文搜索。支持 <code>think</code>、<code>&lt;details&gt;</code>、<code>.thought</code> 三种写法</span>
+                  </div>
+                  <div class="lm-hide-row">
+                    <input type="text" class="lm-field lm-hide-tags" value="${escapeHtml(s.hiddenTags)}" placeholder="例如：think, details, .thought" autocomplete="off" spellcheck="false">
+                    ${s.hiddenTags ? `<button type="button" class="lm-icon-btn" data-action="clear-hide-tags" title="清空过滤规则" aria-label="清空过滤规则">${icons.render('clear')}</button>` : ''}
+                  </div>
+                </div>
               </div>
             </div>
   
@@ -12742,6 +12927,10 @@
             case 'toggle-switch-timing':
               store.update({ showSwitchTiming: !s.showSwitchTiming }, 'studio');
               break;
+            case 'clear-hide-tags':
+              applyHiddenTags('');
+              renderStudio();
+              break;
             case 'toggle-toolbar':
               store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
               break;
@@ -13277,6 +13466,8 @@
           store.update({ backupsQuery: e.target.value }, 'backups');
         } else if (e.target.classList.contains('lm-picker-input')) {
           store.update({ pickerQuery: e.target.value }, 'picker');
+        } else if (e.target.classList.contains('lm-hide-tags')) {
+          applyHiddenTagsDebounced(e.target.value);
         }
       }, { signal });
   
