@@ -1455,6 +1455,10 @@ LM.renderer = (() => {
       safeCall(renderHero, 'hero');
       safeCall(renderBackupsDrawer, 'backups');
       safeCall(renderPicker, 'picker');
+      // Closing the drawer from a backup preview must clear both surfaces in one pass —
+      // rendering only the drawer left a stale preview / drawer stuck over the panel.
+      safeCall(renderPeek, 'peek');
+      safeCall(renderBackupPeek, 'backup-peek');
       return;
     }
     if (reason === 'toolbar') {
@@ -1474,6 +1478,9 @@ LM.renderer = (() => {
     if (reason === 'studio') {
       safeCall(renderHero, 'hero');
       safeCall(renderStudio, 'studio');
+      safeCall(renderBackupsDrawer, 'backups');
+      safeCall(renderPeek, 'peek');
+      safeCall(renderBackupPeek, 'backup-peek');
       safeCall(renderPicker, 'picker');
       return;
     }
@@ -1998,7 +2005,7 @@ LM.renderer = (() => {
               pickerQuery: '',
               // A backup preview belongs to the drawer — closing the drawer closes it too
               ...(nextOpen ? {} : { peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }),
-            }, nextOpen ? 'backups' : 'peek');
+            }, 'backups');
             if (nextOpen && !s.backups.length) void loadBackups();
             break;
           }
@@ -2025,7 +2032,7 @@ LM.renderer = (() => {
             try {
               const imported = await bridge.restoreBackup(store.state.ctx, backupName);
               toast('success', `已恢复备份：${backupName}`);
-              store.update({ backupsOpen: false, peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
+              store.update({ backupsOpen: false, peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'backups');
               await refreshChats({ force: true });
               if (choice === 'extra' && Array.isArray(imported) && imported.length) {
                 if (isAway(store.state)) {

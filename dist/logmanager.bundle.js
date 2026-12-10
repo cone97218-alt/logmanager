@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.13.0+23c7a8249a
- * Built: 2026-12-10T00:59:07.195Z
+ * ST LogManager v1.13.1+ddbbd9487f
+ * Built: 2026-12-10T01:04:35.218Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.13.0",
-    BUILD_HASH: "23c7a8249a",
-    BUILD_TIME: "2026-12-10T00:59:07.195Z",
+    VERSION: "1.13.1",
+    BUILD_HASH: "ddbbd9487f",
+    BUILD_TIME: "2026-12-10T01:04:35.218Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -10854,6 +10854,10 @@
         safeCall(renderHero, 'hero');
         safeCall(renderBackupsDrawer, 'backups');
         safeCall(renderPicker, 'picker');
+        // Closing the drawer from a backup preview must clear both surfaces in one pass —
+        // rendering only the drawer left a stale preview / drawer stuck over the panel.
+        safeCall(renderPeek, 'peek');
+        safeCall(renderBackupPeek, 'backup-peek');
         return;
       }
       if (reason === 'toolbar') {
@@ -10873,6 +10877,9 @@
       if (reason === 'studio') {
         safeCall(renderHero, 'hero');
         safeCall(renderStudio, 'studio');
+        safeCall(renderBackupsDrawer, 'backups');
+        safeCall(renderPeek, 'peek');
+        safeCall(renderBackupPeek, 'backup-peek');
         safeCall(renderPicker, 'picker');
         return;
       }
@@ -11397,7 +11404,7 @@
                 pickerQuery: '',
                 // A backup preview belongs to the drawer — closing the drawer closes it too
                 ...(nextOpen ? {} : { peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }),
-              }, nextOpen ? 'backups' : 'peek');
+              }, 'backups');
               if (nextOpen && !s.backups.length) void loadBackups();
               break;
             }
@@ -11424,7 +11431,7 @@
               try {
                 const imported = await bridge.restoreBackup(store.state.ctx, backupName);
                 toast('success', `已恢复备份：${backupName}`);
-                store.update({ backupsOpen: false, peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
+                store.update({ backupsOpen: false, peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'backups');
                 await refreshChats({ force: true });
                 if (choice === 'extra' && Array.isArray(imported) && imported.length) {
                   if (isAway(store.state)) {
