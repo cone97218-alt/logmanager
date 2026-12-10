@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.15.0+07f6c557be
- * Built: 2026-12-10T02:16:05.098Z
+ * ST LogManager v1.16.0+a9b0db0924
+ * Built: 2026-12-10T03:03:07.114Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.15.0",
-    BUILD_HASH: "07f6c557be",
-    BUILD_TIME: "2026-12-10T02:16:05.098Z",
+    VERSION: "1.16.0",
+    BUILD_HASH: "a9b0db0924",
+    BUILD_TIME: "2026-12-10T03:03:07.114Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -86,6 +86,20 @@
       return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
     }
 
+    // Resolving getContext() once per chat (thousands of rows) is pure overhead: getContext
+    // rebuilds a large object every call, so grab the parser once and reuse it.
+    let stTsParser = null;
+    function getStTimestampParser() {
+      if (stTsParser) return stTsParser;
+      try {
+        const ctx = host.SillyTavern?.getContext?.();
+        if (typeof ctx?.timestampToMoment === 'function') {
+          stTsParser = (str) => ctx.timestampToMoment(str);
+        }
+      } catch {}
+      return stTsParser;
+    }
+
     function parseTimestamp(raw) {
       if (typeof raw === 'number' && Number.isFinite(raw)) {
         return raw > 1e12 ? raw : raw * 1000;
@@ -94,9 +108,9 @@
       const str = String(raw).trim();
       // Try SillyTavern's timestampToMoment if available
       try {
-        const ctx = host.SillyTavern?.getContext?.();
-        if (typeof ctx?.timestampToMoment === 'function') {
-          const m = ctx.timestampToMoment(str);
+        const parse = getStTimestampParser();
+        if (parse) {
+          const m = parse(str);
           if (m && typeof m.isValid === 'function' && m.isValid()) {
             return m.valueOf();
           }
@@ -1225,7 +1239,7 @@
       return false;
     }
   
-    async function fetchBackups(signal, scope = null) {
+    async function fetchBackups(signal) {
       const headers = await getRequestHeaders();
       const res = await host.fetch('/api/backups/chat/get', {
         method: 'POST',
@@ -1311,11 +1325,6 @@
         body: JSON.stringify({ name }),
       });
       if (!res.ok) throw new Error(`Delete backup failed (${res.status})`);
-      return true;
-    }
-  
-    async function openBackups() {
-      // Handled natively inside LogManager's in-app Backups Drawer
       return true;
     }
   
@@ -1496,7 +1505,6 @@
       exportChat,
       importChats,
       createNewChat,
-      openBackups,
       fetchBackups,
       peekBackupMessages,
       fetchChatPersona,
@@ -1528,6 +1536,17 @@
   
     // Pinned chats map: { [entityKey]: string[] }
     let pinsMap = storage.get(PINS_STORAGE_KEY, {}) || {};
+    // Bumped on every pin change so the derived caches below stay honest
+    let pinsVersion = 0;
+  
+    // Derived data (stats / buckets / visible list) is recomputed several times per render
+    // by the hero, the controls and the feed. Memoising by identity + a small signature
+    // turns those repeats into a single O(n log n) pass.
+    let statsCache = { items: null, pinsVersion: -1, value: null };
+    let bucketsCache = { items: null, value: null };
+    let visibleCache = { sig: '', value: null };
+    let itemsVersion = 0;
+    let deepVersion = 0;
   
     // User UI preferences
     const savedPrefs = storage.get(PREFS_STORAGE_KEY, {}) || {};
@@ -1564,7 +1583,6 @@
       backups: [],
       backupsLoading: false,
       backupsQuery: '',
-      backupsScopeAll: true,   // true = every backup (tavern default) | false = current character only
       pickerOpen: false,     // Cross-character switcher layer
       pickerQuery: '',
       pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
@@ -1641,6 +1659,17 @@
       storage.set(CACHE_STORAGE_KEY, obj);
     }
   
+    // Serialising up to 20 entities × 200 chats is a ~1MB synchronous localStorage write.
+    // Doing that on every delete/refresh stalls the main thread, so batch it.
+    let persistTimer = 0;
+    function schedulePersistCache() {
+      if (persistTimer) return;
+      persistTimer = LM.env.host.setTimeout(() => {
+        persistTimer = 0;
+        persistCache();
+      }, 900);
+    }
+  
     function getCached(entityKey) {
       return memCache.get(entityKey) || null;
     }
@@ -1648,7 +1677,7 @@
     function setCached(entityKey, items) {
       if (!entityKey) return;
       memCache.set(entityKey, { updatedAt: Date.now(), items });
-      persistCache();
+      schedulePersistCache();
     }
   
     function isPinned(fileName, entityKey = state.ctx?.key) {
@@ -1672,6 +1701,7 @@
       }
       pinsMap[entityKey] = list;
       storage.set(PINS_STORAGE_KEY, pinsMap);
+      pinsVersion++;
       emit('pin');
       return pinned;
     }
@@ -1685,6 +1715,7 @@
       if (idx >= 0) {
         list[idx] = newName;
         storage.set(PINS_STORAGE_KEY, pinsMap);
+        pinsVersion++;
       }
     }
   
@@ -1697,11 +1728,15 @@
       if (next.length !== list.length) {
         pinsMap[entityKey] = next;
         storage.set(PINS_STORAGE_KEY, pinsMap);
+        pinsVersion++;
       }
     }
   
     function getStats() {
       const items = state.items;
+      if (statsCache.items === items && statsCache.pinsVersion === pinsVersion) {
+        return statsCache.value;
+      }
       let totalMessages = 0;
       let totalBytes = 0;
       let pinnedCount = 0;
@@ -1712,13 +1747,15 @@
         if (isPinned(item.fileName)) pinnedCount++;
         if ((item.messageCount || 0) >= 50) longCount++;
       }
-      return {
+      const value = {
         totalChats: items.length,
         totalMessages,
         totalBytes,
         pinnedCount,
         longCount,
       };
+      statsCache = { items, pinsVersion, value };
+      return value;
     }
   
     /**
@@ -1727,6 +1764,7 @@
     function getTimelineBuckets() {
       const items = state.items;
       if (!items.length) return [];
+      if (bucketsCache.items === items) return bucketsCache.value;
   
       // Group by day key (YYYY-MM-DD)
       const dayMap = new Map();
@@ -1777,16 +1815,25 @@
       }
   
       const maxCount = Math.max(1, ...buckets.map((b) => b.count));
-      return buckets.map((b) => ({
+      const value = buckets.map((b) => ({
         ...b,
         ratio: b.count / maxCount,
       }));
+      bucketsCache = { items, value };
+      return value;
     }
   
     function getVisibleItems() {
       const source = (state.deepSearch && state.query.trim() && Array.isArray(state.deepResults))
         ? state.deepResults
         : state.items;
+  
+      // Cheap signature: the list only changes when one of these does
+      const sig = [
+        state.ctx?.key, itemsVersion, deepVersion,
+        state.query, state.filter, state.sort, state.timelineBucket || '', pinsVersion,
+      ].join('\u0001');
+      if (visibleCache.sig === sig) return visibleCache.value;
   
       const q = state.query.trim().toLowerCase();
       const fragments = q ? q.split(/\s+/).filter(Boolean) : [];
@@ -1825,11 +1872,14 @@
         }
       });
   
+      visibleCache = { sig, value: list };
       return list;
     }
   
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
+      if ('items' in patch) itemsVersion++;
+      if ('deepResults' in patch) deepVersion++;
       if (
         'sort' in patch ||
         'layout' in patch ||
@@ -9642,6 +9692,7 @@
     const FEED_PAGE = 80;
     let feedLimit = FEED_PAGE;
     let feedSig = '';
+    let heroSigCache = '';
     let feedObserver = null;
     let fetchAbort = null;
     let deepAbort = null;
@@ -9675,6 +9726,10 @@
     function ensureRoot() {
       if (rootEl && rootEl.isConnected) return rootEl;
       doc.getElementById(ROOT_ID)?.remove();
+      // A fresh root carries no markup, so every render guard must start over
+      heroSigCache = '';
+      feedSig = '';
+      feedLimit = FEED_PAGE;
   
       uiAbort?.abort();
       uiAbort = new host.AbortController();
@@ -9788,21 +9843,41 @@
       return `<div data-lm-part="timeline" aria-label="归档时间脉搏">${bars}</div>`;
     }
   
+    /** True on phones/tablets where the hover action row is hidden by CSS. */
+    function isTouchUi() {
+      try {
+        return host.innerWidth <= 720 || Boolean(host.matchMedia?.('(hover: none)')?.matches);
+      } catch {
+        return host.innerWidth <= 720;
+      }
+    }
+  
     function renderHero() {
       const heroEl = rootEl.querySelector('[data-lm-part="hero"]');
       if (!heroEl) return;
       const s = store.state;
       const ctx = s.ctx;
       const stats = store.getStats();
-      const buckets = store.getTimelineBuckets();
-      const toolbarHtml = buildToolbarHtml(s);
       const activeTheme = themeEngine.getActiveTheme();
-      const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
-        ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
-        : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
   
       rootEl.dataset.insSub = s.insSubMode || 'ins';
       syncColorModeAttr();
+  
+      // The hero carries a big avatar image; rebuilding it for a pin toggle re-decodes
+      // that image and can flash. Skip the rebuild when nothing it shows has changed.
+      const heroSig = [
+        ctx?.key, s.sessionCtx?.key, stats.totalChats, stats.totalMessages, stats.totalBytes,
+        s.timelineBucket || '', s.filter, s.insSubMode, s.insTab, s.colorMode, s.batchMode,
+        s.toolbarExpanded, activeTheme?.id, activeTheme?.timelineVariant || '',
+      ].join('|');
+      if (heroSig === heroSigCache) return;
+      heroSigCache = heroSig;
+  
+      const buckets = store.getTimelineBuckets();
+      const toolbarHtml = buildToolbarHtml(s);
+      const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
+        ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
+        : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
   
       if (typeof activeTheme?.slots?.renderHero === 'function') {
         heroEl.innerHTML = activeTheme.slots.renderHero({
@@ -9937,6 +10012,27 @@
       }
     }
   
+    /** The clear button is the only thing in the controls row that reacts to typing. */
+    function syncSearchChrome() {
+      const input = rootEl?.querySelector('.lm-search-input');
+      const box = input?.parentElement;
+      if (!box) return;
+      const existing = box.querySelector('[data-action="clear-search"]');
+      const want = Boolean(store.state.query);
+      if (want && !existing) {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lm-icon-btn';
+        btn.dataset.action = 'clear-search';
+        btn.title = '清空搜索';
+        btn.setAttribute('aria-label', '清空搜索');
+        btn.innerHTML = icons.render('clear');
+        input.after(btn);
+      } else if (!want && existing) {
+        existing.remove();
+      }
+    }
+  
     function renderCardHtml(item, idx, s) {
       // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
@@ -9971,19 +10067,24 @@
         ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
         : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
   
+      // On touch screens these seven buttons are display:none and the sheet does the job.
+      // Building them anyway meant 7 dead buttons per card — ~560 nodes for one screen.
+      const touchUi = isTouchUi();
       const desktopActions = isEditing
         ? `
           <button type="button" class="lm-icon-btn is-active" data-action="rename-save" title="保存 (Enter)">${icons.render('check')}</button>
           <button type="button" class="lm-icon-btn" data-action="rename-cancel" title="取消 (Esc)">${icons.render('close')}</button>
         `
-        : isConfirmDel
-          ? `
+        : touchUi
+          ? ''
+          : isConfirmDel
+            ? `
             <span class="lm-confirm-pill">
               <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="delete-confirm" data-file="${escapeHtml(item.fileName)}" title="确认删除">${icons.render('check')}</button>
               <button type="button" class="lm-icon-btn" data-action="delete-cancel" title="取消">${icons.render('close')}</button>
             </span>
           `
-          : `
+            : `
             <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
             <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
             <button type="button" class="lm-icon-btn ${customCover ? 'is-active' : ''}" data-action="set-cover-file" data-file="${escapeHtml(item.fileName)}" title="设置此档专属封面图">${icons.render('cover')}</button>
@@ -11161,7 +11262,14 @@
         safeCall(renderSwitchOverlay, 'switch');
         return;
       }
-      if (reason === 'deep' || reason === 'search') {
+      if (reason === 'search') {
+        // Typing must never rebuild the input element: on mobile that breaks IME
+        // composition and costs a full controls re-render per keystroke.
+        safeCall(renderFeed, 'feed');
+        safeCall(syncSearchChrome, 'search');
+        return;
+      }
+      if (reason === 'deep') {
         safeCall(renderFeed, 'feed');
         safeCall(renderControls, 'controls');
         return;

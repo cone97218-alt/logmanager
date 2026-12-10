@@ -59,6 +59,7 @@ LM.renderer = (() => {
   const FEED_PAGE = 80;
   let feedLimit = FEED_PAGE;
   let feedSig = '';
+  let heroSigCache = '';
   let feedObserver = null;
   let fetchAbort = null;
   let deepAbort = null;
@@ -92,6 +93,10 @@ LM.renderer = (() => {
   function ensureRoot() {
     if (rootEl && rootEl.isConnected) return rootEl;
     doc.getElementById(ROOT_ID)?.remove();
+    // A fresh root carries no markup, so every render guard must start over
+    heroSigCache = '';
+    feedSig = '';
+    feedLimit = FEED_PAGE;
 
     uiAbort?.abort();
     uiAbort = new host.AbortController();
@@ -205,21 +210,41 @@ LM.renderer = (() => {
     return `<div data-lm-part="timeline" aria-label="归档时间脉搏">${bars}</div>`;
   }
 
+  /** True on phones/tablets where the hover action row is hidden by CSS. */
+  function isTouchUi() {
+    try {
+      return host.innerWidth <= 720 || Boolean(host.matchMedia?.('(hover: none)')?.matches);
+    } catch {
+      return host.innerWidth <= 720;
+    }
+  }
+
   function renderHero() {
     const heroEl = rootEl.querySelector('[data-lm-part="hero"]');
     if (!heroEl) return;
     const s = store.state;
     const ctx = s.ctx;
     const stats = store.getStats();
-    const buckets = store.getTimelineBuckets();
-    const toolbarHtml = buildToolbarHtml(s);
     const activeTheme = themeEngine.getActiveTheme();
-    const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
-      ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
-      : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
     rootEl.dataset.insSub = s.insSubMode || 'ins';
     syncColorModeAttr();
+
+    // The hero carries a big avatar image; rebuilding it for a pin toggle re-decodes
+    // that image and can flash. Skip the rebuild when nothing it shows has changed.
+    const heroSig = [
+      ctx?.key, s.sessionCtx?.key, stats.totalChats, stats.totalMessages, stats.totalBytes,
+      s.timelineBucket || '', s.filter, s.insSubMode, s.insTab, s.colorMode, s.batchMode,
+      s.toolbarExpanded, activeTheme?.id, activeTheme?.timelineVariant || '',
+    ].join('|');
+    if (heroSig === heroSigCache) return;
+    heroSigCache = heroSig;
+
+    const buckets = store.getTimelineBuckets();
+    const toolbarHtml = buildToolbarHtml(s);
+    const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
+      ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
+      : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
 
     if (typeof activeTheme?.slots?.renderHero === 'function') {
       heroEl.innerHTML = activeTheme.slots.renderHero({
@@ -354,6 +379,27 @@ LM.renderer = (() => {
     }
   }
 
+  /** The clear button is the only thing in the controls row that reacts to typing. */
+  function syncSearchChrome() {
+    const input = rootEl?.querySelector('.lm-search-input');
+    const box = input?.parentElement;
+    if (!box) return;
+    const existing = box.querySelector('[data-action="clear-search"]');
+    const want = Boolean(store.state.query);
+    if (want && !existing) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lm-icon-btn';
+      btn.dataset.action = 'clear-search';
+      btn.title = '清空搜索';
+      btn.setAttribute('aria-label', '清空搜索');
+      btn.innerHTML = icons.render('clear');
+      input.after(btn);
+    } else if (!want && existing) {
+      existing.remove();
+    }
+  }
+
   function renderCardHtml(item, idx, s) {
     // "Current chat" only means something for the entity you are actually chatting in
     const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
@@ -388,19 +434,24 @@ LM.renderer = (() => {
       ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
       : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
 
+    // On touch screens these seven buttons are display:none and the sheet does the job.
+    // Building them anyway meant 7 dead buttons per card — ~560 nodes for one screen.
+    const touchUi = isTouchUi();
     const desktopActions = isEditing
       ? `
         <button type="button" class="lm-icon-btn is-active" data-action="rename-save" title="保存 (Enter)">${icons.render('check')}</button>
         <button type="button" class="lm-icon-btn" data-action="rename-cancel" title="取消 (Esc)">${icons.render('close')}</button>
       `
-      : isConfirmDel
-        ? `
+      : touchUi
+        ? ''
+        : isConfirmDel
+          ? `
           <span class="lm-confirm-pill">
             <button type="button" class="lm-icon-btn lm-confirm-yes" data-action="delete-confirm" data-file="${escapeHtml(item.fileName)}" title="确认删除">${icons.render('check')}</button>
             <button type="button" class="lm-icon-btn" data-action="delete-cancel" title="取消">${icons.render('close')}</button>
           </span>
         `
-        : `
+          : `
           <button type="button" class="lm-icon-btn ${isPeeking ? 'is-active' : ''}" data-action="peek" data-file="${escapeHtml(item.fileName)}" title="剧情速览">${icons.render('peek')}</button>
           <button type="button" class="lm-icon-btn ${isPinned ? 'is-active is-pinned-active' : ''}" data-action="pin" data-file="${escapeHtml(item.fileName)}" title="${isPinned ? '取消置顶' : '置顶存档'}">${icons.render('pin')}</button>
           <button type="button" class="lm-icon-btn ${customCover ? 'is-active' : ''}" data-action="set-cover-file" data-file="${escapeHtml(item.fileName)}" title="设置此档专属封面图">${icons.render('cover')}</button>
@@ -1578,7 +1629,14 @@ LM.renderer = (() => {
       safeCall(renderSwitchOverlay, 'switch');
       return;
     }
-    if (reason === 'deep' || reason === 'search') {
+    if (reason === 'search') {
+      // Typing must never rebuild the input element: on mobile that breaks IME
+      // composition and costs a full controls re-render per keystroke.
+      safeCall(renderFeed, 'feed');
+      safeCall(syncSearchChrome, 'search');
+      return;
+    }
+    if (reason === 'deep') {
       safeCall(renderFeed, 'feed');
       safeCall(renderControls, 'controls');
       return;

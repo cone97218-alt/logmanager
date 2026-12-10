@@ -17,6 +17,17 @@ LM.store = (() => {
 
   // Pinned chats map: { [entityKey]: string[] }
   let pinsMap = storage.get(PINS_STORAGE_KEY, {}) || {};
+  // Bumped on every pin change so the derived caches below stay honest
+  let pinsVersion = 0;
+
+  // Derived data (stats / buckets / visible list) is recomputed several times per render
+  // by the hero, the controls and the feed. Memoising by identity + a small signature
+  // turns those repeats into a single O(n log n) pass.
+  let statsCache = { items: null, pinsVersion: -1, value: null };
+  let bucketsCache = { items: null, value: null };
+  let visibleCache = { sig: '', value: null };
+  let itemsVersion = 0;
+  let deepVersion = 0;
 
   // User UI preferences
   const savedPrefs = storage.get(PREFS_STORAGE_KEY, {}) || {};
@@ -53,7 +64,6 @@ LM.store = (() => {
     backups: [],
     backupsLoading: false,
     backupsQuery: '',
-    backupsScopeAll: true,   // true = every backup (tavern default) | false = current character only
     pickerOpen: false,     // Cross-character switcher layer
     pickerQuery: '',
     pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
@@ -130,6 +140,17 @@ LM.store = (() => {
     storage.set(CACHE_STORAGE_KEY, obj);
   }
 
+  // Serialising up to 20 entities × 200 chats is a ~1MB synchronous localStorage write.
+  // Doing that on every delete/refresh stalls the main thread, so batch it.
+  let persistTimer = 0;
+  function schedulePersistCache() {
+    if (persistTimer) return;
+    persistTimer = LM.env.host.setTimeout(() => {
+      persistTimer = 0;
+      persistCache();
+    }, 900);
+  }
+
   function getCached(entityKey) {
     return memCache.get(entityKey) || null;
   }
@@ -137,7 +158,7 @@ LM.store = (() => {
   function setCached(entityKey, items) {
     if (!entityKey) return;
     memCache.set(entityKey, { updatedAt: Date.now(), items });
-    persistCache();
+    schedulePersistCache();
   }
 
   function isPinned(fileName, entityKey = state.ctx?.key) {
@@ -161,6 +182,7 @@ LM.store = (() => {
     }
     pinsMap[entityKey] = list;
     storage.set(PINS_STORAGE_KEY, pinsMap);
+    pinsVersion++;
     emit('pin');
     return pinned;
   }
@@ -174,6 +196,7 @@ LM.store = (() => {
     if (idx >= 0) {
       list[idx] = newName;
       storage.set(PINS_STORAGE_KEY, pinsMap);
+      pinsVersion++;
     }
   }
 
@@ -186,11 +209,15 @@ LM.store = (() => {
     if (next.length !== list.length) {
       pinsMap[entityKey] = next;
       storage.set(PINS_STORAGE_KEY, pinsMap);
+      pinsVersion++;
     }
   }
 
   function getStats() {
     const items = state.items;
+    if (statsCache.items === items && statsCache.pinsVersion === pinsVersion) {
+      return statsCache.value;
+    }
     let totalMessages = 0;
     let totalBytes = 0;
     let pinnedCount = 0;
@@ -201,13 +228,15 @@ LM.store = (() => {
       if (isPinned(item.fileName)) pinnedCount++;
       if ((item.messageCount || 0) >= 50) longCount++;
     }
-    return {
+    const value = {
       totalChats: items.length,
       totalMessages,
       totalBytes,
       pinnedCount,
       longCount,
     };
+    statsCache = { items, pinsVersion, value };
+    return value;
   }
 
   /**
@@ -216,6 +245,7 @@ LM.store = (() => {
   function getTimelineBuckets() {
     const items = state.items;
     if (!items.length) return [];
+    if (bucketsCache.items === items) return bucketsCache.value;
 
     // Group by day key (YYYY-MM-DD)
     const dayMap = new Map();
@@ -266,16 +296,25 @@ LM.store = (() => {
     }
 
     const maxCount = Math.max(1, ...buckets.map((b) => b.count));
-    return buckets.map((b) => ({
+    const value = buckets.map((b) => ({
       ...b,
       ratio: b.count / maxCount,
     }));
+    bucketsCache = { items, value };
+    return value;
   }
 
   function getVisibleItems() {
     const source = (state.deepSearch && state.query.trim() && Array.isArray(state.deepResults))
       ? state.deepResults
       : state.items;
+
+    // Cheap signature: the list only changes when one of these does
+    const sig = [
+      state.ctx?.key, itemsVersion, deepVersion,
+      state.query, state.filter, state.sort, state.timelineBucket || '', pinsVersion,
+    ].join('\u0001');
+    if (visibleCache.sig === sig) return visibleCache.value;
 
     const q = state.query.trim().toLowerCase();
     const fragments = q ? q.split(/\s+/).filter(Boolean) : [];
@@ -314,11 +353,14 @@ LM.store = (() => {
       }
     });
 
+    visibleCache = { sig, value: list };
     return list;
   }
 
   function update(patch, reason = 'update') {
     Object.assign(state, patch);
+    if ('items' in patch) itemsVersion++;
+    if ('deepResults' in patch) deepVersion++;
     if (
       'sort' in patch ||
       'layout' in patch ||

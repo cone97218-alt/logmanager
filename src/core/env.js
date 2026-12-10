@@ -69,6 +69,20 @@ LM.env = (() => {
     return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
+  // Resolving getContext() once per chat (thousands of rows) is pure overhead: getContext
+  // rebuilds a large object every call, so grab the parser once and reuse it.
+  let stTsParser = null;
+  function getStTimestampParser() {
+    if (stTsParser) return stTsParser;
+    try {
+      const ctx = host.SillyTavern?.getContext?.();
+      if (typeof ctx?.timestampToMoment === 'function') {
+        stTsParser = (str) => ctx.timestampToMoment(str);
+      }
+    } catch {}
+    return stTsParser;
+  }
+
   function parseTimestamp(raw) {
     if (typeof raw === 'number' && Number.isFinite(raw)) {
       return raw > 1e12 ? raw : raw * 1000;
@@ -77,9 +91,9 @@ LM.env = (() => {
     const str = String(raw).trim();
     // Try SillyTavern's timestampToMoment if available
     try {
-      const ctx = host.SillyTavern?.getContext?.();
-      if (typeof ctx?.timestampToMoment === 'function') {
-        const m = ctx.timestampToMoment(str);
+      const parse = getStTimestampParser();
+      if (parse) {
+        const m = parse(str);
         if (m && typeof m.isValid === 'function' && m.isValid()) {
           return m.valueOf();
         }

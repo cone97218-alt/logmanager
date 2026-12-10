@@ -729,7 +729,7 @@ LM.bridge = (() => {
     return false;
   }
 
-  async function fetchBackups(signal, scope = null) {
+  async function fetchBackups(signal) {
     const headers = await getRequestHeaders();
     const res = await host.fetch('/api/backups/chat/get', {
       method: 'POST',
@@ -815,11 +815,6 @@ LM.bridge = (() => {
       body: JSON.stringify({ name }),
     });
     if (!res.ok) throw new Error(`Delete backup failed (${res.status})`);
-    return true;
-  }
-
-  async function openBackups() {
-    // Handled natively inside LogManager's in-app Backups Drawer
     return true;
   }
 
@@ -1000,7 +995,6 @@ LM.bridge = (() => {
     exportChat,
     importChats,
     createNewChat,
-    openBackups,
     fetchBackups,
     peekBackupMessages,
     fetchChatPersona,
