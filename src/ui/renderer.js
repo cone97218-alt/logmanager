@@ -119,6 +119,7 @@ LM.renderer = (() => {
         <div data-lm-part="batch-slot"></div>
         <div data-lm-part="sheet-slot"></div>
         <div data-lm-part="backups-slot"></div>
+        <div data-lm-part="bpeek-slot"></div>
         <div data-lm-part="studio-slot"></div>
         <div data-lm-part="confirm-slot"></div>
         <div data-lm-part="picker-slot"></div>
@@ -718,26 +719,38 @@ LM.renderer = (() => {
     const search = aside.querySelector('.lm-backup-search');
     if (search && doc.activeElement !== search) search.value = s.backupsQuery;
   }
+  function peekMsgHtml(m) {
+    const ts = LM.env.parseTimestamp(m.sendDate);
+    const dateLabel = ts ? formatCompactDate(ts) : (m.sendDate || '');
+    // Defensive: one 200KB message must never bloat the DOM
+    const text = m.mes.length > 2000 ? `${m.mes.slice(0, 2000)}…` : m.mes;
+    return `
+      <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
+        <div class="lm-peek-msg-head">
+          <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
+          <span class="lm-peek-msg-date">${escapeHtml(dateLabel)}</span>
+        </div>
+        <div class="lm-peek-msg-text">${escapeHtml(text)}</div>
+      </div>
+    `;
+  }
+
   function renderPeek() {
     const slot = rootEl.querySelector('[data-lm-part="peek-slot"]');
     if (!slot) return;
     const s = store.state;
     const isMobile = host.innerWidth <= 720;
-    const shouldShow = Boolean(s.peekFile) || (s.layout === 'split' && !isMobile);
+    // A backup preview owns a full-cover sheet of its own, so the inline peek must step aside
+    const shouldShow = !(s.peekIsBackup && s.peekFile)
+      && (Boolean(s.peekFile) || (s.layout === 'split' && !isMobile));
 
     if (!shouldShow) {
       slot.classList.remove('is-visible');
-      slot.classList.remove('is-backup-peek');
       slot.innerHTML = '';
-      const hiddenDrawer = rootEl.querySelector('[data-lm-part="backups"].is-peeked');
-      if (hiddenDrawer) hiddenDrawer.classList.remove('is-peeked');
       return;
     }
 
     slot.classList.add('is-visible');
-    slot.classList.toggle('is-backup-peek', Boolean(s.peekIsBackup));
-    const drawerEl = rootEl.querySelector('[data-lm-part="backups"]');
-    if (drawerEl) drawerEl.classList.toggle('is-peeked', Boolean(s.peekIsBackup && s.peekFile));
 
     // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
     let aside = slot.querySelector('[data-lm-part="peek"]');
@@ -784,9 +797,7 @@ LM.renderer = (() => {
       : (s.peekData ? `末尾 ${s.peekData.messages?.length || 0} / 共 ${s.peekData.total || 0} 条消息` : ''))
       + (away ? ' · 预览，未切换' : '');
 
-    const primaryAction = s.peekIsBackup
-      ? `<button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="恢复此备份">${icons.render('restore')}</button>`
-      : `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${away ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(away ? 'switchChar' : 'openArrow')}</button>`;
+    const primaryAction = `<button type="button" class="lm-icon-btn is-active" data-action="open-peeked" data-file="${escapeHtml(s.peekFile)}" title="${away ? '切换到该角色并加载此对话' : '加载此对话'}">${icons.render(away ? 'switchChar' : 'openArrow')}</button>`;
 
     actionsEl.innerHTML = `${primaryAction}<button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭速览">${icons.render('close')}</button>`;
 
@@ -798,24 +809,81 @@ LM.renderer = (() => {
            </div>`
         : ''}<div class="lm-skeleton"></div>`
       : (s.peekData?.messages?.length
-        ? s.peekData.messages.map((m) => {
-          const ts = LM.env.parseTimestamp(m.sendDate);
-          const dateLabel = ts ? formatCompactDate(ts) : (m.sendDate || '');
-          // Defensive: one 200KB message must never bloat the DOM
-          const text = m.mes.length > 2000 ? `${m.mes.slice(0, 2000)}…` : m.mes;
-          return `
-            <div class="lm-peek-msg ${m.isUser ? 'is-user' : ''}">
-              <div class="lm-peek-msg-head">
-                <span class="lm-peek-msg-name">${escapeHtml(m.name)}</span>
-                <span class="lm-peek-msg-date">${escapeHtml(dateLabel)}</span>
-              </div>
-              <div class="lm-peek-msg-text">${escapeHtml(text)}</div>
-            </div>
-          `;
-        }).join('')
+        ? s.peekData.messages.map(peekMsgHtml).join('')
         : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该存档暂无消息正文</span></div>`);
 
     bodyEl.innerHTML = bodyHtml;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Backup preview: its own opaque full-cover sheet (header = the backup's
+  // facts, body = the last messages). Never shares the translucent peek pane,
+  // which is why it used to read as frosted glass over the drawer.
+  // ═══════════════════════════════════════════════════════════════════════
+  function renderBackupPeek() {
+    const slot = rootEl?.querySelector('[data-lm-part="bpeek-slot"]');
+    if (!slot) return;
+    const s = store.state;
+    const active = Boolean(s.peekIsBackup && s.peekFile);
+    if (!active) {
+      if (slot.classList.contains('is-open')) {
+        slot.classList.remove('is-open');
+        slot.innerHTML = '';
+      }
+      return;
+    }
+
+    const meta = (s.backups || []).find((b) => b.fileName === s.peekFile) || null;
+    const bits = [];
+    if (meta?.timestamp) bits.push(formatCompactDate(meta.timestamp));
+    if (meta?.fileSizeStr) bits.push(meta.fileSizeStr);
+    if (meta?.messageCount) bits.push(`${meta.messageCount} 条消息`);
+    const subText = s.peekLoading
+      ? '正在读取备份正文…'
+      : (bits.length ? bits.join(' · ') : `${s.peekData?.messages?.length || 0} 条消息`);
+
+    let sheet = slot.querySelector('.lm-bpeek');
+    if (!sheet) {
+      slot.innerHTML = `
+        <section class="lm-bpeek" role="dialog" aria-label="备份预览">
+          <header class="lm-bpeek-head">
+            <div class="lm-bpeek-head-main">
+              <div class="lm-bpeek-eyebrow">备份预览</div>
+              <div class="lm-bpeek-title"></div>
+              <div class="lm-bpeek-sub"></div>
+            </div>
+            <div class="lm-bpeek-actions"></div>
+          </header>
+          <div class="lm-peek-body lm-bpeek-body"></div>
+        </section>
+      `;
+      sheet = slot.querySelector('.lm-bpeek');
+      slot.classList.add('is-open');
+    } else if (!slot.classList.contains('is-open')) {
+      slot.classList.add('is-open');
+    }
+
+    const titleEl = sheet.querySelector('.lm-bpeek-title');
+    if (titleEl) {
+      titleEl.textContent = s.peekFile;
+      titleEl.title = s.peekFile;
+    }
+    const subEl = sheet.querySelector('.lm-bpeek-sub');
+    if (subEl) subEl.textContent = subText;
+
+    const actionsEl = sheet.querySelector('.lm-bpeek-actions');
+    actionsEl.innerHTML = `
+      <button type="button" class="lm-icon-btn" data-action="backup-download" data-backup="${escapeHtml(s.peekFile)}" title="下载 JSONL 备份">${icons.render('exportJsonl')}</button>
+      <button type="button" class="lm-icon-btn is-active" data-action="backup-restore" data-backup="${escapeHtml(s.peekFile)}" title="还原为一份新存档">${icons.render('restore')}</button>
+      <button type="button" class="lm-icon-btn" data-action="close-peek" title="关闭预览">${icons.render('close')}</button>
+    `;
+
+    const bodyEl = sheet.querySelector('.lm-bpeek-body');
+    bodyEl.innerHTML = s.peekLoading
+      ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
+      : (s.peekData?.messages?.length
+        ? s.peekData.messages.map(peekMsgHtml).join('')
+        : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该备份里没有可预览的消息正文</span></div>`);
   }
 
   function pickerRowHtml(entity, idx, s) {
@@ -1360,6 +1428,7 @@ LM.renderer = (() => {
       safeCall(renderControls, 'controls');
       safeCall(renderFeed, 'feed');
       safeCall(renderPeek, 'peek');
+      safeCall(renderBackupPeek, 'backup-peek');
       safeCall(renderChrome, 'chrome');
       safeCall(renderBatchDock, 'batch');
       safeCall(renderPicker, 'picker');
@@ -1374,6 +1443,7 @@ LM.renderer = (() => {
     }
     if (reason === 'peek') {
       safeCall(renderPeek, 'peek');
+      safeCall(renderBackupPeek, 'backup-peek');
       safeCall(renderFeed, 'feed');
       return;
     }
@@ -1415,6 +1485,7 @@ LM.renderer = (() => {
     safeCall(renderBatchDock, 'batch');
     safeCall(renderActionSheet, 'sheet');
     safeCall(renderBackupsDrawer, 'backups');
+    safeCall(renderBackupPeek, 'backup-peek');
     safeCall(renderStudio, 'studio');
     safeCall(renderPicker, 'picker');
     safeCall(renderSessionBanner, 'banner');
@@ -1635,25 +1706,37 @@ LM.renderer = (() => {
   }
 
   async function executeBatchDelete() {
-    const ctx = store.state.ctx;
+    const rawCtx = store.state.ctx;
+    if (!rawCtx?.valid) return;
     const rawFiles = [...store.state.selectedFiles];
     if (!rawFiles.length) return;
 
-    // Automatically exclude currently active chat to prevent ST active-chat reload bugs
-    const skippedCurrent = Boolean(ctx.currentChat && rawFiles.includes(ctx.currentChat));
-    const files = rawFiles.filter((f) => f !== ctx.currentChat);
-    if (!files.length) {
-      toast('info', '已自动回避当前正在进行的聊天，未执行删除');
-      return;
-    }
+    // The stored ctx can be one render behind; the live tavern is the truth for the active chat id
+    const live = bridge.getActiveContext();
+    const sameEntity = live.valid && live.key === rawCtx.key;
+    const ctx = sameEntity ? live : rawCtx;
+    if (sameEntity) store.update({ ctx, sessionCtx: live }, 'batch');
 
-    const ok = await openConfirmDialog({
+    const currentFile = rawFiles.includes(ctx.currentChat) ? ctx.currentChat : '';
+    const choice = await openConfirmDialog({
       title: '批量删除存档',
-      message: `确定永久删除已选中的 ${files.length} 个聊天记录吗？此操作不可撤销。${skippedCurrent ? '（已自动回避当前正在进行的聊天）' : ''}`,
-      confirmLabel: '确认删除',
+      message: `确定永久删除已选中的 ${rawFiles.length} 个聊天记录吗？此操作不可撤销。`,
+      warn: currentFile
+        ? `其中「${currentFile}」是你正在进行的聊天。删除它之后，酒馆会自动切到最新的其他存档；一个都不剩时会开一个空对话。`
+        : '',
+      confirmLabel: currentFile ? `全部删除（${rawFiles.length}）` : `删除 ${rawFiles.length} 个`,
+      extraLabel: currentFile ? '保留当前这个' : '',
       danger: true,
     });
-    if (!ok) return;
+    if (!choice) return;
+
+    const files = (choice === 'extra' && currentFile)
+      ? rawFiles.filter((f) => f !== currentFile)
+      : rawFiles;
+    if (!files.length) {
+      store.update({ batchMode: false, selectedFiles: new Set() }, 'batch');
+      return;
+    }
 
     let res = { succeeded: [], failed: [] };
     try {
@@ -1671,11 +1754,11 @@ LM.renderer = (() => {
     }
 
     const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
-    const liveCtx = bridge.getActiveContext();
+    const liveAfter = bridge.getActiveContext();
     store.setCached(ctx.key, nextItems);
     store.update({
-      ctx,
-      ...(liveCtx.valid ? { sessionCtx: liveCtx } : {}),
+      ctx: sameEntity && liveAfter.valid ? liveAfter : ctx,
+      ...(liveAfter.valid ? { sessionCtx: liveAfter } : {}),
       items: nextItems,
       selectedFiles: new Set(),
       batchMode: false,
@@ -1686,7 +1769,10 @@ LM.renderer = (() => {
       console.warn('[LogManager:batchDelete] partial failures:', res.failed);
       toast('warning', `已删除 ${res.succeeded.length} 个，${res.failed.length} 个删除失败`);
     } else {
-      toast('success', `已批量删除 ${res.succeeded.length} 个聊天记录`);
+      const kept = rawFiles.length - files.length;
+      toast('success', kept > 0
+        ? `已删除 ${res.succeeded.length} 个，保留了当前聊天`
+        : `已删除 ${res.succeeded.length} 个聊天记录`);
     }
   }
 
@@ -1904,7 +1990,15 @@ LM.renderer = (() => {
           case 'toggle-backups': {
             const nextOpen = !s.backupsOpen;
             pendingBackupDelete = null;
-            store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null, pickerOpen: false, pickerQuery: '' }, 'backups');
+            store.update({
+              backupsOpen: nextOpen,
+              studioOpen: false,
+              actionSheetFile: null,
+              pickerOpen: false,
+              pickerQuery: '',
+              // A backup preview belongs to the drawer — closing the drawer closes it too
+              ...(nextOpen ? {} : { peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }),
+            }, nextOpen ? 'backups' : 'peek');
             if (nextOpen && !s.backups.length) void loadBackups();
             break;
           }
@@ -1931,7 +2025,7 @@ LM.renderer = (() => {
             try {
               const imported = await bridge.restoreBackup(store.state.ctx, backupName);
               toast('success', `已恢复备份：${backupName}`);
-              store.update({ backupsOpen: false }, 'backups');
+              store.update({ backupsOpen: false, peekFile: null, peekData: null, peekLoading: false, peekIsBackup: false }, 'peek');
               await refreshChats({ force: true });
               if (choice === 'extra' && Array.isArray(imported) && imported.length) {
                 if (isAway(store.state)) {
@@ -2176,7 +2270,8 @@ LM.renderer = (() => {
             void executeDelete(file);
             break;
           case 'batch-select-all': {
-            const selectable = store.getVisibleItems().filter((it) => it.fileName !== s.ctx.currentChat);
+            // Include the active chat: excluding it silently made "全选 + 删除" leave one chat behind
+            const selectable = store.getVisibleItems();
             const allSelected = selectable.length > 0 && selectable.every((it) => s.selectedFiles.has(it.fileName));
             const nextSet = allSelected ? new Set() : new Set(selectable.map((it) => it.fileName));
             store.update({ selectedFiles: nextSet }, 'batch');
@@ -2579,6 +2674,10 @@ LM.renderer = (() => {
       switching: null,
       batchMode: false,
       selectedFiles: new Set(),
+      peekFile: null,
+      peekData: null,
+      peekLoading: false,
+      peekIsBackup: false,
     }, 'close');
   }
 

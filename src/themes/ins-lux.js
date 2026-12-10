@@ -20,9 +20,9 @@ LM.themes.insLux = {
   --lm-faint: rgba(244, 244, 246, 0.36);
   --lm-bg: #111114;
   --lm-glass: rgba(24, 24, 28, 0.9);
-  --lm-drawer-bg: rgba(17, 17, 20, 0.98);
+  --lm-drawer-bg: #111114;
   --lm-card: rgba(25, 25, 30, 0.94);
-  --lm-card-solid: rgba(17, 17, 20, 0.97);
+  --lm-card-solid: #111114;
   --lm-card-hover: rgba(34, 34, 40, 0.98);
   --lm-recessed: rgba(255, 255, 255, 0.055);
   --lm-pill: rgba(255, 255, 255, 0.08);
@@ -39,9 +39,9 @@ LM.themes.insLux = {
   --lm-faint: rgba(24, 24, 27, 0.38);
   --lm-bg: #f8f7f5;
   --lm-glass: rgba(255, 255, 255, 0.9);
-  --lm-drawer-bg: rgba(250, 249, 247, 0.98);
+  --lm-drawer-bg: #faf9f7;
   --lm-card: rgba(255, 255, 255, 0.94);
-  --lm-card-solid: rgba(248, 247, 245, 0.97);
+  --lm-card-solid: #f8f7f5;
   --lm-card-hover: #ffffff;
   --lm-recessed: rgba(24, 24, 27, 0.045);
   --lm-pill: rgba(24, 24, 27, 0.06);

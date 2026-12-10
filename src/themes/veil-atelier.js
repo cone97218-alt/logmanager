@@ -14,9 +14,9 @@ LM.themes.veilAtelier = {
   --lm-faint: rgba(241, 240, 238, 0.36);
   --lm-bg: #141417;
   --lm-glass: rgba(26, 26, 30, 0.9);
-  --lm-drawer-bg: rgba(20, 20, 24, 0.98);
+  --lm-drawer-bg: #141418;
   --lm-card: rgba(28, 28, 33, 0.92);
-  --lm-card-solid: rgba(20, 20, 24, 0.97);
+  --lm-card-solid: #141418;
   --lm-card-hover: rgba(38, 38, 45, 0.96);
   --lm-recessed: rgba(255, 255, 255, 0.05);
   --lm-pill: rgba(255, 255, 255, 0.08);
@@ -33,9 +33,9 @@ LM.themes.veilAtelier = {
   --lm-faint: rgba(26, 25, 24, 0.38);
   --lm-bg: #f6f4f0;
   --lm-glass: rgba(255, 255, 255, 0.88);
-  --lm-drawer-bg: rgba(248, 246, 242, 0.98);
+  --lm-drawer-bg: #f8f6f2;
   --lm-card: rgba(255, 255, 255, 0.9);
-  --lm-card-solid: rgba(246, 244, 240, 0.97);
+  --lm-card-solid: #f6f4f0;
   --lm-card-hover: rgba(255, 255, 255, 0.98);
   --lm-recessed: rgba(26, 25, 24, 0.045);
   --lm-pill: rgba(26, 25, 24, 0.06);

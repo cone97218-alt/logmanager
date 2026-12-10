@@ -55,8 +55,10 @@ LM.baseStyles = (() => {
 
 @supports (color: rgb(from #000 r g b / 1)) {
   #st-lm-root {
-    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 0.99);
-    --lm-card-solid: rgb(from var(--lm-bg) r g b / 0.97);
+    /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
+       every drawer and preview, which reads as cheap frosted plastic on a phone. */
+    --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 1);
+    --lm-card-solid: rgb(from var(--lm-bg) r g b / 1);
     --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
     --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.96) 84%, var(--lm-ink) 6%);
   }
@@ -2310,14 +2312,6 @@ LM.baseStyles = (() => {
   }
 }
 
-/* A backup preview is opaque (no frosted glass) and keeps the normal sheet layout */
-#st-lm-root [data-lm-part="peek-slot"].is-backup-peek [data-lm-part="peek"] {
-  background: var(--lm-card-solid);
-  background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 /* Prominent warning block inside a confirm dialog */
 #st-lm-root .lm-confirm-warn {
   margin-top: 2px;
@@ -2330,9 +2324,88 @@ LM.baseStyles = (() => {
   line-height: 1.55;
 }
 
-/* A backup preview keeps the normal sheet layout and simply hides the drawer behind it */
-#st-lm-root [data-lm-part="backups"].is-peeked {
-  visibility: hidden;
+/* ── Backup preview ──────────────────────────────────────────────────────
+   A backup gets its own opaque, full-cover sheet: the backup's facts on top,
+   its last messages below. It never borrows the translucent inline peek, so
+   nothing from the drawer or the list can bleed through it. */
+#st-lm-root [data-lm-part="bpeek-slot"] {
+  display: none;
+}
+
+#st-lm-root [data-lm-part="bpeek-slot"].is-open {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--lm-card-solid);
+  animation: lmFadeIn 0.14s ease;
+}
+
+#st-lm-root .lm-bpeek {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--lm-card-solid);
+}
+
+#st-lm-root .lm-bpeek-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 13px;
+  border-bottom: 1px solid var(--lm-line);
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-bpeek-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+#st-lm-root .lm-bpeek-eyebrow {
+  font-family: var(--lm-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lm-faint);
+}
+
+#st-lm-root .lm-bpeek-title {
+  font-family: var(--lm-serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--lm-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+#st-lm-root .lm-bpeek-sub {
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  color: var(--lm-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root .lm-bpeek-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-bpeek .lm-peek-body {
+  padding-top: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2341,14 +2414,6 @@ LM.baseStyles = (() => {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Normal previews stay under the drawers; a backup preview must float above them */
-#st-lm-root [data-lm-part="peek-slot"].is-visible {
-  z-index: 25;
-}
-#st-lm-root [data-lm-part="peek-slot"].is-visible.is-backup-peek {
-  z-index: 31 !important;
 }
 `;
   return { CSS };

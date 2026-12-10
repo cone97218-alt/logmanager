@@ -346,8 +346,19 @@ LM.bridge = (() => {
       .sort((a, b) => b.timestamp - a.timestamp);
   }
 
+  /**
+   * SillyTavern stores an active chat id WITHOUT the .jsonl suffix, and every chat
+   * endpoint appends ".jsonl" itself. Passing an imported name straight through would
+   * set characters[chid].chat to "x.jsonl" and then ask the server for "x.jsonl.jsonl",
+   * which silently loads an empty chat and leaves the tavern on a non-existent chat id.
+   */
+  function normalizeChatId(name) {
+    return String(name || '').trim().replace(/\.jsonl$/i, '');
+  }
+
   async function openChat(activeCtx, fileName) {
     if (!activeCtx?.valid || !fileName) return;
+    fileName = normalizeChatId(fileName);
     const ctx = getContext();
     const [app, groupChats] = await getModules();
     if (activeCtx.isGroup) {
@@ -477,8 +488,14 @@ LM.bridge = (() => {
     if (!unique.length) return { succeeded: [], failed: [] };
 
     const headers = await getRequestHeaders();
-    const nonCurrent = unique.filter((f) => f !== activeCtx.currentChat);
-    const hasCurrent = unique.includes(activeCtx.currentChat);
+    // The caller may pass a stale ctx (it was fetched before an async step) — trust the live tavern
+    const live = getActiveContext();
+    const currentId = (live.valid && live.key === activeCtx.key)
+      ? live.currentChat
+      : activeCtx.currentChat;
+    const effectiveCtx = { ...activeCtx, currentChat: currentId };
+    const nonCurrent = unique.filter((f) => f !== currentId);
+    const hasCurrent = Boolean(currentId) && unique.includes(currentId);
 
     const succeeded = [];
     const failed = [];
@@ -502,10 +519,10 @@ LM.bridge = (() => {
     // Delete the active/current chat LAST (once) so ST switches chat cleanly without racing other deletes
     if (hasCurrent) {
       try {
-        await deleteChat(activeCtx, activeCtx.currentChat);
-        succeeded.push(activeCtx.currentChat);
+        await deleteChat(effectiveCtx, currentId);
+        succeeded.push(currentId);
       } catch (err) {
-        failed.push({ fileName: activeCtx.currentChat, error: err });
+        failed.push({ fileName: currentId, error: err });
       }
     }
 
@@ -580,9 +597,9 @@ LM.bridge = (() => {
       if (!res.ok) throw new Error(`Import failed for ${file.name}`);
       const data = await res.json();
       if (Array.isArray(data?.fileNames)) {
-        imported.push(...data.fileNames);
+        imported.push(...data.fileNames.map(normalizeChatId).filter(Boolean));
       } else if (data?.res) {
-        imported.push(String(data.res).replace(/\.jsonl$/i, ''));
+        imported.push(normalizeChatId(String(data.res)));
       }
     }
     return imported;
