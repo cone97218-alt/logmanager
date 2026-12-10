@@ -28,6 +28,9 @@
     LM.renderer.destroy();
     LM.covers.destroy();
     LM.themeEngine.destroy();
+    // The peek worker lives in the page, not in the panel: release it on hot-reload so
+    // repeated reloads never leave orphaned workers holding chat payloads in memory.
+    try { LM.bridge.disposePeekWorker(); } catch {}
     if (host[RUNTIME_KEY] === cleanup) delete host[RUNTIME_KEY];
     if (host.STLogManager?._cleanup === cleanup) delete host.STLogManager;
   }

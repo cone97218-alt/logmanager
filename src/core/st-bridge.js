@@ -824,6 +824,7 @@ LM.bridge = (() => {
    * Falls back to the main thread when workers are unavailable.
    */
   let peekWorker = null;
+  let peekWorkerUrl = null;
   let peekSeq = 0;
   // One 200KB message is enough to bloat the DOM by hundreds of KB; a peek only needs the opening
   const PEEK_TEXT_MAX = 2000;
@@ -844,7 +845,11 @@ LM.bridge = (() => {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const rows = await res.json();
-          const list = Array.isArray(rows) ? rows : [];
+          // The endpoint answers with an object instead of a list when the request is
+          // refused (unknown chat folder, bad avatar, server error). Treat it as a failure:
+          // reporting "no messages" would quietly turn the index into file names only.
+          if (!Array.isArray(rows)) throw new Error('response-not-a-chat');
+          const list = rows;
           // The first row is the chat header; it may carry a chat-bound persona
           const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
           const messages = list.filter((m) => m && typeof m.mes === 'string');
@@ -872,13 +877,27 @@ LM.bridge = (() => {
         }
       };`;
     try {
-      const url = host.URL.createObjectURL(new host.Blob([src], { type: 'text/javascript' }));
-      peekWorker = new host.Worker(url);
+      peekWorkerUrl = host.URL.createObjectURL(new host.Blob([src], { type: 'text/javascript' }));
+      peekWorker = new host.Worker(peekWorkerUrl);
+      // A worker that throws outside the handler is dead for good; drop the reference so
+      // the next call builds a fresh one instead of waiting for a reply that never comes.
+      peekWorker.addEventListener('error', disposePeekWorker);
+      peekWorker.addEventListener('messageerror', disposePeekWorker);
       return peekWorker;
     } catch {
-      peekWorker = null;
+      disposePeekWorker();
       return null;
     }
+  }
+
+  /** Terminate and release the shared worker (hot-reload, or a wedged worker). */
+  function disposePeekWorker() {
+    const worker = peekWorker;
+    const url = peekWorkerUrl;
+    peekWorker = null;
+    peekWorkerUrl = null;
+    try { worker?.terminate(); } catch {}
+    try { if (url) host.URL.revokeObjectURL(url); } catch {}
   }
 
   function peekViaWorker(url, headers, body, limit, op = 'peek') {
@@ -894,7 +913,13 @@ LM.bridge = (() => {
         return;
       }
       const id = ++peekSeq;
-      const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 20000);
+      const timer = host.setTimeout(() => {
+        cleanup();
+        // No reply in 20 s: the worker is wedged (or the file is enormous on a slow link).
+        // Retire it so the retry on the main thread is not queued behind a dead worker.
+        disposePeekWorker();
+        reject(new Error('worker-timeout'));
+      }, 20000);
       const onMessage = (ev) => {
         if (!ev.data || ev.data.id !== id) return;
         cleanup();
@@ -947,12 +972,11 @@ LM.bridge = (() => {
       const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const rows = await res.json();
-      const list = Array.isArray(rows) ? rows : [];
-      const text = list
+      if (!Array.isArray(rows)) throw new Error('response-not-a-chat');
+      return rows
         .filter((m) => m && typeof m.mes === 'string')
         .map((m) => String(m.mes).toLowerCase())
         .join('\n');
-      return text;
     } catch (err) {
       throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
     }
@@ -1092,6 +1116,7 @@ LM.bridge = (() => {
     restoreBackup,
     deleteBackup,
     peekChatMessages,
+    disposePeekWorker,
     clearPeekCache,
   };
 })();
