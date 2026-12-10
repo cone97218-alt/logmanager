@@ -1596,6 +1596,12 @@ LM.renderer = (() => {
         return;
       }
     }
+    if (reason === 'pref') {
+      // A switch flip only changes switches: rebuilding the theme and patch lists here made
+      // every tap repaint the whole drawer.
+      safeCall(studio.renderSwitches, 'pref');
+      return;
+    }
     if (reason === 'studio') {
       safeCall(renderHero, 'hero');
       safeCall(studio.render, 'studio');
@@ -1969,23 +1975,23 @@ LM.renderer = (() => {
           case 'toggle-remember-browsed': {
             const next = !s.rememberBrowsed;
             if (!next) LM.env.storage.remove(LAST_VIEW_KEY);
-            store.update({ rememberBrowsed: next }, 'studio');
+            store.update({ rememberBrowsed: next }, 'pref');
             break;
           }
           case 'toggle-takeover-rename':
-            store.update({ takeoverRename: !s.takeoverRename }, 'studio');
+            store.update({ takeoverRename: !s.takeoverRename }, 'pref');
             break;
           case 'toggle-takeover-delete':
-            store.update({ takeoverDelete: !s.takeoverDelete }, 'studio');
+            store.update({ takeoverDelete: !s.takeoverDelete }, 'pref');
             break;
           case 'toggle-confirm-char-switch':
-            store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
+            store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'pref');
             break;
           case 'toggle-merge-notices':
-            store.update({ mergeTavernNotices: !s.mergeTavernNotices }, 'studio');
+            store.update({ mergeTavernNotices: !s.mergeTavernNotices }, 'pref');
             break;
           case 'toggle-switch-timing':
-            store.update({ showSwitchTiming: !s.showSwitchTiming }, 'studio');
+            store.update({ showSwitchTiming: !s.showSwitchTiming }, 'pref');
             break;
           case 'clear-hide-tags':
             applyHiddenTags('');
@@ -2002,7 +2008,7 @@ LM.renderer = (() => {
           }
           case 'toggle-scrollbars': {
             const nextHide = !s.hideScrollbars;
-            store.update({ hideScrollbars: nextHide }, 'studio');
+            store.update({ hideScrollbars: nextHide }, 'pref');
             if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
             break;
           }
@@ -2016,11 +2022,11 @@ LM.renderer = (() => {
             dialogs.close(false);
             break;
           case 'toggle-confirm-switch': {
-            store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+            store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'pref');
             break;
           }
           case 'toggle-confirm-new-chat': {
-            store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'studio');
+            store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'pref');
             break;
           }
           case 'refresh':

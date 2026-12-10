@@ -111,8 +111,8 @@ test('every studio preference switch is repainted on update', () => {
   const actions = new Set(
     [...code.matchAll(/role="switch"[^>]*data-action="(toggle-[a-z-]+)"/g)].map((m) => m[1])
   );
-  const block = code.match(/const switchState = \{([\s\S]*?)\};/);
-  ok(block, 'switchState map should exist');
+  const block = code.match(/const SWITCH_STATE = \{([\s\S]*?)\};/);
+  ok(block, 'SWITCH_STATE map should exist');
   const mapped = new Set([...block[1].matchAll(/'([a-z-]+)':/g)].map((m) => m[1]));
   const missing = [...actions].filter((a) => !mapped.has(a));
   ok(!missing.length, `switches missing from switchState: ${missing.join(', ')}`);

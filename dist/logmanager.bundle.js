@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.2+fa989a6a79
- * Built: 2026-12-10T06:31:30.422Z
+ * ST LogManager v1.26.3+9f05d3f973
+ * Built: 2026-12-10T07:02:26.191Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.2",
-    BUILD_HASH: "fa989a6a79",
-    BUILD_TIME: "2026-12-10T06:31:30.422Z",
+    VERSION: "1.26.3",
+    BUILD_HASH: "9f05d3f973",
+    BUILD_TIME: "2026-12-10T07:02:26.191Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -11238,6 +11238,40 @@
   LM.studioPanel = ({ getRoot, deps }) => {
     let category = 'all';
   
+    // Each preference switch, mapped to the state key it mirrors.
+    // tests/run.mjs fails if a role="switch" action in this file is missing here.
+    const SWITCH_STATE = {
+      'toggle-scrollbars': 'hideScrollbars',
+      'toggle-confirm-switch': 'confirmBeforeSwitch',
+      'toggle-confirm-new-chat': 'confirmBeforeNewChat',
+      'toggle-confirm-char-switch': 'confirmBeforeCharacterSwitch',
+      'toggle-remember-browsed': 'rememberBrowsed',
+      'toggle-merge-notices': 'mergeTavernNotices',
+      'toggle-switch-timing': 'showSwitchTiming',
+      'toggle-takeover-rename': 'takeoverRename',
+      'toggle-takeover-delete': 'takeoverDelete',
+    };
+  
+    function switchValue(s, key) {
+      // This one defaults to ON when it was never written, so it reads as "not false"
+      if (key === 'takeoverRename') return s.takeoverRename !== false;
+      return Boolean(s[key]);
+    }
+  
+    /** Repaint just the switches. A preference change must not rebuild the theme lists. */
+    function renderSwitches() {
+      const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
+      if (!slot) return;
+      const s = deps.store.state;
+      for (const [action, key] of Object.entries(SWITCH_STATE)) {
+        const el = slot.querySelector(`[data-action="${action}"]`);
+        if (!el) continue;
+        const on = switchValue(s, key);
+        el.classList.toggle('is-on', on);
+        el.setAttribute('aria-checked', String(on));
+      }
+    }
+  
     function render() {
       const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
       if (!slot) return;
@@ -11298,25 +11332,7 @@
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
-        // Every preference switch, so a new one can never be left showing a stale value.
-        // tests/run.mjs fails if a `data-action="toggle-…"` in this file is missing here.
-        const switchState = {
-          'toggle-scrollbars': s.hideScrollbars,
-          'toggle-confirm-switch': s.confirmBeforeSwitch,
-          'toggle-confirm-new-chat': s.confirmBeforeNewChat,
-          'toggle-confirm-char-switch': s.confirmBeforeCharacterSwitch,
-          'toggle-remember-browsed': s.rememberBrowsed,
-          'toggle-merge-notices': s.mergeTavernNotices,
-          'toggle-switch-timing': s.showSwitchTiming,
-          'toggle-takeover-rename': s.takeoverRename !== false,
-          'toggle-takeover-delete': s.takeoverDelete,
-        };
-        for (const [action, on] of Object.entries(switchState)) {
-          const el = existingAside.querySelector(`[data-action="${action}"]`);
-          if (!el) continue;
-          el.classList.toggle('is-on', Boolean(on));
-          el.setAttribute('aria-checked', String(Boolean(on)));
-        }
+        renderSwitches();
         return;
       }
   
@@ -11466,7 +11482,7 @@
       render();
     }
   
-    return { render, setCategory };
+    return { render, renderSwitches, setCategory };
   };
 
   // === MODULE: ui/renderer.js ===
@@ -13068,6 +13084,12 @@
           return;
         }
       }
+      if (reason === 'pref') {
+        // A switch flip only changes switches: rebuilding the theme and patch lists here made
+        // every tap repaint the whole drawer.
+        safeCall(studio.renderSwitches, 'pref');
+        return;
+      }
       if (reason === 'studio') {
         safeCall(renderHero, 'hero');
         safeCall(studio.render, 'studio');
@@ -13441,23 +13463,23 @@
             case 'toggle-remember-browsed': {
               const next = !s.rememberBrowsed;
               if (!next) LM.env.storage.remove(LAST_VIEW_KEY);
-              store.update({ rememberBrowsed: next }, 'studio');
+              store.update({ rememberBrowsed: next }, 'pref');
               break;
             }
             case 'toggle-takeover-rename':
-              store.update({ takeoverRename: !s.takeoverRename }, 'studio');
+              store.update({ takeoverRename: !s.takeoverRename }, 'pref');
               break;
             case 'toggle-takeover-delete':
-              store.update({ takeoverDelete: !s.takeoverDelete }, 'studio');
+              store.update({ takeoverDelete: !s.takeoverDelete }, 'pref');
               break;
             case 'toggle-confirm-char-switch':
-              store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
+              store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'pref');
               break;
             case 'toggle-merge-notices':
-              store.update({ mergeTavernNotices: !s.mergeTavernNotices }, 'studio');
+              store.update({ mergeTavernNotices: !s.mergeTavernNotices }, 'pref');
               break;
             case 'toggle-switch-timing':
-              store.update({ showSwitchTiming: !s.showSwitchTiming }, 'studio');
+              store.update({ showSwitchTiming: !s.showSwitchTiming }, 'pref');
               break;
             case 'clear-hide-tags':
               applyHiddenTags('');
@@ -13474,7 +13496,7 @@
             }
             case 'toggle-scrollbars': {
               const nextHide = !s.hideScrollbars;
-              store.update({ hideScrollbars: nextHide }, 'studio');
+              store.update({ hideScrollbars: nextHide }, 'pref');
               if (rootEl) rootEl.dataset.lmScrollbar = nextHide ? 'hidden' : 'visible';
               break;
             }
@@ -13488,11 +13510,11 @@
               dialogs.close(false);
               break;
             case 'toggle-confirm-switch': {
-              store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
+              store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'pref');
               break;
             }
             case 'toggle-confirm-new-chat': {
-              store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'studio');
+              store.update({ confirmBeforeNewChat: !s.confirmBeforeNewChat }, 'pref');
               break;
             }
             case 'refresh':

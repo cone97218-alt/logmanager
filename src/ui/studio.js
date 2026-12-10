@@ -3,6 +3,40 @@
 LM.studioPanel = ({ getRoot, deps }) => {
   let category = 'all';
 
+  // Each preference switch, mapped to the state key it mirrors.
+  // tests/run.mjs fails if a role="switch" action in this file is missing here.
+  const SWITCH_STATE = {
+    'toggle-scrollbars': 'hideScrollbars',
+    'toggle-confirm-switch': 'confirmBeforeSwitch',
+    'toggle-confirm-new-chat': 'confirmBeforeNewChat',
+    'toggle-confirm-char-switch': 'confirmBeforeCharacterSwitch',
+    'toggle-remember-browsed': 'rememberBrowsed',
+    'toggle-merge-notices': 'mergeTavernNotices',
+    'toggle-switch-timing': 'showSwitchTiming',
+    'toggle-takeover-rename': 'takeoverRename',
+    'toggle-takeover-delete': 'takeoverDelete',
+  };
+
+  function switchValue(s, key) {
+    // This one defaults to ON when it was never written, so it reads as "not false"
+    if (key === 'takeoverRename') return s.takeoverRename !== false;
+    return Boolean(s[key]);
+  }
+
+  /** Repaint just the switches. A preference change must not rebuild the theme lists. */
+  function renderSwitches() {
+    const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
+    if (!slot) return;
+    const s = deps.store.state;
+    for (const [action, key] of Object.entries(SWITCH_STATE)) {
+      const el = slot.querySelector(`[data-action="${action}"]`);
+      if (!el) continue;
+      const on = switchValue(s, key);
+      el.classList.toggle('is-on', on);
+      el.setAttribute('aria-checked', String(on));
+    }
+  }
+
   function render() {
     const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
     if (!slot) return;
@@ -63,25 +97,7 @@ LM.studioPanel = ({ getRoot, deps }) => {
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
-      // Every preference switch, so a new one can never be left showing a stale value.
-      // tests/run.mjs fails if a `data-action="toggle-…"` in this file is missing here.
-      const switchState = {
-        'toggle-scrollbars': s.hideScrollbars,
-        'toggle-confirm-switch': s.confirmBeforeSwitch,
-        'toggle-confirm-new-chat': s.confirmBeforeNewChat,
-        'toggle-confirm-char-switch': s.confirmBeforeCharacterSwitch,
-        'toggle-remember-browsed': s.rememberBrowsed,
-        'toggle-merge-notices': s.mergeTavernNotices,
-        'toggle-switch-timing': s.showSwitchTiming,
-        'toggle-takeover-rename': s.takeoverRename !== false,
-        'toggle-takeover-delete': s.takeoverDelete,
-      };
-      for (const [action, on] of Object.entries(switchState)) {
-        const el = existingAside.querySelector(`[data-action="${action}"]`);
-        if (!el) continue;
-        el.classList.toggle('is-on', Boolean(on));
-        el.setAttribute('aria-checked', String(Boolean(on)));
-      }
+      renderSwitches();
       return;
     }
 
@@ -231,5 +247,5 @@ LM.studioPanel = ({ getRoot, deps }) => {
     render();
   }
 
-  return { render, setCategory };
+  return { render, renderSwitches, setCategory };
 };
