@@ -840,6 +840,19 @@ LM.renderer = (() => {
     `;
   }
 
+  /** Same idea as paintContextCard: change only what changed. */
+  function patchCoverImages(entityKey) {
+    const feedEl = rootEl?.querySelector('[data-lm-part="feed"]');
+    if (!feedEl || !entityKey) return;
+    for (const card of feedEl.querySelectorAll('[data-lm-part="card"]')) {
+      const cover = LM.covers.get(entityKey, card.dataset.file);
+      if (!cover) continue;
+      const img = card.querySelector('img');
+      if (!img || img.getAttribute('src') === cover) continue;
+      img.setAttribute('src', cover);
+    }
+  }
+
   function renderInsStatsBoard() {
     const s = store.state;
     const stats = store.getStats();
@@ -1862,7 +1875,12 @@ LM.renderer = (() => {
             break;
           case 'open-picker': {
             const entities = bridge.sortEntitiesLikeSt(bridge.listEntities());
+            // The panel opened with a snapshot of the session. If the tavern changed
+            // character since then, the picker would mark the OLD one as current until
+            // some unrelated refresh corrected it — re-read the live session here.
+            const live = bridge.getActiveContext();
             store.update({
+              ...(live.valid ? { sessionCtx: live } : {}),
               pickerOpen: true,
               pickerQuery: '',
               pickerFavOnly: false,
@@ -2670,11 +2688,19 @@ LM.renderer = (() => {
       }
     }
 
+    // Paint the right thing on the very first frame instead of inheriting the previous
+    // entity's rows: the cached list when we have one, otherwise the shimmer skeleton.
+    // (Leaving `items` untouched is what showed a bare "暂无聊天记录" until the fetch
+    // landed, then the whole list at once.)
+    const cachedItems = store.getCached(viewCtx.key)?.items || [];
+
     store.update({
       open: true,
       sessionCtx,
       ctx: viewCtx,
       entities,
+      items: cachedItems,
+      loading: !cachedItems.length,
       pickerOpen: false,
       pickerQuery: '',
       switching: null,
@@ -2691,8 +2717,11 @@ LM.renderer = (() => {
 
     showPanel();
 
+    // Covers come out of IndexedDB after the first paint. Patching the images in place
+    // keeps the cards (and the avatars already loading inside them) alive; a full
+    // re-render restarted every picture, so the whole list popped in at once.
     void LM.covers.preloadForEntity(viewCtx.key).then(() => {
-      if (store.state.open) renderFeed();
+      if (store.state.open) patchCoverImages(viewCtx.key);
     });
     void refreshChats({ force: false, ctx: viewCtx });
   }
