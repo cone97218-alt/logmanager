@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.14.0+391e9898b6
- * Built: 2026-12-10T01:32:17.229Z
+ * ST LogManager v1.14.1+71cf012780
+ * Built: 2026-12-10T01:41:51.290Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.14.0",
-    BUILD_HASH: "391e9898b6",
-    BUILD_TIME: "2026-12-10T01:32:17.229Z",
+    VERSION: "1.14.1",
+    BUILD_HASH: "71cf012780",
+    BUILD_TIME: "2026-12-10T01:41:51.290Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -570,6 +570,32 @@
         try { ctx.saveSettingsDebounced?.(); } catch {}
       }, ms);
       return true;
+    }
+  
+    /**
+     * Which persona the tavern is about to switch to, when that is knowable up front:
+     * exactly one persona is connected to the target character/group. Returns '' when the
+     * tavern may pick something else (several connections, chat-level lock, default persona),
+     * because a wrong guess shown mid-jump is worse than showing nothing.
+     */
+    function predictPersonaFor(entity) {
+      const pu = getContext()?.powerUserSettings;
+      if (!pu || !entity) return '';
+      const key = entity.kind === 'group' ? String(entity.groupId ?? '') : String(entity.avatarId || '');
+      if (!key) return '';
+      const descriptions = pu.persona_descriptions || {};
+      const connected = Object.entries(descriptions)
+        .filter(([, d]) => Array.isArray(d?.connections) && d.connections.some((c) => String(c?.id) === key))
+        .map(([avatar]) => avatar);
+      if (connected.length !== 1) return '';
+      return String(pu.personas?.[connected[0]] || connected[0] || '');
+    }
+  
+    /** Display name of a persona avatar id. */
+    function personaNameFor(avatar) {
+      if (!avatar) return '';
+      const pu = getContext()?.powerUserSettings;
+      return String(pu?.personas?.[avatar] || String(avatar).replace(/\.[^.]+$/, ''));
     }
   
     function getActiveContext() {
@@ -1281,7 +1307,10 @@
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const rows = await res.json();
-            const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
+            const list = Array.isArray(rows) ? rows : [];
+            // The first row is the chat header; it may carry a chat-bound persona
+            const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
+            const messages = list.filter((m) => m && typeof m.mes === 'string');
             const tail = messages.slice(-limit).map((m) => {
               const text = String(m.mes).trim();
               return {
@@ -1291,7 +1320,7 @@
                 mes: text.length > MAX ? text.slice(0, MAX) + '…' : text,
               };
             });
-            self.postMessage({ id, ok: true, total: messages.length, messages: tail });
+            self.postMessage({ id, ok: true, total: messages.length, messages: tail, persona });
           } catch (err) {
             self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
           }
@@ -1315,7 +1344,7 @@
         const onMessage = (ev) => {
           if (!ev.data || ev.data.id !== id) return;
           cleanup();
-          if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages });
+          if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages, persona: ev.data.persona || '' });
           else reject(new Error(ev.data.error));
         };
         function cleanup() {
@@ -1335,6 +1364,7 @@
       const messages = rows.filter((m) => m && typeof m.mes === 'string');
       return {
         total: messages.length,
+        persona: String((rows[0] && rows[0].chat_metadata && rows[0].chat_metadata.persona) || ''),
         messages: messages.slice(-limit).map((m) => ({
           name: m.name || (m.is_user ? 'You' : activeCtx.name),
           isUser: Boolean(m.is_user),
@@ -1385,6 +1415,8 @@
       normalizeChatId,
       personaState,
       mutePersonaNotice,
+      predictPersonaFor,
+      personaNameFor,
       listEntities,
       sortEntitiesLikeSt,
       getSortSettings,
@@ -10541,13 +10573,30 @@
       // user keeps the merge on, we mute it and report the same fact inside our own one.
       const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
       const personaBefore = bridge.personaState();
-      if (s.mergeTavernNotices) bridge.mutePersonaNotice();
+      let personaNote = '';
+      if (s.mergeTavernNotices) {
+        bridge.mutePersonaNotice();
+        // Show who we will speak as while the load is running, not after it is over.
+        // A chat that carries its own persona lock wins over the character connection.
+        const peekPersona = (s.peekFile && s.peekFile === fileName && s.peekData?.persona)
+          ? s.peekData.persona
+          : '';
+        const predicted = peekPersona
+          ? bridge.personaNameFor(peekPersona)
+          : bridge.predictPersonaFor(entity);
+        if (predicted && predicted !== personaBefore.name) personaNote = `用户设定：${predicted}`;
+      }
   
       store.update({
         pickerOpen: false,
         pickerQuery: '',
         pickerFavOnly: false,
-        switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
+        switching: {
+          name: entity.name,
+          avatarUrl: entity.avatarUrl,
+          isGroup: entity.kind === 'group',
+          note: personaNote,
+        },
       }, 'switching');
   
       let timeoutId = null;
@@ -10611,9 +10660,11 @@
         && personaBefore?.name
         && personaAfter.name !== personaBefore.name
       );
+      // The card may already advertise the persona (predicted up front); only add a late
+      // strip when the change was not announced and is only visible after the fact.
+      const noteShown = Boolean(store.state.switching?.note);
   
-      // Show the persona as a small line inside the switcher card before it fades away
-      if (personaChanged) {
+      if (personaChanged && !noteShown) {
         const sw = store.state.switching;
         if (sw) {
           store.update({ switching: { ...sw, note: `用户设定：${personaAfter.name}` } }, 'switching');
@@ -10622,8 +10673,12 @@
       }
       close();
       if (live.valid) store.update({ sessionCtx: live }, 'session');
-      toast('success', personaChanged
-        ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
+      // Only ever claim a persona that the tavern really selected
+      const mention = (personaAfter.name && personaAfter.name !== personaBefore?.name)
+        ? personaAfter.name
+        : '';
+      toast('success', mention
+        ? `已切换到「${entityName}」· 用户设定：${mention}`
         : `已切换到「${entityName}」`);
     }
   

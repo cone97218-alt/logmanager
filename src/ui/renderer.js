@@ -1069,13 +1069,30 @@ LM.renderer = (() => {
     // user keeps the merge on, we mute it and report the same fact inside our own one.
     const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
     const personaBefore = bridge.personaState();
-    if (s.mergeTavernNotices) bridge.mutePersonaNotice();
+    let personaNote = '';
+    if (s.mergeTavernNotices) {
+      bridge.mutePersonaNotice();
+      // Show who we will speak as while the load is running, not after it is over.
+      // A chat that carries its own persona lock wins over the character connection.
+      const peekPersona = (s.peekFile && s.peekFile === fileName && s.peekData?.persona)
+        ? s.peekData.persona
+        : '';
+      const predicted = peekPersona
+        ? bridge.personaNameFor(peekPersona)
+        : bridge.predictPersonaFor(entity);
+      if (predicted && predicted !== personaBefore.name) personaNote = `用户设定：${predicted}`;
+    }
 
     store.update({
       pickerOpen: false,
       pickerQuery: '',
       pickerFavOnly: false,
-      switching: { name: entity.name, avatarUrl: entity.avatarUrl, isGroup: entity.kind === 'group' },
+      switching: {
+        name: entity.name,
+        avatarUrl: entity.avatarUrl,
+        isGroup: entity.kind === 'group',
+        note: personaNote,
+      },
     }, 'switching');
 
     let timeoutId = null;
@@ -1139,9 +1156,11 @@ LM.renderer = (() => {
       && personaBefore?.name
       && personaAfter.name !== personaBefore.name
     );
+    // The card may already advertise the persona (predicted up front); only add a late
+    // strip when the change was not announced and is only visible after the fact.
+    const noteShown = Boolean(store.state.switching?.note);
 
-    // Show the persona as a small line inside the switcher card before it fades away
-    if (personaChanged) {
+    if (personaChanged && !noteShown) {
       const sw = store.state.switching;
       if (sw) {
         store.update({ switching: { ...sw, note: `用户设定：${personaAfter.name}` } }, 'switching');
@@ -1150,8 +1169,12 @@ LM.renderer = (() => {
     }
     close();
     if (live.valid) store.update({ sessionCtx: live }, 'session');
-    toast('success', personaChanged
-      ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
+    // Only ever claim a persona that the tavern really selected
+    const mention = (personaAfter.name && personaAfter.name !== personaBefore?.name)
+      ? personaAfter.name
+      : '';
+    toast('success', mention
+      ? `已切换到「${entityName}」· 用户设定：${mention}`
       : `已切换到「${entityName}」`);
   }
 

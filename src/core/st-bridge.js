@@ -76,6 +76,32 @@ LM.bridge = (() => {
     return true;
   }
 
+  /**
+   * Which persona the tavern is about to switch to, when that is knowable up front:
+   * exactly one persona is connected to the target character/group. Returns '' when the
+   * tavern may pick something else (several connections, chat-level lock, default persona),
+   * because a wrong guess shown mid-jump is worse than showing nothing.
+   */
+  function predictPersonaFor(entity) {
+    const pu = getContext()?.powerUserSettings;
+    if (!pu || !entity) return '';
+    const key = entity.kind === 'group' ? String(entity.groupId ?? '') : String(entity.avatarId || '');
+    if (!key) return '';
+    const descriptions = pu.persona_descriptions || {};
+    const connected = Object.entries(descriptions)
+      .filter(([, d]) => Array.isArray(d?.connections) && d.connections.some((c) => String(c?.id) === key))
+      .map(([avatar]) => avatar);
+    if (connected.length !== 1) return '';
+    return String(pu.personas?.[connected[0]] || connected[0] || '');
+  }
+
+  /** Display name of a persona avatar id. */
+  function personaNameFor(avatar) {
+    if (!avatar) return '';
+    const pu = getContext()?.powerUserSettings;
+    return String(pu?.personas?.[avatar] || String(avatar).replace(/\.[^.]+$/, ''));
+  }
+
   function getActiveContext() {
     const ctx = getContext();
     if (!ctx) return { valid: false };
@@ -785,7 +811,10 @@ LM.bridge = (() => {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const rows = await res.json();
-          const messages = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.mes === 'string');
+          const list = Array.isArray(rows) ? rows : [];
+          // The first row is the chat header; it may carry a chat-bound persona
+          const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
+          const messages = list.filter((m) => m && typeof m.mes === 'string');
           const tail = messages.slice(-limit).map((m) => {
             const text = String(m.mes).trim();
             return {
@@ -795,7 +824,7 @@ LM.bridge = (() => {
               mes: text.length > MAX ? text.slice(0, MAX) + '…' : text,
             };
           });
-          self.postMessage({ id, ok: true, total: messages.length, messages: tail });
+          self.postMessage({ id, ok: true, total: messages.length, messages: tail, persona });
         } catch (err) {
           self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
         }
@@ -819,7 +848,7 @@ LM.bridge = (() => {
       const onMessage = (ev) => {
         if (!ev.data || ev.data.id !== id) return;
         cleanup();
-        if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages });
+        if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages, persona: ev.data.persona || '' });
         else reject(new Error(ev.data.error));
       };
       function cleanup() {
@@ -839,6 +868,7 @@ LM.bridge = (() => {
     const messages = rows.filter((m) => m && typeof m.mes === 'string');
     return {
       total: messages.length,
+      persona: String((rows[0] && rows[0].chat_metadata && rows[0].chat_metadata.persona) || ''),
       messages: messages.slice(-limit).map((m) => ({
         name: m.name || (m.is_user ? 'You' : activeCtx.name),
         isUser: Boolean(m.is_user),
@@ -889,6 +919,8 @@ LM.bridge = (() => {
     normalizeChatId,
     personaState,
     mutePersonaNotice,
+    predictPersonaFor,
+    personaNameFor,
     listEntities,
     sortEntitiesLikeSt,
     getSortSettings,
