@@ -2310,26 +2310,9 @@ LM.baseStyles = (() => {
   }
 }
 
-/* Backup preview: a centred card, so the drawer never shows through underneath */
-#st-lm-root [data-lm-part="peek-slot"].is-visible.is-backup-peek {
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: color-mix(in srgb, var(--lm-ink) 22%, transparent);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-#st-lm-root [data-lm-part="peek-slot"].is-visible.is-backup-peek [data-lm-part="peek"] {
-  position: relative;
-  inset: auto;
-  width: min(560px, 100%);
-  height: auto;
-  max-height: 78%;
-  border-radius: 18px;
-  border: 1px solid var(--lm-line-strong);
-  box-shadow: 0 26px 60px -22px var(--lm-shadow-deep);
-  overflow: hidden;
+/* A backup preview keeps the normal sheet layout and simply hides the drawer behind it */
+#st-lm-root [data-lm-part="backups"].is-peeked {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

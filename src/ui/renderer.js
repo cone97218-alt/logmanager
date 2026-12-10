@@ -733,6 +733,8 @@ LM.renderer = (() => {
 
     slot.classList.add('is-visible');
     slot.classList.toggle('is-backup-peek', Boolean(s.peekIsBackup));
+    const drawerEl = rootEl.querySelector('[data-lm-part="backups"]');
+    if (drawerEl) drawerEl.classList.toggle('is-peeked', Boolean(s.peekIsBackup && s.peekFile));
 
     // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
     let aside = slot.querySelector('[data-lm-part="peek"]');
@@ -971,7 +973,7 @@ LM.renderer = (() => {
   }
 
   /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
-  async function jumpToViewed(fileName) {
+  async function jumpToViewed(fileName, { confirmed = false } = {}) {
     const s = store.state;
     const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
     if (!entity) return;
@@ -979,7 +981,7 @@ LM.renderer = (() => {
     const tMark = {};
     switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
 
-    if (s.confirmBeforeCharacterSwitch) {
+    if (s.confirmBeforeCharacterSwitch && !confirmed) {
       const ok = await openConfirmDialog({
         title: '切换角色并加载',
         message: fileName
@@ -1853,7 +1855,14 @@ LM.renderer = (() => {
             break;
           case 'new-chat': {
             if (isAway(s)) {
-              toast('warning', `正在浏览「${s.ctx?.name || ''}」，请先切换到该角色再新建聊天`);
+              const ok = await openConfirmDialog({
+                title: '切换到该角色',
+                message: `你正在浏览「${s.ctx?.name || ''}」，它不是当前角色。要切换到它并新建聊天吗？`,
+                confirmLabel: '切换并新建',
+              });
+              if (!ok) break;
+              await jumpToViewed(null, { confirmed: true });
+              await bridge.createNewChat();
               break;
             }
             if (s.confirmBeforeNewChat) {
@@ -1870,7 +1879,16 @@ LM.renderer = (() => {
           }
           case 'import':
             if (isAway(s)) {
-              toast('warning', `正在浏览「${s.ctx?.name || ''}」，请先切换到该角色再导入`);
+              const ok = await openConfirmDialog({
+                title: '切换到该角色',
+                message: `你正在浏览「${s.ctx?.name || ''}」，它不是当前角色。要切换到它并导入聊天文件吗？`,
+                confirmLabel: '切换并导入',
+              });
+              if (!ok) break;
+              await jumpToViewed(null, { confirmed: true });
+              // a file dialog cannot be opened reliably after an await — reopen and let the user tap import
+              toast('info', `已切换到「${s.ctx?.name || ''}」，请再次点击导入`);
+              await open();
               break;
             }
             fileInputEl?.click();
@@ -2049,7 +2067,7 @@ LM.renderer = (() => {
           case 'sheet-delete-arm': {
             const ok = await openConfirmDialog({
               title: '删除聊天记录',
-              message: `确定永久删除「${file}」吗？此操作不可撤销。`,
+              message: `确定永久删除「${file}」吗？此操作不可撤销。${isCurrentChatOf(s, file) ? '\n注意：这是你当前正在进行的对话，删除后酒馆会切走当前聊天。' : ''}`,
               confirmLabel: '确认删除',
               danger: true,
             });
