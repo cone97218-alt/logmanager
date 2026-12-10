@@ -1617,6 +1617,19 @@ LM.renderer = (() => {
     safeCall(renderSwitchOverlay, 'switch');
   }
 
+  /** Cheap check: would repainting the list change anything the user can see? */
+  function sameChatList(a, b) {
+    if (a === b) return true;
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].fileName !== b[i].fileName) return false;
+      if (a[i].timestamp !== b[i].timestamp) return false;
+      if (a[i].messageCount !== b[i].messageCount) return false;
+      if (a[i].fileSizeStr !== b[i].fileSizeStr) return false;
+    }
+    return true;
+  }
+
   async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
     const s = store.state;
     if (!ctx?.valid) return;
@@ -1626,7 +1639,14 @@ LM.renderer = (() => {
 
     const cached = store.getCached(ctx.key);
     if (!force && cached?.items?.length) {
-      store.update({ ctx, items: cached.items, loading: false, revalidating: true, error: null }, 'cache-hit');
+      // open() seeds the feed straight from this same cache object, so when the arrays are
+      // identical the cards are already correct: repaint only the refresh button instead of
+      // rebuilding the list and restarting every image in it.
+      const alreadyShown = store.state.items === cached.items;
+      store.update(
+        { ctx, items: cached.items, loading: false, revalidating: true, error: null },
+        alreadyShown ? 'toolbar' : 'cache-hit'
+      );
     } else {
       store.update({ ctx, loading: !s.items.length, revalidating: true, error: null }, 'loading');
     }
@@ -1636,13 +1656,19 @@ LM.renderer = (() => {
       if (fetchAbort.signal.aborted) return;
       store.setCached(ctx.key, fresh);
       const live = bridge.getActiveContext();
+      // The list usually comes back identical to what the cache already painted. Repainting
+      // it then restarts every image and re-announces the roll-in for no reason, so only the
+      // chrome is refreshed. A changed session still needs a full pass: the "current chat"
+      // marker lives in the cards.
+      const sessionMoved = live.valid
+        && (!s.sessionCtx?.valid || s.sessionCtx.key !== live.key || s.sessionCtx.currentChat !== live.currentChat);
       store.update({
         items: fresh,
         loading: false,
         revalidating: false,
         error: null,
         ...(live.valid ? { sessionCtx: live } : {}),
-      }, 'loaded');
+      }, sameChatList(fresh, s.items) && !sessionMoved ? 'toolbar' : 'loaded');
     } catch (err) {
       if (fetchAbort.signal.aborted) return;
       console.error('[LogManager] Fetch chats failed:', err);
@@ -1886,13 +1912,6 @@ LM.renderer = (() => {
               pickerFavOnly: false,
               entities,
             }, 'picker');
-            // Warm the thumbnail cache so the wall doesn't flash empty
-            for (const e of entities.slice(0, 60)) {
-              if (!e.avatarUrl) continue;
-              const img = new host.Image();
-              img.decoding = 'async';
-              img.src = e.avatarUrl;
-            }
             break;
           }
           case 'close-picker':
