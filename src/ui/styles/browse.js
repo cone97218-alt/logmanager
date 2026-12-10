@@ -329,6 +329,32 @@ LM.styles.push(`
   padding: 0 8px 8px;
 }
 
+/* Entrance cascade for a freshly opened picker: rows and their portraits arrive one after
+   another instead of all at once. The class only exists during that transition, and the
+   per-row delay is set inline by picker.js, so filtering never replays it. */
+#st-lm-root .lm-picker-list.is-fresh > *,
+#st-lm-root .lm-picker-list.is-fresh button {
+  animation: lmPickRise 0.32s var(--lm-ease) both;
+}
+
+@keyframes lmPickRise {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #st-lm-root .lm-picker-list.is-fresh > *,
+  #st-lm-root .lm-picker-list.is-fresh button {
+    animation: none;
+  }
+}
+
 #st-lm-root .lm-pick-row {
   position: relative;
   display: grid;

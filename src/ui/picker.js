@@ -31,16 +31,36 @@ LM.pickerPanel = ({ getRoot, deps }) => {
     `;
   }
 
+  // A freshly opened picker rises in; filtering inside it must not blink, so the class is
+  // only applied on the open transition and removed again once the last row has landed.
+  let wasOpen = false;
+
+  function staggerRows(listEl) {
+    const rows = [...new Set([...listEl.children, ...listEl.querySelectorAll('button')])];
+    rows.forEach((el, i) => {
+      el.style.animationDelay = `${Math.min(i, 14) * 24}ms`;
+    });
+    listEl.classList.add('is-fresh');
+    LM.env.host.setTimeout(() => {
+      listEl.classList.remove('is-fresh');
+      rows.forEach((el) => { el.style.animationDelay = ''; });
+    }, 900);
+  }
+
   function render() {
     const slot = getRoot()?.querySelector('[data-lm-part="picker-slot"]');
     if (!slot) return;
     const s = deps.store.state;
 
     if (!s.pickerOpen) {
+      wasOpen = false;
       slot.classList.remove('is-open');
       slot.innerHTML = '';
       return;
     }
+
+    const fresh = !wasOpen;
+    wasOpen = true;
 
     slot.classList.add('is-open');
 
@@ -108,6 +128,7 @@ LM.pickerPanel = ({ getRoot, deps }) => {
         : (list.length
           ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
           : `<div class="lm-picker-empty">${deps.icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
+      if (fresh) staggerRows(listEl);
     }
 
     const countEl = card.querySelector('.lm-picker-count');

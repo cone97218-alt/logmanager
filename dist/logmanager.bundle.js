@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.25.1+217977bd9e
- * Built: 2026-12-10T05:52:33.815Z
+ * ST LogManager v1.25.2+e5bfb02dab
+ * Built: 2026-12-10T05:57:28.992Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.25.1",
-    BUILD_HASH: "217977bd9e",
-    BUILD_TIME: "2026-12-10T05:52:33.815Z",
+    VERSION: "1.25.2",
+    BUILD_HASH: "e5bfb02dab",
+    BUILD_TIME: "2026-12-10T05:57:28.992Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4614,6 +4614,32 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0 8px 8px;
+  }
+  
+  /* Entrance cascade for a freshly opened picker: rows and their portraits arrive one after
+     another instead of all at once. The class only exists during that transition, and the
+     per-row delay is set inline by picker.js, so filtering never replays it. */
+  #st-lm-root .lm-picker-list.is-fresh > *,
+  #st-lm-root .lm-picker-list.is-fresh button {
+    animation: lmPickRise 0.32s var(--lm-ease) both;
+  }
+  
+  @keyframes lmPickRise {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    #st-lm-root .lm-picker-list.is-fresh > *,
+    #st-lm-root .lm-picker-list.is-fresh button {
+      animation: none;
+    }
   }
   
   #st-lm-root .lm-pick-row {
@@ -10722,16 +10748,36 @@
       `;
     }
   
+    // A freshly opened picker rises in; filtering inside it must not blink, so the class is
+    // only applied on the open transition and removed again once the last row has landed.
+    let wasOpen = false;
+  
+    function staggerRows(listEl) {
+      const rows = [...new Set([...listEl.children, ...listEl.querySelectorAll('button')])];
+      rows.forEach((el, i) => {
+        el.style.animationDelay = `${Math.min(i, 14) * 24}ms`;
+      });
+      listEl.classList.add('is-fresh');
+      LM.env.host.setTimeout(() => {
+        listEl.classList.remove('is-fresh');
+        rows.forEach((el) => { el.style.animationDelay = ''; });
+      }, 900);
+    }
+  
     function render() {
       const slot = getRoot()?.querySelector('[data-lm-part="picker-slot"]');
       if (!slot) return;
       const s = deps.store.state;
   
       if (!s.pickerOpen) {
+        wasOpen = false;
         slot.classList.remove('is-open');
         slot.innerHTML = '';
         return;
       }
+  
+      const fresh = !wasOpen;
+      wasOpen = true;
   
       slot.classList.add('is-open');
   
@@ -10799,6 +10845,7 @@
           : (list.length
             ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
             : `<div class="lm-picker-empty">${deps.icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
+        if (fresh) staggerRows(listEl);
       }
   
       const countEl = card.querySelector('.lm-picker-count');
