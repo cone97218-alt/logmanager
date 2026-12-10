@@ -834,6 +834,75 @@ LM.bridge = (() => {
     return s.length > PEEK_TEXT_MAX ? `${s.slice(0, PEEK_TEXT_MAX)}…` : s;
   }
 
+  /**
+   * Resolve a path the way the page itself would. `new URL(path, location.href)` drops
+   * everything after the origin for an absolute path, which breaks any install that is
+   * mounted under a sub-path or wrapped by a proxy — an anchor keeps the document base.
+   */
+  function resolveAbsUrl(url) {
+    try {
+      const a = doc.createElement('a');
+      a.href = String(url);
+      const href = a.href;
+      if (!/^https?:/i.test(href)) return null;
+      return href;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Pure helpers, also embedded into the worker source below: they must stay free of any
+   * outer-scope reference so `String(fn)` keeps working inside the blob worker.
+   */
+  function clipAround(text, frags) {
+    const CLIP = 260;
+    if (text.length <= CLIP * 2) return text;
+    let at = -1;
+    const low = text.toLowerCase();
+    for (const f of frags) {
+      const p = low.indexOf(f);
+      if (p >= 0 && (at < 0 || p < at)) at = p;
+    }
+    if (at < 0) return text.slice(0, CLIP) + '…';
+    const start = Math.max(0, at - Math.floor(CLIP / 2));
+    const end = Math.min(text.length, start + Math.floor(CLIP * 1.6));
+    return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+  }
+
+  /** Match floors across a chat and return a few windows around them. */
+  function buildContext(rows, query, radius, maxMatches) {
+    const frags = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const r = Number(radius) || 2;
+    const cap = Number(maxMatches) || 3;
+    const hits = [];
+    let matches = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const low = String(rows[i].mes).toLowerCase();
+      if (frags.length && frags.every((f) => low.includes(f))) {
+        matches++;
+        if (hits.length < cap) hits.push(i);
+      }
+    }
+    const windows = hits.map((hitIndex) => {
+      const from = Math.max(0, hitIndex - r);
+      const to = Math.min(rows.length, hitIndex + r + 1);
+      const picked = [];
+      for (let i = from; i < to; i++) {
+        const m = rows[i];
+        picked.push({
+          floor: i + 1,
+          name: String(m.name || (m.is_user ? 'You' : '')),
+          isUser: Boolean(m.is_user),
+          hit: i === hitIndex,
+          text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
+        });
+      }
+      return { index: hitIndex, floor: hitIndex + 1, messages: picked };
+    });
+    return { matches, windows };
+  }
+
   function getPeekWorker() {
     if (peekWorker) return peekWorker;
     if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
@@ -841,31 +910,31 @@ LM.bridge = (() => {
       const MAX = ${PEEK_TEXT_MAX};
       // Long messages are clipped around the interesting part so a context panel never
       // ships a 200KB wall of text back to the main thread.
-      const CLIP = 260;
-      function clipAround(text, frags) {
-        if (text.length <= CLIP * 2) return text;
-        let at = -1;
-        const low = text.toLowerCase();
-        for (const f of frags) {
-          const p = low.indexOf(f);
-          if (p >= 0 && (at < 0 || p < at)) at = p;
+      ${clipAround.toString()}
+      ${buildContext.toString()}
+      async function readChat(res) {
+        const text = await res.text();
+        let rows;
+        try {
+          rows = JSON.parse(text);
+        } catch {
+          // A proxy / captive portal / login page answers with HTML and status 200, so the
+          // real reason has to travel in the error message or it is undebuggable.
+          const type = (res.headers.get('content-type') || 'unknown').split(';')[0];
+          throw new Error('响应不是 JSON（' + res.status + ' · ' + type + ' · ' + text.slice(0, 40).replace(/\\s+/g, ' ') + '）');
         }
-        if (at < 0) return text.slice(0, CLIP) + '…';
-        const start = Math.max(0, at - Math.floor(CLIP / 2));
-        const end = Math.min(text.length, start + Math.floor(CLIP * 1.6));
-        return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+        // The endpoint answers with an object instead of a list when the request is
+        // refused (unknown chat folder, bad avatar, server error). Treat it as a failure:
+        // reporting "no messages" would quietly turn the index into file names only.
+        if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
+        return rows;
       }
       self.onmessage = async (ev) => {
         const { id, url, headers, body, limit, op, query, radius, maxMatches } = ev.data;
         try {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
-          const rows = await res.json();
-          // The endpoint answers with an object instead of a list when the request is
-          // refused (unknown chat folder, bad avatar, server error). Treat it as a failure:
-          // reporting "no messages" would quietly turn the index into file names only.
-          if (!Array.isArray(rows)) throw new Error('response-not-a-chat');
-          const list = rows;
+          const list = await readChat(res);
           // The first row is the chat header; it may carry a chat-bound persona
           const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
           const messages = list.filter((m) => m && typeof m.mes === 'string');
@@ -881,35 +950,8 @@ LM.bridge = (() => {
           if (op === 'ctx') {
             // Locate the matches, then return only a few windows around them: the whole
             // chat never leaves the worker.
-            const frags = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);
-            const r = Number(radius) || 2;
-            const cap = Number(maxMatches) || 3;
-            const hits = [];
-            let matches = 0;
-            for (let i = 0; i < messages.length; i++) {
-              const low = String(messages[i].mes).toLowerCase();
-              if (frags.length && frags.every((f) => low.includes(f))) {
-                matches++;
-                if (hits.length < cap) hits.push(i);
-              }
-            }
-            const windows = hits.map((hitIndex) => {
-              const from = Math.max(0, hitIndex - r);
-              const to = Math.min(messages.length, hitIndex + r + 1);
-              const rows = [];
-              for (let i = from; i < to; i++) {
-                const m = messages[i];
-                rows.push({
-                  floor: i + 1,
-                  name: String(m.name || (m.is_user ? 'You' : '')),
-                  isUser: Boolean(m.is_user),
-                  hit: i === hitIndex,
-                  text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
-                });
-              }
-              return { index: hitIndex, floor: hitIndex + 1, messages: rows };
-            });
-            self.postMessage({ id, ok: true, matches, windows, total: messages.length, persona });
+            const built = buildContext(messages, query, radius, maxMatches);
+            self.postMessage({ id, ok: true, matches: built.matches, windows: built.windows, total: messages.length, persona });
             return;
           }
           const tail = limit > 0 ? messages.slice(-limit).map((m) => {
@@ -954,14 +996,10 @@ LM.bridge = (() => {
     return new Promise((resolve, reject) => {
       const worker = getPeekWorker();
       if (!worker) { reject(new Error('no-worker')); return; }
-      // A blob worker resolves relative URLs against "about:blank", so absolute it is
-      let absUrl = url;
-      try {
-        absUrl = new host.URL(url, host.location.href).href;
-      } catch {
-        reject(new Error('bad-url'));
-        return;
-      }
+      // A blob worker resolves relative URLs against "about:blank", so it needs an
+      // absolute one — resolved the way the page resolves it, sub-path included
+      const absUrl = resolveAbsUrl(url);
+      if (!absUrl) { reject(new Error('bad-url')); return; }
       const id = ++peekSeq;
       const timer = host.setTimeout(() => {
         cleanup();
@@ -1021,10 +1059,7 @@ LM.bridge = (() => {
     }
     // Off-thread parse failed (timeout, CSP, HTTP error) or came back empty: do it here.
     try {
-      const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = await res.json();
-      if (!Array.isArray(rows)) throw new Error('response-not-a-chat');
+      const rows = await readChatRows(url, headers, body);
       return rows
         .filter((m) => m && typeof m.mes === 'string')
         .map((m) => String(m.mes).toLowerCase())
@@ -1032,6 +1067,22 @@ LM.bridge = (() => {
     } catch (err) {
       throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
     }
+  }
+
+  /** Read a chat on the main thread, keeping the server's own answer when it is odd. */
+  async function readChatRows(url, headers, body) {
+    const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    let rows;
+    try {
+      rows = JSON.parse(text);
+    } catch {
+      const type = (res.headers.get('content-type') || 'unknown').split(';')[0];
+      throw new Error(`响应不是 JSON（${res.status} · ${type}）`);
+    }
+    if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
+    return rows;
   }
 
   /**
@@ -1048,12 +1099,25 @@ LM.bridge = (() => {
     const body = activeCtx.isGroup
       ? { id: fileName }
       : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
-    const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
-    return {
-      matches: res.matches || 0,
-      windows: res.windows || [],
-      total: res.total || 0,
-    };
+    try {
+      const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
+      return {
+        matches: res.matches || 0,
+        windows: res.windows || [],
+        total: res.total || 0,
+      };
+    } catch (workerErr) {
+      // Same retry as the index: whatever the worker cannot do, the page can do here —
+      // and if it fails too, this is the error the user will actually read.
+      try {
+        const rows = await readChatRows(url, headers, body);
+        const messages = rows.filter((m) => m && typeof m.mes === 'string');
+        const built = buildContext(messages, query, radius, maxMatches);
+        return { matches: built.matches, windows: built.windows, total: messages.length };
+      } catch (err) {
+        throw new Error(String((err && err.message) || err || workerErr));
+      }
+    }
   }
 
   /**
@@ -1080,10 +1144,7 @@ LM.bridge = (() => {
   }
 
   async function peekMainThread(url, headers, body, limit, activeCtx) {
-    const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(`Peek failed (${res.status})`);
-    const raw = await res.json();
-    const rows = Array.isArray(raw) ? raw : [];
+    const rows = await readChatRows(url, headers, body);
     const messages = rows.filter((m) => m && typeof m.mes === 'string');
     return {
       total: messages.length,
