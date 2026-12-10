@@ -79,6 +79,31 @@ test('the bundle header matches package.json', () => {
   eq(distVersion.version, pkg.version, 'version.json version');
 });
 
+// ── release integrity ────────────────────────────────────────────────────────
+test('version.json size matches the committed bundle', () => {
+  const bundle = fs.readFileSync(path.join(ROOT, 'dist', 'logmanager.bundle.js'));
+  const distVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'version.json'), 'utf8'));
+  eq(distVersion.size, bundle.length, 'version.json size');
+});
+
+test('the committed loader json matches loader/loader.js', () => {
+  // Users paste logmanager-loader.json into Tavern Helper, so a loader edit that never made
+  // it through the build would silently ship the previous logic to every install.
+  const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'loader', 'logmanager-loader.json'), 'utf8'));
+  const code = fs.readFileSync(path.join(ROOT, 'loader', 'loader.js'), 'utf8');
+  eq(json.content, code, 'logmanager-loader.json content');
+});
+
+test('the loader validates the payload hash before running it', () => {
+  const code = fs.readFileSync(path.join(ROOT, 'loader', 'loader.js'), 'utf8');
+  const guard = code.indexOf('actual !== remoteHash');
+  const run = code.lastIndexOf('runBundle(code)');
+  ok(guard > 0, 'loader must compare the embedded hash with version.json');
+  ok(guard < run, 'the hash guard must run before the downloaded bundle executes');
+  ok(/setItem\(CACHE_HASH_KEY, actual\)/.test(code), 'the cache must store the hash that came with the bytes');
+  ok(!/setItem\(CACHE_HASH_KEY, remoteHash\)/.test(code), 'never cache the manifest hash next to unverified bytes');
+});
+
 // ── tag filtering ────────────────────────────────────────────────────────────
 {
   const LM = loadSandbox(['core/env.js']);

@@ -1,0 +1,16 @@
+# 忽略本机构建/调试产物，源码与 dist/ 仍然入库
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+npm-debug.log*
+
+# 本地预览用的无头浏览器配置（由外部测试脚本生成）
+.chrome-profile/
+.chrome-debug/
+_tools/
+
+# 编辑器
+.idea/
+*.swp

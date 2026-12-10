@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.24.1+e5e769ed45
- * Built: 2026-12-10T05:20:05.322Z
+ * ST LogManager v1.25.0+e39d0429fa
+ * Built: 2026-12-10T05:27:31.859Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.24.1",
-    BUILD_HASH: "e5e769ed45",
-    BUILD_TIME: "2026-12-10T05:20:05.322Z",
+    VERSION: "1.25.0",
+    BUILD_HASH: "e39d0429fa",
+    BUILD_TIME: "2026-12-10T05:27:31.859Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2644,6 +2644,20 @@
 
         const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
         const nextHash = hashMatch ? hashMatch[1] : '';
+        if (!nextHash) throw new Error('拉取到的脚本里没有构建哈希');
+
+        // Cross-check the payload against the published manifest. A mismatch means a stale CDN
+        // edge or a half-finished release; running it would mix two builds and the cached hash
+        // would then hide the difference from every later check.
+        let manifestHash = '';
+        try {
+          const verRes = await fetchFresh('dist/version.json', refInfo);
+          const ver = await verRes.json();
+          manifestHash = String(ver?.buildHash || '');
+        } catch {}
+        if (manifestHash && manifestHash !== nextHash) {
+          throw new Error(`版本不一致：version.json=${manifestHash}，脚本=${nextHash}`);
+        }
 
         try {
           host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
@@ -11201,13 +11215,13 @@
       host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
     } = LM.env;
     const { icons, store, bridge, themeEngine, hotReload } = LM;
-
+  
     // The studio drawer lives in its own module; it only needs a way back to the live root
     const studio = LM.studioPanel({
       getRoot: () => rootEl,
       deps: { store, themeEngine, icons, escapeHtml, version: LM.VERSION, buildHash: LM.BUILD_HASH },
     });
-
+  
     const dialogs = LM.dialogs({ getRoot: () => rootEl, deps: { escapeHtml } });
     const picker = LM.pickerPanel({
       getRoot: () => rootEl,
@@ -11759,6 +11773,20 @@
     // so expanding costs nothing while typing and never touches the search path.
     const ctxCache = new Map();   // `${query}\0${fileName}` -> { status, matches, windows, error }
     const ctxOpen = new Set();
+    // Windows are small, but a long session can visit hundreds of distinct queries; an
+    // unbounded map would keep every one of them alive until the panel is closed.
+    const CTX_CACHE_MAX = 24;
+  
+    function ctxSet(key, value) {
+      ctxCache.delete(key);
+      ctxCache.set(key, value);
+      while (ctxCache.size > CTX_CACHE_MAX) {
+        const oldest = ctxCache.keys().next();
+        if (oldest.done || oldest.value === key) break;
+        ctxCache.delete(oldest.value);
+        ctxOpen.delete(oldest.value);
+      }
+    }
   
     function contextKey(fileName, query = store.state.query.trim()) {
       return `${query}\u0000${fileName}`;
@@ -11847,16 +11875,16 @@
       const query = store.state.query.trim();
       const key = contextKey(fileName, query);
       const ctx = store.state.ctx;
-      ctxCache.set(key, { status: 'loading' });
+      ctxSet(key, { status: 'loading' });
       paintContextCard(fileName);
       try {
         const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
         // The query may have moved on while this read was in flight
         if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
-        ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
+        ctxSet(key, { status: 'ready', matches: res.matches, windows: res.windows });
       } catch (err) {
         if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
-        ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
+        ctxSet(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
       }
       paintContextCard(fileName);
     }

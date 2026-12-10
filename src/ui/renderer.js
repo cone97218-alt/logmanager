@@ -562,6 +562,20 @@ LM.renderer = (() => {
   // so expanding costs nothing while typing and never touches the search path.
   const ctxCache = new Map();   // `${query}\0${fileName}` -> { status, matches, windows, error }
   const ctxOpen = new Set();
+  // Windows are small, but a long session can visit hundreds of distinct queries; an
+  // unbounded map would keep every one of them alive until the panel is closed.
+  const CTX_CACHE_MAX = 24;
+
+  function ctxSet(key, value) {
+    ctxCache.delete(key);
+    ctxCache.set(key, value);
+    while (ctxCache.size > CTX_CACHE_MAX) {
+      const oldest = ctxCache.keys().next();
+      if (oldest.done || oldest.value === key) break;
+      ctxCache.delete(oldest.value);
+      ctxOpen.delete(oldest.value);
+    }
+  }
 
   function contextKey(fileName, query = store.state.query.trim()) {
     return `${query}\u0000${fileName}`;
@@ -650,16 +664,16 @@ LM.renderer = (() => {
     const query = store.state.query.trim();
     const key = contextKey(fileName, query);
     const ctx = store.state.ctx;
-    ctxCache.set(key, { status: 'loading' });
+    ctxSet(key, { status: 'loading' });
     paintContextCard(fileName);
     try {
       const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
       // The query may have moved on while this read was in flight
       if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
-      ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
+      ctxSet(key, { status: 'ready', matches: res.matches, windows: res.windows });
     } catch (err) {
       if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
-      ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
+      ctxSet(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
     }
     paintContextCard(fileName);
   }

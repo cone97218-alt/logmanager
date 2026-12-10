@@ -18,6 +18,13 @@
     fn();
   }
 
+  // The bundle carries its own build hash. It is the only trustworthy identity of the bytes
+  // actually received, so every cache write and every execution is keyed on it.
+  function embeddedHash(code) {
+    const m = String(code || '').match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
+    return m ? m[1] : '';
+  }
+
   async function fetchWithTimeout(url, ms = 9000) {
     const ctrl = new host.AbortController();
     const timer = host.setTimeout(() => ctrl.abort(), ms);
@@ -80,8 +87,18 @@
     const cachedCode = host.localStorage?.getItem(CACHE_CODE_KEY);
     cachedHash = host.localStorage?.getItem(CACHE_HASH_KEY) || '';
     if (cachedCode) {
-      runBundle(cachedCode);
-      bootedFromCache = true;
+      const actual = embeddedHash(cachedCode);
+      if (cachedHash && actual && actual !== cachedHash) {
+        // Older loaders could cache a payload next to the wrong hash (version.json won over
+        // the bytes). That pair pins the install to a stale build forever, because the next
+        // boot compares hash to hash and sees no update. Drop it and re-download.
+        host.localStorage?.removeItem(CACHE_CODE_KEY);
+        host.localStorage?.removeItem(CACHE_HASH_KEY);
+        cachedHash = '';
+      } else {
+        runBundle(cachedCode);
+        bootedFromCache = true;
+      }
     }
   } catch (err) {
     console.warn('[ST LogManager Loader] Cache boot skipped:', err);
@@ -105,12 +122,17 @@
     if (shouldDownload) {
       const res = await fetchFresh('dist/logmanager.bundle.js', refInfo);
       const code = await res.text();
+      const actual = embeddedHash(code);
+      if (!actual) throw new Error('下载的脚本里没有构建哈希');
+      // Validate BEFORE executing or caching: a stale CDN edge or a half-written release
+      // must never become the code that runs, and must never be cached as the new version.
+      if (remoteHash && actual !== remoteHash) {
+        throw new Error(`版本不一致：version.json=${remoteHash}，脚本=${actual}`);
+      }
       runBundle(code);
-      const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
-      const finalHash = remoteHash || hashMatch?.[1] || '';
       try {
         host.localStorage?.setItem(CACHE_CODE_KEY, code);
-        if (finalHash) host.localStorage?.setItem(CACHE_HASH_KEY, finalHash);
+        host.localStorage?.setItem(CACHE_HASH_KEY, actual);
       } catch {}
     }
   } catch (err) {

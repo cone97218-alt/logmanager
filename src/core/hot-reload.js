@@ -107,6 +107,20 @@ LM.hotReload = (() => {
 
       const hashMatch = code.match(/BUILD_HASH:\s*"([a-f0-9]+)"/i);
       const nextHash = hashMatch ? hashMatch[1] : '';
+      if (!nextHash) throw new Error('拉取到的脚本里没有构建哈希');
+
+      // Cross-check the payload against the published manifest. A mismatch means a stale CDN
+      // edge or a half-finished release; running it would mix two builds and the cached hash
+      // would then hide the difference from every later check.
+      let manifestHash = '';
+      try {
+        const verRes = await fetchFresh('dist/version.json', refInfo);
+        const ver = await verRes.json();
+        manifestHash = String(ver?.buildHash || '');
+      } catch {}
+      if (manifestHash && manifestHash !== nextHash) {
+        throw new Error(`版本不一致：version.json=${manifestHash}，脚本=${nextHash}`);
+      }
 
       try {
         host.localStorage?.setItem(BUNDLE_CACHE_KEY, code);
