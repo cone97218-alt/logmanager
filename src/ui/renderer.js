@@ -924,10 +924,14 @@ LM.renderer = (() => {
           ? `时间段 ${s.timelineBucket} 内无匹配记录`
           : '暂无聊天记录';
       const canJump = isAway(s) && !s.loading;
+      // A failed read must say what failed, on screen: a toast disappears before a user on
+      // a phone can copy it, and "cannot read" alone tells nobody anything.
+      const detail = s.error && !s.query ? `读取失败：${s.error}` : '';
       feedEl.innerHTML = `
         <div class="lm-empty">
           ${icons.render('empty')}
           <span>${escapeHtml(msg)}</span>
+          ${detail ? `<span class="lm-empty-detail">${escapeHtml(detail)}</span>` : ''}
           ${canJump ? `<button type="button" class="lm-jump-here" data-action="jump-entity">切换到「${escapeHtml(s.ctx?.name || '')}」</button>` : ''}
         </div>
       `;
@@ -1683,7 +1687,7 @@ LM.renderer = (() => {
       if (fetchAbort.signal.aborted) return;
       console.error('[LogManager] Fetch chats failed:', err);
       store.update({ loading: false, revalidating: false, error: err.message }, 'error');
-      toast('error', '无法读取聊天列表');
+      toast('error', `无法读取聊天列表：${err.message}`);
     }
   }
 

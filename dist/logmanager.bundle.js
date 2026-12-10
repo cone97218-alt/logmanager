@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.3+9f05d3f973
- * Built: 2026-12-10T07:02:26.191Z
+ * ST LogManager v1.26.4+42ad7587aa
+ * Built: 2026-12-10T07:05:39.916Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.3",
-    BUILD_HASH: "9f05d3f973",
-    BUILD_TIME: "2026-12-10T07:02:26.191Z",
+    VERSION: "1.26.4",
+    BUILD_HASH: "42ad7587aa",
+    BUILD_TIME: "2026-12-10T07:05:39.916Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4202,9 +4202,17 @@
     padding: 46px 20px;
     border-radius: 20px;
     border: 1px dashed var(--lm-line-strong);
-    color: var(--lm-muted);
-    font-size: 12.5px;
+    color: var(--lm-muted);  font-size: 12.5px;
     text-align: center;
+  }
+  
+  /* Why the read failed, kept on screen: a toast is gone before a phone user can copy it */
+  #st-lm-root .lm-empty-detail {
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: var(--lm-accent);
+    opacity: 0.85;
+    word-break: break-word;
   }
   
   /* Windowed feed sentinel: keeps the DOM bounded on very large archives */
@@ -12412,10 +12420,14 @@
             ? `时间段 ${s.timelineBucket} 内无匹配记录`
             : '暂无聊天记录';
         const canJump = isAway(s) && !s.loading;
+        // A failed read must say what failed, on screen: a toast disappears before a user on
+        // a phone can copy it, and "cannot read" alone tells nobody anything.
+        const detail = s.error && !s.query ? `读取失败：${s.error}` : '';
         feedEl.innerHTML = `
           <div class="lm-empty">
             ${icons.render('empty')}
             <span>${escapeHtml(msg)}</span>
+            ${detail ? `<span class="lm-empty-detail">${escapeHtml(detail)}</span>` : ''}
             ${canJump ? `<button type="button" class="lm-jump-here" data-action="jump-entity">切换到「${escapeHtml(s.ctx?.name || '')}」</button>` : ''}
           </div>
         `;
@@ -13171,7 +13183,7 @@
         if (fetchAbort.signal.aborted) return;
         console.error('[LogManager] Fetch chats failed:', err);
         store.update({ loading: false, revalidating: false, error: err.message }, 'error');
-        toast('error', '无法读取聊天列表');
+        toast('error', `无法读取聊天列表：${err.message}`);
       }
     }
   

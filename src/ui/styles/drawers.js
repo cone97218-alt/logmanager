@@ -444,9 +444,17 @@ LM.styles.push(`
   padding: 46px 20px;
   border-radius: 20px;
   border: 1px dashed var(--lm-line-strong);
-  color: var(--lm-muted);
-  font-size: 12.5px;
+  color: var(--lm-muted);  font-size: 12.5px;
   text-align: center;
+}
+
+/* Why the read failed, kept on screen: a toast is gone before a phone user can copy it */
+#st-lm-root .lm-empty-detail {
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  color: var(--lm-accent);
+  opacity: 0.85;
+  word-break: break-word;
 }
 
 /* Windowed feed sentinel: keeps the DOM bounded on very large archives */
