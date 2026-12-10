@@ -2730,7 +2730,7 @@ LM.baseStyles = (() => {
   font-weight: 600;
 }
 
-#st-lm-root [data-lm-part="card"].is-grid .lm-ctx-msg,
+/* A grid cell is too narrow for a name column, so the context stacks there */
 #st-lm-root [data-lm-part="feed"].is-grid .lm-ctx-msg {
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;

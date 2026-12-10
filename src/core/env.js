@@ -244,9 +244,8 @@ LM.env = (() => {
 // peeks, search context AND the full-text index all read filtered text — instead of being
 // patched into every view that happens to render a message.
 LM.textFilter = (() => {
-  let sources = [];   // [{ source, flags }]
+  let sources = [];   // [{ source, flags }] — also handed to the worker, which cannot close over us
   let regexes = [];
-  let entries = [];
 
   function escapeRe(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -271,7 +270,6 @@ LM.textFilter = (() => {
 
   function compile(input) {
     const { tags, classes } = parse(input);
-    entries = [...new Set([...tags, ...classes.map((c) => `.${c}`)])];
     const specs = [];
     if (tags.length) {
       // <tag …> … </tag>
@@ -316,14 +314,6 @@ LM.textFilter = (() => {
     return sources;
   }
 
-  function list() {
-    return entries;
-  }
-
-  function isActive() {
-    return regexes.length > 0;
-  }
-
   compile('');
-  return { set, strip, spec, list, isActive };
+  return { set, strip, spec };
 })();

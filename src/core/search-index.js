@@ -84,14 +84,6 @@ LM.searchIndex = (() => {
     return buildPromise;
   }
 
-  function isBuilding() {
-    return Boolean(buildPromise);
-  }
-
-  function progress() {
-    return builtFor;
-  }
-
   /**
    * Case-insensitive substring search; every whitespace-separated fragment must appear.
    * Returns the matching file names in the order they were asked for.
@@ -126,17 +118,13 @@ LM.searchIndex = (() => {
   function stats(items) {
     let chars = 0;
     let failed = 0;
-    let ok = 0;
     for (const item of items || []) {
       const entry = texts.get(item.fileName);
       if (!entry) continue;
       if (entry.failed) failed++;
-      else {
-        ok++;
-        chars += entry.text.length;
-      }
+      else chars += entry.text.length;
     }
-    return { ok, failed, chars };
+    return { failed, chars };
   }
 
   /**
@@ -164,8 +152,6 @@ LM.searchIndex = (() => {
     stats,
     isTrusted,
     isReady,
-    isBuilding,
-    progress,
     clear,
   };
 })();

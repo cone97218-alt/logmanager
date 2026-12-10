@@ -122,17 +122,14 @@ LM.renderer = (() => {
         // keep whatever the local index found
       }
       if (signal.aborted) return;
-      setIndexStatus(indexed.chars === 0
-        ? { state: 'warn', total: items.length, failed: indexed.failed }
-        : { state: 'ready', total: items.length, chars: indexed.chars, failed: indexed.failed });
-    } else {
-      setIndexStatus({
-        state: 'ready',
-        total: items.length,
-        chars: indexed.chars,
-        failed: indexed.failed,
-      });
     }
+    // chars === 0 means the index never really held text — say so instead of "ready"
+    setIndexStatus({
+      state: indexed.chars === 0 ? 'warn' : 'ready',
+      total: items.length,
+      chars: indexed.chars,
+      failed: indexed.failed,
+    });
     store.update({ deepResults: results, deepSearching: false }, 'deep');
   }, 180);
 
@@ -147,7 +144,7 @@ LM.renderer = (() => {
 
   // Full-text index progress, shown as a strip under the search row instead of a toast:
   // the user needs to see how far along it is and whether it finished.
-  let indexStatus = { state: 'idle', done: 0, total: 0 };
+  let indexStatus = { state: 'idle' };
   let indexReadyTimer = 0;
 
   function renderIndexStrip() {
@@ -592,7 +589,7 @@ LM.renderer = (() => {
         ${entry.windows.map((w) => `
           <div class="lm-ctx-window">
             ${w.messages.map((m) => `
-              <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}${m.isUser ? ' is-user' : ''}">
+              <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}">
                 <span class="lm-ctx-who"><i>${escapeHtml(m.name || '')}</i><b>${m.floor} 楼</b></span>
                 <p class="lm-ctx-text">${highlightHtml(m.text, query)}</p>
               </div>
@@ -642,9 +639,11 @@ LM.renderer = (() => {
     paintContextCard(fileName);
     try {
       const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
-      if (store.state.ctx !== ctx) return;
+      // The query may have moved on while this read was in flight
+      if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
       ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
     } catch (err) {
+      if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
       ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
     }
     paintContextCard(fileName);
@@ -656,18 +655,22 @@ LM.renderer = (() => {
   function applyHiddenTags(value) {
     const v = String(value || '').trim();
     if (store.state.hiddenTags === v) return;
+    // Preview text is derived from the unfiltered string, so no chat has to be refetched
     LM.textFilter.set(v);
-    for (const it of store.state.items) {
-      if (typeof it.previewRaw === 'string') it.preview = LM.textFilter.strip(it.previewRaw).trim();
-    }
+    const nextItems = store.state.items.map((it) => (
+      typeof it.previewRaw === 'string'
+        ? { ...it, preview: LM.textFilter.strip(it.previewRaw).trim() }
+        : it
+    ));
     LM.searchIndex.clear();
     clearContext();
-    store.update({ hiddenTags: v, items: store.state.items.slice() }, 'list');
+    store.update({ hiddenTags: v, items: nextItems }, 'list');
     if (store.state.deepSearch && store.state.query.trim()) triggerDeepSearch(store.state.query.trim());
   }
   const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
 
-  function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
+  function renderCardHtml(item, idx, s) {
+    // "Current chat" only means something for the entity you are actually chatting in
     const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
     const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
     const isPinned = store.isPinned(item.fileName);
@@ -1330,7 +1333,7 @@ LM.renderer = (() => {
     const ctx = bridge.contextForEntity(entity);
     if (!ctx.valid) return;
     // A different entity gets its own index; drop the stale status line
-    if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle', done: 0, total: 0 });
+    if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle' });
     store.update({
       ctx,
       pickerOpen: false,
@@ -3182,7 +3185,7 @@ LM.renderer = (() => {
       host.clearTimeout(indexReadyTimer);
       indexReadyTimer = 0;
     }
-    indexStatus = { state: 'idle', done: 0, total: 0 };
+    indexStatus = { state: 'idle' };
     pendingDeleteFile = null;
     pendingBackupDelete = null;
     sheetConfirmDelete = false;

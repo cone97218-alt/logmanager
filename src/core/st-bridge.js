@@ -895,7 +895,6 @@ LM.bridge = (() => {
         picked.push({
           floor: i + 1,
           name: String(m.name || (m.is_user ? 'You' : '')),
-          isUser: Boolean(m.is_user),
           hit: i === hitIndex,
           text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
         });
@@ -1061,6 +1060,20 @@ LM.bridge = (() => {
   }
 
   /**
+   * The one place that knows how to address a chat file. Character chats are keyed by the
+   * owner's avatar directory, group chats by id — keep that rule in a single spot so every
+   * reader (peek, text, context, persona) cannot drift apart.
+   */
+  function chatRequest(activeCtx, fileName) {
+    return activeCtx.isGroup
+      ? { url: '/api/chats/group/get', body: { id: fileName } }
+      : {
+        url: '/api/chats/get',
+        body: { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId },
+      };
+  }
+
+  /**
    * Full plain text of one chat, parsed off the main thread — the deep-search index input.
    *
    * A worker that answers with an empty body, times out, or is blocked by the browser's
@@ -1071,10 +1084,7 @@ LM.bridge = (() => {
   async function fetchChatText(activeCtx, fileName) {
     if (!activeCtx?.valid || !fileName) return '';
     const headers = await getRequestHeaders();
-    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-    const body = activeCtx.isGroup
-      ? { id: fileName }
-      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    const { url, body } = chatRequest(activeCtx, fileName);
     let workerError = null;
     try {
       const res = await peekViaWorker(url, headers, body, 0, 'text');
@@ -1099,6 +1109,11 @@ LM.bridge = (() => {
   /** Read a chat on the main thread, keeping the server's own answer when it is odd. */
   async function readChatRows(url, headers, body) {
     const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    return readChatResponse(res);
+  }
+
+  /** Shared parsing for every chat read, on either thread. */
+  async function readChatResponse(res) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     let rows;
@@ -1109,7 +1124,7 @@ LM.bridge = (() => {
       throw new Error(`响应不是 JSON（${res.status} · ${type}）`);
     }
     if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
-    // Same rule as the worker: hidden tag blocks never reach any view or the index
+    // Hidden tag blocks never reach a view or the index, whichever thread read them
     for (const row of rows) {
       if (row && typeof row.mes === 'string') row.mes = LM.textFilter.strip(row.mes);
     }
@@ -1123,28 +1138,20 @@ LM.bridge = (() => {
    */
   async function fetchChatContext(activeCtx, fileName, query, { radius = 2, maxMatches = 3 } = {}) {
     if (!activeCtx?.valid || !fileName || !String(query || '').trim()) {
-      return { matches: 0, windows: [], total: 0 };
+      return { matches: 0, windows: [] };
     }
     const headers = await getRequestHeaders();
-    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-    const body = activeCtx.isGroup
-      ? { id: fileName }
-      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    const { url, body } = chatRequest(activeCtx, fileName);
     try {
       const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
-      return {
-        matches: res.matches || 0,
-        windows: res.windows || [],
-        total: res.total || 0,
-      };
+      return { matches: res.matches || 0, windows: res.windows || [] };
     } catch (workerErr) {
       // Same retry as the index: whatever the worker cannot do, the page can do here —
       // and if it fails too, this is the error the user will actually read.
       try {
         const rows = await readChatRows(url, headers, body);
         const messages = rows.filter((m) => m && typeof m.mes === 'string');
-        const built = buildContext(messages, query, radius, maxMatches);
-        return { matches: built.matches, windows: built.windows, total: messages.length };
+        return buildContext(messages, query, radius, maxMatches);
       } catch (err) {
         throw new Error(String((err && err.message) || err || workerErr));
       }
@@ -1169,7 +1176,13 @@ LM.bridge = (() => {
       signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`响应不是 JSON（${res.status}）`);
+    }
     const list = Array.isArray(data) ? data : Object.values(data || {});
     return list.map(normalizeChatRow).filter((item) => item.fileName);
   }
@@ -1197,18 +1210,16 @@ LM.bridge = (() => {
   async function fetchChatPersona(activeCtx, fileName) {
     if (!activeCtx?.valid || !fileName) return '';
     const headers = await getRequestHeaders();
-    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-    const body = activeCtx.isGroup
-      ? { id: fileName }
-      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    const { url, body } = chatRequest(activeCtx, fileName);
     try {
       const res = await peekViaWorker(url, headers, body, 0);
       return String(res?.persona || '');
     } catch {
-      if (typeof host.Worker === 'function' && peekWorker) return '';
+      // A worker that exists but failed must not swallow the header: retry here, exactly
+      // like the body readers, or a locked chat silently loses its persona.
       try {
-        const res = await peekMainThread(url, headers, body, 0, activeCtx);
-        return String(res?.persona || '');
+        const rows = await readChatRows(url, headers, body);
+        return String((rows[0] && rows[0].chat_metadata && rows[0].chat_metadata.persona) || '');
       } catch {
         return '';
       }
@@ -1226,10 +1237,7 @@ LM.bridge = (() => {
     }
 
     const headers = await getRequestHeaders();
-    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-    const body = activeCtx.isGroup
-      ? { id: fileName }
-      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    const { url, body } = chatRequest(activeCtx, fileName);
 
     let result;
     try {

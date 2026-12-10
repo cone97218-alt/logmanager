@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.21.0+18d8592a41
- * Built: 2026-12-10T04:38:42.972Z
+ * ST LogManager v1.21.1+fc03df1105
+ * Built: 2026-12-10T04:45:48.070Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.21.0",
-    BUILD_HASH: "18d8592a41",
-    BUILD_TIME: "2026-12-10T04:38:42.972Z",
+    VERSION: "1.21.1",
+    BUILD_HASH: "fc03df1105",
+    BUILD_TIME: "2026-12-10T04:45:48.070Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -261,9 +261,8 @@
   // peeks, search context AND the full-text index all read filtered text — instead of being
   // patched into every view that happens to render a message.
   LM.textFilter = (() => {
-    let sources = [];   // [{ source, flags }]
+    let sources = [];   // [{ source, flags }] — also handed to the worker, which cannot close over us
     let regexes = [];
-    let entries = [];
 
     function escapeRe(s) {
       return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -288,7 +287,6 @@
 
     function compile(input) {
       const { tags, classes } = parse(input);
-      entries = [...new Set([...tags, ...classes.map((c) => `.${c}`)])];
       const specs = [];
       if (tags.length) {
         // <tag …> … </tag>
@@ -333,16 +331,8 @@
       return sources;
     }
 
-    function list() {
-      return entries;
-    }
-
-    function isActive() {
-      return regexes.length > 0;
-    }
-
     compile('');
-    return { set, strip, spec, list, isActive };
+    return { set, strip, spec };
   })();
 
   // === MODULE: core/covers.js ===
@@ -1544,7 +1534,6 @@
           picked.push({
             floor: i + 1,
             name: String(m.name || (m.is_user ? 'You' : '')),
-            isUser: Boolean(m.is_user),
             hit: i === hitIndex,
             text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
           });
@@ -1710,6 +1699,20 @@
     }
   
     /**
+     * The one place that knows how to address a chat file. Character chats are keyed by the
+     * owner's avatar directory, group chats by id — keep that rule in a single spot so every
+     * reader (peek, text, context, persona) cannot drift apart.
+     */
+    function chatRequest(activeCtx, fileName) {
+      return activeCtx.isGroup
+        ? { url: '/api/chats/group/get', body: { id: fileName } }
+        : {
+          url: '/api/chats/get',
+          body: { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId },
+        };
+    }
+  
+    /**
      * Full plain text of one chat, parsed off the main thread — the deep-search index input.
      *
      * A worker that answers with an empty body, times out, or is blocked by the browser's
@@ -1720,10 +1723,7 @@
     async function fetchChatText(activeCtx, fileName) {
       if (!activeCtx?.valid || !fileName) return '';
       const headers = await getRequestHeaders();
-      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-      const body = activeCtx.isGroup
-        ? { id: fileName }
-        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      const { url, body } = chatRequest(activeCtx, fileName);
       let workerError = null;
       try {
         const res = await peekViaWorker(url, headers, body, 0, 'text');
@@ -1748,6 +1748,11 @@
     /** Read a chat on the main thread, keeping the server's own answer when it is odd. */
     async function readChatRows(url, headers, body) {
       const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+      return readChatResponse(res);
+    }
+  
+    /** Shared parsing for every chat read, on either thread. */
+    async function readChatResponse(res) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       let rows;
@@ -1758,7 +1763,7 @@
         throw new Error(`响应不是 JSON（${res.status} · ${type}）`);
       }
       if (!Array.isArray(rows)) throw new Error('响应不是聊天记录');
-      // Same rule as the worker: hidden tag blocks never reach any view or the index
+      // Hidden tag blocks never reach a view or the index, whichever thread read them
       for (const row of rows) {
         if (row && typeof row.mes === 'string') row.mes = LM.textFilter.strip(row.mes);
       }
@@ -1772,28 +1777,20 @@
      */
     async function fetchChatContext(activeCtx, fileName, query, { radius = 2, maxMatches = 3 } = {}) {
       if (!activeCtx?.valid || !fileName || !String(query || '').trim()) {
-        return { matches: 0, windows: [], total: 0 };
+        return { matches: 0, windows: [] };
       }
       const headers = await getRequestHeaders();
-      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-      const body = activeCtx.isGroup
-        ? { id: fileName }
-        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      const { url, body } = chatRequest(activeCtx, fileName);
       try {
         const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
-        return {
-          matches: res.matches || 0,
-          windows: res.windows || [],
-          total: res.total || 0,
-        };
+        return { matches: res.matches || 0, windows: res.windows || [] };
       } catch (workerErr) {
         // Same retry as the index: whatever the worker cannot do, the page can do here —
         // and if it fails too, this is the error the user will actually read.
         try {
           const rows = await readChatRows(url, headers, body);
           const messages = rows.filter((m) => m && typeof m.mes === 'string');
-          const built = buildContext(messages, query, radius, maxMatches);
-          return { matches: built.matches, windows: built.windows, total: messages.length };
+          return buildContext(messages, query, radius, maxMatches);
         } catch (err) {
           throw new Error(String((err && err.message) || err || workerErr));
         }
@@ -1818,7 +1815,13 @@
         signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`响应不是 JSON（${res.status}）`);
+      }
       const list = Array.isArray(data) ? data : Object.values(data || {});
       return list.map(normalizeChatRow).filter((item) => item.fileName);
     }
@@ -1846,18 +1849,16 @@
     async function fetchChatPersona(activeCtx, fileName) {
       if (!activeCtx?.valid || !fileName) return '';
       const headers = await getRequestHeaders();
-      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-      const body = activeCtx.isGroup
-        ? { id: fileName }
-        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      const { url, body } = chatRequest(activeCtx, fileName);
       try {
         const res = await peekViaWorker(url, headers, body, 0);
         return String(res?.persona || '');
       } catch {
-        if (typeof host.Worker === 'function' && peekWorker) return '';
+        // A worker that exists but failed must not swallow the header: retry here, exactly
+        // like the body readers, or a locked chat silently loses its persona.
         try {
-          const res = await peekMainThread(url, headers, body, 0, activeCtx);
-          return String(res?.persona || '');
+          const rows = await readChatRows(url, headers, body);
+          return String((rows[0] && rows[0].chat_metadata && rows[0].chat_metadata.persona) || '');
         } catch {
           return '';
         }
@@ -1875,10 +1876,7 @@
       }
   
       const headers = await getRequestHeaders();
-      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
-      const body = activeCtx.isGroup
-        ? { id: fileName }
-        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      const { url, body } = chatRequest(activeCtx, fileName);
   
       let result;
       try {
@@ -2435,14 +2433,6 @@
       return buildPromise;
     }
 
-    function isBuilding() {
-      return Boolean(buildPromise);
-    }
-
-    function progress() {
-      return builtFor;
-    }
-
     /**
      * Case-insensitive substring search; every whitespace-separated fragment must appear.
      * Returns the matching file names in the order they were asked for.
@@ -2477,17 +2467,13 @@
     function stats(items) {
       let chars = 0;
       let failed = 0;
-      let ok = 0;
       for (const item of items || []) {
         const entry = texts.get(item.fileName);
         if (!entry) continue;
         if (entry.failed) failed++;
-        else {
-          ok++;
-          chars += entry.text.length;
-        }
+        else chars += entry.text.length;
       }
-      return { ok, failed, chars };
+      return { failed, chars };
     }
 
     /**
@@ -2515,8 +2501,6 @@
       stats,
       isTrusted,
       isReady,
-      isBuilding,
-      progress,
       clear,
     };
   })();
@@ -5414,7 +5398,7 @@
     font-weight: 600;
   }
   
-  #st-lm-root [data-lm-part="card"].is-grid .lm-ctx-msg,
+  /* A grid cell is too narrow for a name column, so the context stacks there */
   #st-lm-root [data-lm-part="feed"].is-grid .lm-ctx-msg {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -10662,17 +10646,14 @@
           // keep whatever the local index found
         }
         if (signal.aborted) return;
-        setIndexStatus(indexed.chars === 0
-          ? { state: 'warn', total: items.length, failed: indexed.failed }
-          : { state: 'ready', total: items.length, chars: indexed.chars, failed: indexed.failed });
-      } else {
-        setIndexStatus({
-          state: 'ready',
-          total: items.length,
-          chars: indexed.chars,
-          failed: indexed.failed,
-        });
       }
+      // chars === 0 means the index never really held text — say so instead of "ready"
+      setIndexStatus({
+        state: indexed.chars === 0 ? 'warn' : 'ready',
+        total: items.length,
+        chars: indexed.chars,
+        failed: indexed.failed,
+      });
       store.update({ deepResults: results, deepSearching: false }, 'deep');
     }, 180);
   
@@ -10687,7 +10668,7 @@
   
     // Full-text index progress, shown as a strip under the search row instead of a toast:
     // the user needs to see how far along it is and whether it finished.
-    let indexStatus = { state: 'idle', done: 0, total: 0 };
+    let indexStatus = { state: 'idle' };
     let indexReadyTimer = 0;
   
     function renderIndexStrip() {
@@ -11132,7 +11113,7 @@
           ${entry.windows.map((w) => `
             <div class="lm-ctx-window">
               ${w.messages.map((m) => `
-                <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}${m.isUser ? ' is-user' : ''}">
+                <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}">
                   <span class="lm-ctx-who"><i>${escapeHtml(m.name || '')}</i><b>${m.floor} 楼</b></span>
                   <p class="lm-ctx-text">${highlightHtml(m.text, query)}</p>
                 </div>
@@ -11182,9 +11163,11 @@
       paintContextCard(fileName);
       try {
         const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
-        if (store.state.ctx !== ctx) return;
+        // The query may have moved on while this read was in flight
+        if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
         ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
       } catch (err) {
+        if (store.state.ctx !== ctx || store.state.query.trim() !== query) return;
         ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
       }
       paintContextCard(fileName);
@@ -11196,18 +11179,22 @@
     function applyHiddenTags(value) {
       const v = String(value || '').trim();
       if (store.state.hiddenTags === v) return;
+      // Preview text is derived from the unfiltered string, so no chat has to be refetched
       LM.textFilter.set(v);
-      for (const it of store.state.items) {
-        if (typeof it.previewRaw === 'string') it.preview = LM.textFilter.strip(it.previewRaw).trim();
-      }
+      const nextItems = store.state.items.map((it) => (
+        typeof it.previewRaw === 'string'
+          ? { ...it, preview: LM.textFilter.strip(it.previewRaw).trim() }
+          : it
+      ));
       LM.searchIndex.clear();
       clearContext();
-      store.update({ hiddenTags: v, items: store.state.items.slice() }, 'list');
+      store.update({ hiddenTags: v, items: nextItems }, 'list');
       if (store.state.deepSearch && store.state.query.trim()) triggerDeepSearch(store.state.query.trim());
     }
     const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
   
-    function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
+    function renderCardHtml(item, idx, s) {
+      // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
       const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
       const isPinned = store.isPinned(item.fileName);
@@ -11870,7 +11857,7 @@
       const ctx = bridge.contextForEntity(entity);
       if (!ctx.valid) return;
       // A different entity gets its own index; drop the stale status line
-      if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle', done: 0, total: 0 });
+      if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle' });
       store.update({
         ctx,
         pickerOpen: false,
@@ -13722,7 +13709,7 @@
         host.clearTimeout(indexReadyTimer);
         indexReadyTimer = 0;
       }
-      indexStatus = { state: 'idle', done: 0, total: 0 };
+      indexStatus = { state: 'idle' };
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;
