@@ -839,8 +839,24 @@ LM.bridge = (() => {
     if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
     const src = `
       const MAX = ${PEEK_TEXT_MAX};
+      // Long messages are clipped around the interesting part so a context panel never
+      // ships a 200KB wall of text back to the main thread.
+      const CLIP = 260;
+      function clipAround(text, frags) {
+        if (text.length <= CLIP * 2) return text;
+        let at = -1;
+        const low = text.toLowerCase();
+        for (const f of frags) {
+          const p = low.indexOf(f);
+          if (p >= 0 && (at < 0 || p < at)) at = p;
+        }
+        if (at < 0) return text.slice(0, CLIP) + '…';
+        const start = Math.max(0, at - Math.floor(CLIP / 2));
+        const end = Math.min(text.length, start + Math.floor(CLIP * 1.6));
+        return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+      }
       self.onmessage = async (ev) => {
-        const { id, url, headers, body, limit, op } = ev.data;
+        const { id, url, headers, body, limit, op, query, radius, maxMatches } = ev.data;
         try {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -860,6 +876,40 @@ LM.bridge = (() => {
               text += String(messages[i].mes).toLowerCase() + '\\n';
             }
             self.postMessage({ id, ok: true, text, count: messages.length, persona });
+            return;
+          }
+          if (op === 'ctx') {
+            // Locate the matches, then return only a few windows around them: the whole
+            // chat never leaves the worker.
+            const frags = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);
+            const r = Number(radius) || 2;
+            const cap = Number(maxMatches) || 3;
+            const hits = [];
+            let matches = 0;
+            for (let i = 0; i < messages.length; i++) {
+              const low = String(messages[i].mes).toLowerCase();
+              if (frags.length && frags.every((f) => low.includes(f))) {
+                matches++;
+                if (hits.length < cap) hits.push(i);
+              }
+            }
+            const windows = hits.map((hitIndex) => {
+              const from = Math.max(0, hitIndex - r);
+              const to = Math.min(messages.length, hitIndex + r + 1);
+              const rows = [];
+              for (let i = from; i < to; i++) {
+                const m = messages[i];
+                rows.push({
+                  floor: i + 1,
+                  name: String(m.name || (m.is_user ? 'You' : '')),
+                  isUser: Boolean(m.is_user),
+                  hit: i === hitIndex,
+                  text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
+                });
+              }
+              return { index: hitIndex, floor: hitIndex + 1, messages: rows };
+            });
+            self.postMessage({ id, ok: true, matches, windows, total: messages.length, persona });
             return;
           }
           const tail = limit > 0 ? messages.slice(-limit).map((m) => {
@@ -900,7 +950,7 @@ LM.bridge = (() => {
     try { if (url) host.URL.revokeObjectURL(url); } catch {}
   }
 
-  function peekViaWorker(url, headers, body, limit, op = 'peek') {
+  function peekViaWorker(url, headers, body, limit, op = 'peek', extra = null) {
     return new Promise((resolve, reject) => {
       const worker = getPeekWorker();
       if (!worker) { reject(new Error('no-worker')); return; }
@@ -929,6 +979,8 @@ LM.bridge = (() => {
             messages: ev.data.messages,
             persona: ev.data.persona || '',
             text: ev.data.text || '',
+            matches: ev.data.matches || 0,
+            windows: ev.data.windows || [],
           });
         } else {
           reject(new Error(ev.data.error));
@@ -939,7 +991,7 @@ LM.bridge = (() => {
         worker.removeEventListener('message', onMessage);
       }
       worker.addEventListener('message', onMessage);
-      worker.postMessage({ id, url: absUrl, headers, body, limit, op });
+      worker.postMessage({ id, url: absUrl, headers, body, limit, op, ...(extra || {}) });
     });
   }
 
@@ -980,6 +1032,28 @@ LM.bridge = (() => {
     } catch (err) {
       throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
     }
+  }
+
+  /**
+   * Matched context for a full-text hit: the hit floor plus a couple of neighbours.
+   * The worker finds the matches and returns only those windows, so the main thread
+   * never receives (or renders) a whole multi-megabyte chat.
+   */
+  async function fetchChatContext(activeCtx, fileName, query, { radius = 2, maxMatches = 3 } = {}) {
+    if (!activeCtx?.valid || !fileName || !String(query || '').trim()) {
+      return { matches: 0, windows: [], total: 0 };
+    }
+    const headers = await getRequestHeaders();
+    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+    const body = activeCtx.isGroup
+      ? { id: fileName }
+      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
+    return {
+      matches: res.matches || 0,
+      windows: res.windows || [],
+      total: res.total || 0,
+    };
   }
 
   /**
@@ -1112,6 +1186,7 @@ LM.bridge = (() => {
     peekBackupMessages,
     fetchChatPersona,
     fetchChatText,
+    fetchChatContext,
     downloadBackupFile,
     restoreBackup,
     deleteBackup,

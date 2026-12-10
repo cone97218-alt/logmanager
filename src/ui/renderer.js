@@ -140,6 +140,7 @@ LM.renderer = (() => {
   // around mid-word (and, in deep mode, started a scan per letter).
   const applySearchQuery = debounce((value) => {
     if (store.state.query === value) return;
+    clearContext();
     store.update({ query: value, focusedIndex: -1 }, 'search');
     if (store.state.deepSearch) triggerDeepSearch(value);
   }, 350);
@@ -543,8 +544,113 @@ LM.renderer = (() => {
     }
   }
 
-  function renderCardHtml(item, idx, s) {
-    // "Current chat" only means something for the entity you are actually chatting in
+  // ── Matched context for full-text hits ────────────────────────────────────
+  // A deep-search card can be expanded in place to show the floor that matched plus its
+  // neighbours. The windows are fetched on demand (one worker parse of that single chat),
+  // so expanding costs nothing while typing and never touches the search path.
+  const ctxCache = new Map();   // `${query}\0${fileName}` -> { status, matches, windows, error }
+  const ctxOpen = new Set();
+
+  function contextKey(fileName, query = store.state.query.trim()) {
+    return `${query}\u0000${fileName}`;
+  }
+
+  function clearContext() {
+    ctxCache.clear();
+    ctxOpen.clear();
+  }
+
+  /** Escape first, then wrap the escaped fragments — both sides match the same way. */
+  function highlightHtml(text, query) {
+    const safe = escapeHtml(text);
+    const frags = String(query || '').trim().split(/\s+/).filter(Boolean);
+    if (!frags.length) return safe;
+    const parts = frags.map((f) => escapeHtml(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    try {
+      return safe.replace(new RegExp(`(${parts.join('|')})`, 'gi'), '<mark>$1</mark>');
+    } catch {
+      return safe;
+    }
+  }
+
+  function contextPanelHtml(entry, query) {
+    if (!entry || entry.status === 'loading') {
+      return `<div class="lm-ctx-body is-loading">${icons.render('refresh', 'fa-spin')}<span>读取上下文…</span></div>`;
+    }
+    if (entry.status === 'error') {
+      return `<div class="lm-ctx-body is-error">${icons.render('warn')}<span>${escapeHtml(entry.error || '上下文读取失败')}</span></div>`;
+    }
+    if (!entry.windows?.length) {
+      return `<div class="lm-ctx-body"><span>这份存档里没有找到这一句</span></div>`;
+    }
+    const hidden = entry.matches > entry.windows.length
+      ? ` · 还有 ${entry.matches - entry.windows.length} 处`
+      : '';
+    return `
+      <div class="lm-ctx-body">
+        <div class="lm-ctx-head">命中 ${entry.matches} 处${hidden}</div>
+        ${entry.windows.map((w) => `
+          <div class="lm-ctx-window">
+            ${w.messages.map((m) => `
+              <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}${m.isUser ? ' is-user' : ''}">
+                <span class="lm-ctx-who"><i>${escapeHtml(m.name || '')}</i><b>${m.floor} 楼</b></span>
+                <p class="lm-ctx-text">${highlightHtml(m.text, query)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function contextHtml(fileName, query) {
+    const key = contextKey(fileName, query);
+    const open = ctxOpen.has(key);
+    const entry = ctxCache.get(key);
+    return `
+      <button type="button" class="lm-ctx-chip${open ? ' is-open' : ''}" data-action="toggle-context" data-file="${escapeHtml(fileName)}">
+        ${icons.render('search')}<span>上下文</span>
+      </button>
+      ${open ? contextPanelHtml(entry, query) : ''}
+    `;
+  }
+
+  function paintContextCard(fileName) {
+    const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
+    const slot = cardEl?.querySelector(':scope > .lm-ctx');
+    if (!slot) return;
+    slot.innerHTML = contextHtml(fileName, store.state.query.trim());
+  }
+
+  /** Deep results are the only place a hit can be inspected, so only they get the chip. */
+  function decorateDeepCards(feedEl, s) {
+    if (!s.deepSearch || !Array.isArray(s.deepResults) || !s.query.trim()) return;
+    const query = s.query.trim();
+    for (const card of feedEl.querySelectorAll('[data-lm-part="card"]')) {
+      const wrap = doc.createElement('div');
+      wrap.className = 'lm-ctx';
+      wrap.innerHTML = contextHtml(card.dataset.file, query);
+      card.appendChild(wrap);
+    }
+  }
+
+  async function loadContext(fileName) {
+    const query = store.state.query.trim();
+    const key = contextKey(fileName, query);
+    const ctx = store.state.ctx;
+    ctxCache.set(key, { status: 'loading' });
+    paintContextCard(fileName);
+    try {
+      const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
+      if (store.state.ctx !== ctx) return;
+      ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
+    } catch (err) {
+      ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
+    }
+    paintContextCard(fileName);
+  }
+
+  function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
     const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
     const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
     const isPinned = store.isPinned(item.fileName);
@@ -731,6 +837,10 @@ LM.renderer = (() => {
         input.select();
       }
     }
+
+    // Full-text hits get an inline context expander (last child of the card, so every
+    // theme's own card markup still applies)
+    decorateDeepCards(feedEl, s);
   }
 
   /** Keyboard focus is a class swap, never a re-render. */
@@ -1733,6 +1843,8 @@ LM.renderer = (() => {
 
   function renderAll(reason = 'update') {
     if (!rootEl) return;
+    // A different entity means every cached context window belongs to another character
+    if (reason === 'character') clearContext();
     if (reason === 'picker') {
       safeCall(renderPicker, 'picker');
       return;
@@ -2449,8 +2561,21 @@ LM.renderer = (() => {
             store.update({ studioOpen: !s.studioOpen, backupsOpen: false, actionSheetFile: null }, 'studio');
             break;
           case 'clear-search':
+            clearContext();
             store.update({ query: '', deepResults: null }, 'search');
             break;
+          case 'toggle-context': {
+            const key = contextKey(file);
+            if (ctxOpen.has(key)) {
+              ctxOpen.delete(key);
+              paintContextCard(file);
+              break;
+            }
+            ctxOpen.add(key);
+            paintContextCard(file);
+            if (!ctxCache.has(key) || ctxCache.get(key).status === 'error') void loadContext(file);
+            break;
+          }
           case 'jump-entity':
             void jumpToViewed(null);
             break;

@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.19.1+ba630e3aac
- * Built: 2026-12-10T04:02:27.720Z
+ * ST LogManager v1.20.0+0a8f463334
+ * Built: 2026-12-10T04:18:42.035Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.19.1",
-    BUILD_HASH: "ba630e3aac",
-    BUILD_TIME: "2026-12-10T04:02:27.720Z",
+    VERSION: "1.20.0",
+    BUILD_HASH: "0a8f463334",
+    BUILD_TIME: "2026-12-10T04:18:42.035Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1398,8 +1398,24 @@
       if (typeof host.Worker !== 'function' || typeof host.Blob !== 'function') return null;
       const src = `
         const MAX = ${PEEK_TEXT_MAX};
+        // Long messages are clipped around the interesting part so a context panel never
+        // ships a 200KB wall of text back to the main thread.
+        const CLIP = 260;
+        function clipAround(text, frags) {
+          if (text.length <= CLIP * 2) return text;
+          let at = -1;
+          const low = text.toLowerCase();
+          for (const f of frags) {
+            const p = low.indexOf(f);
+            if (p >= 0 && (at < 0 || p < at)) at = p;
+          }
+          if (at < 0) return text.slice(0, CLIP) + '…';
+          const start = Math.max(0, at - Math.floor(CLIP / 2));
+          const end = Math.min(text.length, start + Math.floor(CLIP * 1.6));
+          return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+        }
         self.onmessage = async (ev) => {
-          const { id, url, headers, body, limit, op } = ev.data;
+          const { id, url, headers, body, limit, op, query, radius, maxMatches } = ev.data;
           try {
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1419,6 +1435,40 @@
                 text += String(messages[i].mes).toLowerCase() + '\\n';
               }
               self.postMessage({ id, ok: true, text, count: messages.length, persona });
+              return;
+            }
+            if (op === 'ctx') {
+              // Locate the matches, then return only a few windows around them: the whole
+              // chat never leaves the worker.
+              const frags = String(query || '').toLowerCase().split(/\\s+/).filter(Boolean);
+              const r = Number(radius) || 2;
+              const cap = Number(maxMatches) || 3;
+              const hits = [];
+              let matches = 0;
+              for (let i = 0; i < messages.length; i++) {
+                const low = String(messages[i].mes).toLowerCase();
+                if (frags.length && frags.every((f) => low.includes(f))) {
+                  matches++;
+                  if (hits.length < cap) hits.push(i);
+                }
+              }
+              const windows = hits.map((hitIndex) => {
+                const from = Math.max(0, hitIndex - r);
+                const to = Math.min(messages.length, hitIndex + r + 1);
+                const rows = [];
+                for (let i = from; i < to; i++) {
+                  const m = messages[i];
+                  rows.push({
+                    floor: i + 1,
+                    name: String(m.name || (m.is_user ? 'You' : '')),
+                    isUser: Boolean(m.is_user),
+                    hit: i === hitIndex,
+                    text: i === hitIndex ? clipAround(String(m.mes), frags) : String(m.mes).slice(0, 180),
+                  });
+                }
+                return { index: hitIndex, floor: hitIndex + 1, messages: rows };
+              });
+              self.postMessage({ id, ok: true, matches, windows, total: messages.length, persona });
               return;
             }
             const tail = limit > 0 ? messages.slice(-limit).map((m) => {
@@ -1459,7 +1509,7 @@
       try { if (url) host.URL.revokeObjectURL(url); } catch {}
     }
   
-    function peekViaWorker(url, headers, body, limit, op = 'peek') {
+    function peekViaWorker(url, headers, body, limit, op = 'peek', extra = null) {
       return new Promise((resolve, reject) => {
         const worker = getPeekWorker();
         if (!worker) { reject(new Error('no-worker')); return; }
@@ -1488,6 +1538,8 @@
               messages: ev.data.messages,
               persona: ev.data.persona || '',
               text: ev.data.text || '',
+              matches: ev.data.matches || 0,
+              windows: ev.data.windows || [],
             });
           } else {
             reject(new Error(ev.data.error));
@@ -1498,7 +1550,7 @@
           worker.removeEventListener('message', onMessage);
         }
         worker.addEventListener('message', onMessage);
-        worker.postMessage({ id, url: absUrl, headers, body, limit, op });
+        worker.postMessage({ id, url: absUrl, headers, body, limit, op, ...(extra || {}) });
       });
     }
   
@@ -1539,6 +1591,28 @@
       } catch (err) {
         throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
       }
+    }
+  
+    /**
+     * Matched context for a full-text hit: the hit floor plus a couple of neighbours.
+     * The worker finds the matches and returns only those windows, so the main thread
+     * never receives (or renders) a whole multi-megabyte chat.
+     */
+    async function fetchChatContext(activeCtx, fileName, query, { radius = 2, maxMatches = 3 } = {}) {
+      if (!activeCtx?.valid || !fileName || !String(query || '').trim()) {
+        return { matches: 0, windows: [], total: 0 };
+      }
+      const headers = await getRequestHeaders();
+      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+      const body = activeCtx.isGroup
+        ? { id: fileName }
+        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      const res = await peekViaWorker(url, headers, body, 0, 'ctx', { query, radius, maxMatches });
+      return {
+        matches: res.matches || 0,
+        windows: res.windows || [],
+        total: res.total || 0,
+      };
     }
   
     /**
@@ -1671,6 +1745,7 @@
       peekBackupMessages,
       fetchChatPersona,
       fetchChatText,
+      fetchChatContext,
       downloadBackupFile,
       restoreBackup,
       deleteBackup,
@@ -4973,6 +5048,157 @@
   
   #st-lm-root .lm-bpeek .lm-peek-body {
     padding-top: 12px;
+  }
+  
+  /* ── Matched context inside a search hit ─────────────────────────────────
+     Appended as the last child of the card, so it inherits each theme's card
+     frame instead of guessing at every theme's internal structure. */
+  #st-lm-root .lm-ctx {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--lm-line);
+  }
+  
+  #st-lm-root .lm-ctx-chip {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 1px solid var(--lm-line);
+    border-radius: 999px;
+    background: var(--lm-pill);
+    color: var(--lm-muted);
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: color 0.16s var(--lm-ease), background 0.16s var(--lm-ease);
+  }
+  
+  #st-lm-root .lm-ctx-chip i {
+    font-size: 9.5px;
+    opacity: 0.8;
+  }
+  
+  #st-lm-root .lm-ctx-chip:hover,
+  #st-lm-root .lm-ctx-chip.is-open {
+    color: var(--lm-ink);
+    background: color-mix(in srgb, var(--lm-ink) 9%, var(--lm-card-solid));
+  }
+  
+  #st-lm-root .lm-ctx-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-card-solid));
+    border-left: 2px solid color-mix(in srgb, var(--lm-ink) 26%, transparent);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--lm-ink);
+    /* Three windows of five floors gets tall; bound it so the card stays scannable */
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  
+  #st-lm-root .lm-ctx-body.is-loading,
+  #st-lm-root .lm-ctx-body.is-error {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    color: var(--lm-muted);
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+  }
+  
+  #st-lm-root .lm-ctx-body.is-error {
+    border-left-color: var(--lm-warn, #b4701f);
+    color: var(--lm-warn, #b4701f);
+  }
+  
+  #st-lm-root .lm-ctx-head {
+    font-family: var(--lm-mono);
+    font-size: 10px;
+    color: var(--lm-muted);
+    text-transform: uppercase;
+  }
+  
+  #st-lm-root .lm-ctx-window + .lm-ctx-window {
+    padding-top: 10px;
+    border-top: 1px dashed var(--lm-line);
+  }
+  
+  #st-lm-root .lm-ctx-msg {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    opacity: 0.66;
+  }
+  
+  #st-lm-root .lm-ctx-msg.is-hit {
+    opacity: 1;
+  }
+  
+  #st-lm-root .lm-ctx-who {
+    display: flex;
+    flex-direction: column;
+    font-family: var(--lm-mono);
+    font-size: 9.5px;
+    line-height: 1.3;
+    color: var(--lm-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  #st-lm-root .lm-ctx-msg.is-hit .lm-ctx-who {
+    color: var(--lm-ink);
+  }
+  
+  #st-lm-root .lm-ctx-who i {
+    font-style: normal;
+    opacity: 0.9;
+  }
+  
+  #st-lm-root .lm-ctx-who b {
+    font-weight: 600;
+    opacity: 0.65;
+  }
+  
+  #st-lm-root .lm-ctx-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  
+  #st-lm-root .lm-ctx-msg.is-hit .lm-ctx-text {
+    color: var(--lm-ink);
+  }
+  
+  #st-lm-root .lm-ctx-text mark {
+    padding: 1px 3px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
+    color: var(--lm-ink);
+    font-weight: 600;
+  }
+  
+  #st-lm-root [data-lm-part="card"].is-grid .lm-ctx-msg,
+  #st-lm-root [data-lm-part="feed"].is-grid .lm-ctx-msg {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
   
   @media (prefers-reduced-motion: reduce) {
@@ -10235,6 +10461,7 @@
     // around mid-word (and, in deep mode, started a scan per letter).
     const applySearchQuery = debounce((value) => {
       if (store.state.query === value) return;
+      clearContext();
       store.update({ query: value, focusedIndex: -1 }, 'search');
       if (store.state.deepSearch) triggerDeepSearch(value);
     }, 350);
@@ -10638,8 +10865,113 @@
       }
     }
   
-    function renderCardHtml(item, idx, s) {
-      // "Current chat" only means something for the entity you are actually chatting in
+    // ── Matched context for full-text hits ────────────────────────────────────
+    // A deep-search card can be expanded in place to show the floor that matched plus its
+    // neighbours. The windows are fetched on demand (one worker parse of that single chat),
+    // so expanding costs nothing while typing and never touches the search path.
+    const ctxCache = new Map();   // `${query}\0${fileName}` -> { status, matches, windows, error }
+    const ctxOpen = new Set();
+  
+    function contextKey(fileName, query = store.state.query.trim()) {
+      return `${query}\u0000${fileName}`;
+    }
+  
+    function clearContext() {
+      ctxCache.clear();
+      ctxOpen.clear();
+    }
+  
+    /** Escape first, then wrap the escaped fragments — both sides match the same way. */
+    function highlightHtml(text, query) {
+      const safe = escapeHtml(text);
+      const frags = String(query || '').trim().split(/\s+/).filter(Boolean);
+      if (!frags.length) return safe;
+      const parts = frags.map((f) => escapeHtml(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      try {
+        return safe.replace(new RegExp(`(${parts.join('|')})`, 'gi'), '<mark>$1</mark>');
+      } catch {
+        return safe;
+      }
+    }
+  
+    function contextPanelHtml(entry, query) {
+      if (!entry || entry.status === 'loading') {
+        return `<div class="lm-ctx-body is-loading">${icons.render('refresh', 'fa-spin')}<span>读取上下文…</span></div>`;
+      }
+      if (entry.status === 'error') {
+        return `<div class="lm-ctx-body is-error">${icons.render('warn')}<span>${escapeHtml(entry.error || '上下文读取失败')}</span></div>`;
+      }
+      if (!entry.windows?.length) {
+        return `<div class="lm-ctx-body"><span>这份存档里没有找到这一句</span></div>`;
+      }
+      const hidden = entry.matches > entry.windows.length
+        ? ` · 还有 ${entry.matches - entry.windows.length} 处`
+        : '';
+      return `
+        <div class="lm-ctx-body">
+          <div class="lm-ctx-head">命中 ${entry.matches} 处${hidden}</div>
+          ${entry.windows.map((w) => `
+            <div class="lm-ctx-window">
+              ${w.messages.map((m) => `
+                <div class="lm-ctx-msg${m.hit ? ' is-hit' : ''}${m.isUser ? ' is-user' : ''}">
+                  <span class="lm-ctx-who"><i>${escapeHtml(m.name || '')}</i><b>${m.floor} 楼</b></span>
+                  <p class="lm-ctx-text">${highlightHtml(m.text, query)}</p>
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  
+    function contextHtml(fileName, query) {
+      const key = contextKey(fileName, query);
+      const open = ctxOpen.has(key);
+      const entry = ctxCache.get(key);
+      return `
+        <button type="button" class="lm-ctx-chip${open ? ' is-open' : ''}" data-action="toggle-context" data-file="${escapeHtml(fileName)}">
+          ${icons.render('search')}<span>上下文</span>
+        </button>
+        ${open ? contextPanelHtml(entry, query) : ''}
+      `;
+    }
+  
+    function paintContextCard(fileName) {
+      const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
+      const slot = cardEl?.querySelector(':scope > .lm-ctx');
+      if (!slot) return;
+      slot.innerHTML = contextHtml(fileName, store.state.query.trim());
+    }
+  
+    /** Deep results are the only place a hit can be inspected, so only they get the chip. */
+    function decorateDeepCards(feedEl, s) {
+      if (!s.deepSearch || !Array.isArray(s.deepResults) || !s.query.trim()) return;
+      const query = s.query.trim();
+      for (const card of feedEl.querySelectorAll('[data-lm-part="card"]')) {
+        const wrap = doc.createElement('div');
+        wrap.className = 'lm-ctx';
+        wrap.innerHTML = contextHtml(card.dataset.file, query);
+        card.appendChild(wrap);
+      }
+    }
+  
+    async function loadContext(fileName) {
+      const query = store.state.query.trim();
+      const key = contextKey(fileName, query);
+      const ctx = store.state.ctx;
+      ctxCache.set(key, { status: 'loading' });
+      paintContextCard(fileName);
+      try {
+        const res = await bridge.fetchChatContext(ctx, fileName, query, { radius: 2, maxMatches: 3 });
+        if (store.state.ctx !== ctx) return;
+        ctxCache.set(key, { status: 'ready', matches: res.matches, windows: res.windows });
+      } catch (err) {
+        ctxCache.set(key, { status: 'error', error: `上下文读取失败：${err?.message || err}` });
+      }
+      paintContextCard(fileName);
+    }
+  
+    function renderCardHtml(item, idx, s) {    // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
       const isCurrent = isHomeEntity && s.sessionCtx.currentChat === item.fileName;
       const isPinned = store.isPinned(item.fileName);
@@ -10826,6 +11158,10 @@
           input.select();
         }
       }
+  
+      // Full-text hits get an inline context expander (last child of the card, so every
+      // theme's own card markup still applies)
+      decorateDeepCards(feedEl, s);
     }
   
     /** Keyboard focus is a class swap, never a re-render. */
@@ -11828,6 +12164,8 @@
   
     function renderAll(reason = 'update') {
       if (!rootEl) return;
+      // A different entity means every cached context window belongs to another character
+      if (reason === 'character') clearContext();
       if (reason === 'picker') {
         safeCall(renderPicker, 'picker');
         return;
@@ -12544,8 +12882,21 @@
               store.update({ studioOpen: !s.studioOpen, backupsOpen: false, actionSheetFile: null }, 'studio');
               break;
             case 'clear-search':
+              clearContext();
               store.update({ query: '', deepResults: null }, 'search');
               break;
+            case 'toggle-context': {
+              const key = contextKey(file);
+              if (ctxOpen.has(key)) {
+                ctxOpen.delete(key);
+                paintContextCard(file);
+                break;
+              }
+              ctxOpen.add(key);
+              paintContextCard(file);
+              if (!ctxCache.has(key) || ctxCache.get(key).status === 'error') void loadContext(file);
+              break;
+            }
             case 'jump-entity':
               void jumpToViewed(null);
               break;

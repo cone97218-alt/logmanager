@@ -2559,6 +2559,157 @@ LM.baseStyles = (() => {
   padding-top: 12px;
 }
 
+/* ── Matched context inside a search hit ─────────────────────────────────
+   Appended as the last child of the card, so it inherits each theme's card
+   frame instead of guessing at every theme's internal structure. */
+#st-lm-root .lm-ctx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--lm-line);
+}
+
+#st-lm-root .lm-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--lm-line);
+  border-radius: 999px;
+  background: var(--lm-pill);
+  color: var(--lm-muted);
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.16s var(--lm-ease), background 0.16s var(--lm-ease);
+}
+
+#st-lm-root .lm-ctx-chip i {
+  font-size: 9.5px;
+  opacity: 0.8;
+}
+
+#st-lm-root .lm-ctx-chip:hover,
+#st-lm-root .lm-ctx-chip.is-open {
+  color: var(--lm-ink);
+  background: color-mix(in srgb, var(--lm-ink) 9%, var(--lm-card-solid));
+}
+
+#st-lm-root .lm-ctx-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-card-solid));
+  border-left: 2px solid color-mix(in srgb, var(--lm-ink) 26%, transparent);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--lm-ink);
+  /* Three windows of five floors gets tall; bound it so the card stays scannable */
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#st-lm-root .lm-ctx-body.is-loading,
+#st-lm-root .lm-ctx-body.is-error {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--lm-muted);
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+}
+
+#st-lm-root .lm-ctx-body.is-error {
+  border-left-color: var(--lm-warn, #b4701f);
+  color: var(--lm-warn, #b4701f);
+}
+
+#st-lm-root .lm-ctx-head {
+  font-family: var(--lm-mono);
+  font-size: 10px;
+  color: var(--lm-muted);
+  text-transform: uppercase;
+}
+
+#st-lm-root .lm-ctx-window + .lm-ctx-window {
+  padding-top: 10px;
+  border-top: 1px dashed var(--lm-line);
+}
+
+#st-lm-root .lm-ctx-msg {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  opacity: 0.66;
+}
+
+#st-lm-root .lm-ctx-msg.is-hit {
+  opacity: 1;
+}
+
+#st-lm-root .lm-ctx-who {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--lm-mono);
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: var(--lm-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root .lm-ctx-msg.is-hit .lm-ctx-who {
+  color: var(--lm-ink);
+}
+
+#st-lm-root .lm-ctx-who i {
+  font-style: normal;
+  opacity: 0.9;
+}
+
+#st-lm-root .lm-ctx-who b {
+  font-weight: 600;
+  opacity: 0.65;
+}
+
+#st-lm-root .lm-ctx-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#st-lm-root .lm-ctx-msg.is-hit .lm-ctx-text {
+  color: var(--lm-ink);
+}
+
+#st-lm-root .lm-ctx-text mark {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
+  color: var(--lm-ink);
+  font-weight: 600;
+}
+
+#st-lm-root [data-lm-part="card"].is-grid .lm-ctx-msg,
+#st-lm-root [data-lm-part="feed"].is-grid .lm-ctx-msg {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #st-lm-root,
   #st-lm-root * {
