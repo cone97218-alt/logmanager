@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.5+361fd39db7
- * Built: 2026-12-10T07:06:46.041Z
+ * ST LogManager v1.26.6+007d231eb7
+ * Built: 2026-12-10T07:10:16.568Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.5",
-    BUILD_HASH: "361fd39db7",
-    BUILD_TIME: "2026-12-10T07:06:46.041Z",
+    VERSION: "1.26.6",
+    BUILD_HASH: "007d231eb7",
+    BUILD_TIME: "2026-12-10T07:10:16.568Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -631,7 +631,6 @@
       backups: 'fa-solid fa-clock-rotate-left',
       batch: 'fa-regular fa-square-check',
       themes: 'fa-regular fa-gem',
-      patches: 'fa-solid fa-sliders',
       refresh: 'fa-solid fa-rotate',
       hotReload: 'fa-solid fa-bolt',
       close: 'fa-solid fa-xmark',
@@ -687,7 +686,6 @@
       selectAll: 'fa-solid fa-check-double',
       uploadCloud: 'fa-solid fa-cloud-arrow-up',
       plus: 'fa-solid fa-plus',
-      sparkles: 'fa-solid fa-wand-magic-sparkles',
       luxMode: 'fa-regular fa-moon',
       insMode: 'fa-solid fa-wand-magic-sparkles',
       modeAuto: 'fa-solid fa-circle-half-stroke',
@@ -12708,6 +12706,8 @@
         ...(extra || {}),
       };
       window.__LM_SWITCH_LOG__.push(row);
+      // Diagnostics only, but nobody wants an unbounded array in a long session either
+      if (window.__LM_SWITCH_LOG__.length > 200) window.__LM_SWITCH_LOG__.shift();
       console.log('[LM-SWITCH]', row.phase, row.sinceStart + 'ms', (extra && extra.detail) || '');
     }
   

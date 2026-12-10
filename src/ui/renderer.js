@@ -1212,6 +1212,8 @@ LM.renderer = (() => {
       ...(extra || {}),
     };
     window.__LM_SWITCH_LOG__.push(row);
+    // Diagnostics only, but nobody wants an unbounded array in a long session either
+    if (window.__LM_SWITCH_LOG__.length > 200) window.__LM_SWITCH_LOG__.shift();
     console.log('[LM-SWITCH]', row.phase, row.sinceStart + 'ms', (extra && extra.detail) || '');
   }
 
