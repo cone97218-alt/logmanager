@@ -7,6 +7,8 @@ LM.themes.insLux = {
   icon: 'fa-regular fa-gem',
   category: 'editorial',
   swatch: ['#fa7e1e', '#d62976'],
+  // This pack ships its own stats board view, which the core renderer hosts
+  capabilities: { statsBoard: true },
   pickerMeta: {
     eyebrow: 'SWITCH PROFILE',
     title: '切换账号',

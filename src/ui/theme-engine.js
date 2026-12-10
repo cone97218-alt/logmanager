@@ -51,7 +51,9 @@ LM.themeEngine = (() => {
 
   /**
    * Register a theme pack.
-   * @param {object} themeDef { id, name, description, icon, css, slots?: { renderHero, renderCard } }
+   * @param {object} themeDef { id, name, description, icon, css, capabilities?, slots? }
+   *   `capabilities` lets the core renderer host optional views the pack ships itself
+   *   (today: { statsBoard: true }), instead of the core hard-coding theme ids.
    */
   function registerTheme(themeDef) {
     if (!themeDef || !themeDef.id) throw new Error('Theme requires an id');
@@ -64,6 +66,7 @@ LM.themeEngine = (() => {
       swatch: Array.isArray(themeDef.swatch) ? themeDef.swatch : ['#18181b', '#71717a'],
       timelineVariant: themeDef.timelineVariant || 'pulse',
       supportsGrid: themeDef.supportsGrid !== false,
+      capabilities: themeDef.capabilities || {},
       pickerMeta: themeDef.pickerMeta || null,
       css: themeDef.css || '',
       slots: themeDef.slots || {},

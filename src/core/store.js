@@ -134,13 +134,18 @@ LM.store = (() => {
       // Keep cached preview strings compact so localStorage stays fast
       obj[k] = {
         updatedAt: v.updatedAt,
-        items: v.items.slice(0, 200).map((it) => ({
-          ...it,
-          preview: it.preview.length > 220 ? it.preview.slice(0, 220) + '…' : it.preview,
-          // The unfiltered preview is kept so hidden-tag rules can be re-applied without
-          // refetching; cap it, or 20 entities × 200 chats would swell localStorage.
-          previewRaw: typeof it.previewRaw === 'string' ? it.previewRaw.slice(0, 240) : '',
-        })),
+        items: v.items.slice(0, 200).map((it) => {
+          // Cached rows can come from an older version or a partial write, so never trust
+          // their shape: a throw here would surface as an unhandled async error.
+          const preview = typeof it.preview === 'string' ? it.preview : '';
+          return {
+            ...it,
+            preview: preview.length > 220 ? preview.slice(0, 220) + '…' : preview,
+            // The unfiltered preview is kept so hidden-tag rules can be re-applied without
+            // refetching; cap it, or 20 entities × 200 chats would swell localStorage.
+            previewRaw: typeof it.previewRaw === 'string' ? it.previewRaw.slice(0, 240) : '',
+          };
+        }),
       };
     }
     storage.set(CACHE_STORAGE_KEY, obj);

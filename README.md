@@ -29,12 +29,22 @@
 ## 编写自定义补丁 / 扩展新主题
 
 - **CSS 补丁**：所有结构均带有稳定的 `data-lm-part` 钩子（`shell`、`hero`、`timeline`、`controls`、`feed`、`card`、`peek`、`batch-dock`、`studio`）和 `--lm-*` CSS 变量，参见 [`patches/example-obsidian-gold.css`](./patches/example-obsidian-gold.css)。
-- **JS 主题补丁**：通过 `api.registerTheme({ id, name, description, icon, css, slots })` 可直接注册全新风格甚至覆写 `renderHero` / `renderCard` 结构，参见 [`patches/example-noir-glass.js`](./patches/example-noir-glass.js)。
+- **JS 主题补丁**：通过 `api.registerTheme({ id, name, description, icon, css, capabilities, slots })` 可直接注册全新风格甚至覆写 `renderHero` / `renderCard` 结构，参见 [`patches/example-noir-glass.js`](./patches/example-noir-glass.js)。
+- **能力位**：主题若自带专属看板，声明 `capabilities: { statsBoard: true }` 即可让核心渲染器把列表区交给它，无需修改核心代码。
 
-## 本地构建
+## 本地构建与测试
 
-零外部依赖，仅需 Node.js：
+零外部依赖，仅需 Node.js 18+：
 
 ```bash
-node scripts/build.mjs
+node scripts/build.mjs   # 生成 dist/ 与 loader/ 产物
+node tests/run.mjs       # 静态检查 + 纯逻辑单元测试
+node scripts/build.mjs && node tests/run.mjs   # 一条命令跑完（npm run check 同义）
 ```
+
+测试覆盖三块，且全部零依赖、可在 CI 里跑：
+
+1. **打包一致性**：`src/` 下每个文件都必须出现在 `MODULE_ORDER` 中、都能独立解析、`dist/` 与源码哈希一致（防止忘记构建就提交）。
+2. **纯逻辑单元**：标签过滤、正文上下文抽取、全文索引、列表选择器。
+3. **人工验收脚本**：真实酒馆里的交互验证脚本放在仓库外的 `_tools/lm-preview/`，不参与构建。
+

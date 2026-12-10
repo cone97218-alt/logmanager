@@ -9,14 +9,14 @@ const srcDir = path.join(rootDir, 'src');
 const distDir = path.join(rootDir, 'dist');
 const loaderDir = path.join(rootDir, 'loader');
 
-const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-
 /**
  * Ordered module list bundled into a single self-contained IIFE for Tavern Helper.
  * Each source file attaches its exports onto the shared local `LM` namespace object.
+ * Every file under src/ must appear here exactly once — tests/run.mjs enforces that.
  */
-const MODULE_ORDER = [
+export const MODULE_ORDER = [
   'core/env.js',
+  'core/chat-text.js',
   'core/covers.js',
   'ui/icons.js',
   'core/st-bridge.js',
@@ -39,27 +39,31 @@ const MODULE_ORDER = [
   'index.js',
 ];
 
-function build() {
-  fs.mkdirSync(distDir, { recursive: true });
-  fs.mkdirSync(loaderDir, { recursive: true });
-
-  const chunks = [];
-  for (const rel of MODULE_ORDER) {
+/** Read every module in bundle order, trimmed, ready to be concatenated. */
+export function collectModules() {
+  return MODULE_ORDER.map((rel) => {
     const fullPath = path.join(srcDir, rel);
     if (!fs.existsSync(fullPath)) {
       throw new Error(`Missing source module: ${rel}`);
     }
-    const code = fs.readFileSync(fullPath, 'utf8').trim();
-    chunks.push(`  // === MODULE: ${rel} ===\n${indent(code, 2)}`);
-  }
+    return { rel, code: fs.readFileSync(fullPath, 'utf8').trim() };
+  });
+}
 
-  const buildTime = new Date().toISOString();
-  const body = chunks.join('\n\n');
-  const hash = crypto.createHash('sha256').update(body).digest('hex').slice(0, 10);
-  const versionTag = `${pkg.version}+${hash}`;
+/** The hash that identifies a bundle: it covers the module bodies and their order. */
+export function computeHash(modules) {
+  const body = modules.map((m) => `  // === MODULE: ${m.rel} ===\n${indent(m.code, 2)}`).join('\n\n');
+  return crypto.createHash('sha256').update(body).digest('hex').slice(0, 10);
+}
 
-  const bundle = `/*!
- * ST LogManager v${versionTag}
+export function renderBundle(pkg, modules, buildTime) {
+  const body = modules.map((m) => `  // === MODULE: ${m.rel} ===\n${indent(m.code, 2)}`).join('\n\n');
+  const hash = computeHash(modules);
+  return {
+    hash,
+    body,
+    text: `/*!
+ * ST LogManager v${pkg.version}+${hash}
  * Built: ${buildTime}
  * Repo: https://github.com/cone97218-alt/logmanager
  */
@@ -76,10 +80,21 @@ function build() {
 
 ${body}
 })(typeof window !== 'undefined' ? window : globalThis);
-`;
+`,
+  };
+}
 
-  const bundlePath = path.join(distDir, 'logmanager.bundle.js');
-  fs.writeFileSync(bundlePath, bundle, 'utf8');
+function build() {
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.mkdirSync(loaderDir, { recursive: true });
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  const modules = collectModules();
+  const buildTime = new Date().toISOString();
+  const { hash, text: bundle } = renderBundle(pkg, modules, buildTime);
+  const versionTag = `${pkg.version}+${hash}`;
+
+  fs.writeFileSync(path.join(distDir, 'logmanager.bundle.js'), bundle, 'utf8');
 
   const versionJson = {
     version: pkg.version,
@@ -129,4 +144,7 @@ function indent(str, spaces) {
     .join('\n');
 }
 
-build();
+// Only build when executed directly, so tests can import the pure helpers above
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  build();
+}

@@ -227,7 +227,7 @@ LM.renderer = (() => {
     rootEl.dataset.lmScrollbar = store.state.hideScrollbars ? 'hidden' : 'visible';
     rootEl.innerHTML = `
       <div data-lm-part="backdrop"></div>
-      <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager">
+      <div data-lm-part="shell" role="dialog" aria-modal="true" aria-label="Chat Log Manager" tabindex="-1">
         <div data-lm-part="hero"></div>
         <div data-lm-part="session-banner"></div>
         <div data-lm-part="controls"></div>
@@ -436,8 +436,8 @@ LM.renderer = (() => {
     const s = store.state;
     const activeTheme = themeEngine.getActiveTheme();
 
-    // Hide controls row when Ins-Lux is showing the Editorial Stats Board
-    if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+    // A pack that ships its own stats board replaces the controls while it is showing
+    if (activeTheme?.capabilities?.statsBoard && s.insTab === 'stats') {
       el.style.display = 'none';
       return;
     }
@@ -669,6 +669,63 @@ LM.renderer = (() => {
   }
   const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
 
+  // ── Keyboard & focus ──────────────────────────────────────────────────────
+  // The panel is a modal dialog, so focus must not wander into the tavern behind it,
+  // and closing must give focus back where it came from.
+  let returnFocusEl = null;
+
+  function focusablesIn(root) {
+    const nodes = root.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    return [...nodes].filter((el) => el.getClientRects().length > 0);
+  }
+
+  function trapFocus(e) {
+    if (e.key !== 'Tab' || !store.state.open || !rootEl) return;
+    const list = focusablesIn(rootEl);
+    if (!list.length) { e.preventDefault(); return; }
+    const first = list[0];
+    const last = list[list.length - 1];
+    const active = doc.activeElement;
+    const inside = rootEl.contains(active);
+    if (e.shiftKey && (!inside || active === first)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (!inside || active === last)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  /** Show the panel (reflow trick + class + initial focus), used by both open paths. */
+  function showPanel() {
+    returnFocusEl = doc.activeElement && typeof doc.activeElement.focus === 'function'
+      ? doc.activeElement
+      : null;
+    // Force layout reflow and reliably activate visibility (avoids mobile WebView rAF throttling)
+    void rootEl.offsetWidth;
+    rootEl.classList.add('is-open');
+    // The dialog itself takes focus, so the first Tab lands inside the panel. Focusing an
+    // input here would pop the mobile keyboard before the user asked for a search.
+    rootEl.querySelector('[data-lm-part="shell"]')?.focus({ preventScroll: true });
+  }
+
+  function restoreFocus() {
+    const el = returnFocusEl;
+    returnFocusEl = null;
+    // Focus must never stay inside the hidden panel: a display:none node keeps DOM focus
+    // and swallows every keystroke, so drop it before handing focus back.
+    if (rootEl && rootEl.contains(doc.activeElement)) {
+      try { doc.activeElement.blur(); } catch {}
+    }
+    // The opener is usually a native menu row that has just been hidden, so only restore
+    // when it can actually take focus; otherwise hand focus back to the tavern's composer.
+    const target = el && el.isConnected && el.getClientRects().length ? el : doc.getElementById('send_textarea');
+    if (!target) return;
+    try { target.focus({ preventScroll: true }); } catch {}
+  }
+
   function renderCardHtml(item, idx, s) {
     // "Current chat" only means something for the entity you are actually chatting in
     const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
@@ -797,7 +854,7 @@ LM.renderer = (() => {
     const s = store.state;
     const activeTheme = themeEngine.getActiveTheme();
 
-    if (activeTheme?.id === 'ins-lux' && s.insTab === 'stats') {
+    if (activeTheme?.capabilities?.statsBoard && s.insTab === 'stats') {
       feedEl.classList.remove('is-grid');
       rootEl.classList.toggle('is-split', Boolean(s.peekFile));
       feedEl.innerHTML = renderInsStatsBoard();
@@ -861,6 +918,7 @@ LM.renderer = (() => {
     // Full-text hits get an inline context expander (last child of the card, so every
     // theme's own card markup still applies)
     decorateDeepCards(feedEl, s);
+    syncCardTabStops(feedEl);
   }
 
   /** Keyboard focus is a class swap, never a re-render. */
@@ -878,6 +936,27 @@ LM.renderer = (() => {
     if (idx < 0) return;
     ensureFeedWindow(idx);
     feedEl.querySelector(`[data-lm-part="card"][data-idx="${idx}"]`)?.classList.add('is-focused');
+    syncCardTabStops(feedEl);
+  }
+
+  /**
+   * Roving tabindex: exactly one card is a tab stop, so Tab from the dialog lands on the
+   * list instead of walking 80 rows. Arrow keys move the stop along with the focus ring.
+   */
+  function syncCardTabStops(feedEl = rootEl?.querySelector('[data-lm-part="feed"]')) {
+    if (!feedEl) return;
+    const current = store.state.focusedIndex;
+    feedEl.querySelectorAll('[data-lm-part="card"]').forEach((card) => {
+      const idx = Number(card.dataset.idx);
+      card.tabIndex = (idx === current || (current < 0 && idx === 0)) ? 0 : -1;
+    });
+  }
+
+  function moveCardFocus(index) {
+    store.update({ focusedIndex: index }, 'nav');
+    const card = rootEl?.querySelector(`[data-lm-part="card"][data-idx="${index}"]`);
+    card?.scrollIntoView({ block: 'nearest' });
+    card?.focus({ preventScroll: true });
   }
 
   function renderActionSheet() {
@@ -3020,6 +3099,7 @@ LM.renderer = (() => {
     doc.addEventListener('keydown', (e) => {
       const s = store.state;
       if (!s.open) return;
+      trapFocus(e);
 
       const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
       if (e.key === 'Escape') {
@@ -3050,15 +3130,11 @@ LM.renderer = (() => {
 
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        const next = Math.min(visible.length - 1, s.focusedIndex + 1);
-        store.update({ focusedIndex: next }, 'nav');
-        rootEl.querySelector(`[data-lm-part="card"][data-idx="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+        moveCardFocus(Math.min(visible.length - 1, s.focusedIndex + 1));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        const next = Math.max(0, s.focusedIndex - 1);
-        store.update({ focusedIndex: next }, 'nav');
-        rootEl.querySelector(`[data-lm-part="card"][data-idx="${next}"]`)?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
+        moveCardFocus(Math.max(0, s.focusedIndex - 1));
+      } else if ((e.key === 'Enter' || e.key === ' ') && s.focusedIndex >= 0 && visible[s.focusedIndex]) {
         e.preventDefault();
         const targetFile = visible[s.focusedIndex].fileName;
         if (isCurrentChatOf(s, targetFile)) {
@@ -3117,8 +3193,7 @@ LM.renderer = (() => {
         selectedFiles: new Set(),
         focusedIndex: -1,
       }, 'open');
-      void rootEl.offsetWidth;
-      rootEl.classList.add('is-open');
+      showPanel();
       return;
     }
 
@@ -3153,9 +3228,7 @@ LM.renderer = (() => {
       focusedIndex: -1,
     }, 'open');
 
-    // Force layout reflow and reliably activate visibility (avoids mobile WebView rAF throttling)
-    void rootEl.offsetWidth;
-    rootEl.classList.add('is-open');
+    showPanel();
 
     void LM.covers.preloadForEntity(viewCtx.key).then(() => {
       if (store.state.open) renderFeed();
@@ -3206,6 +3279,7 @@ LM.renderer = (() => {
       peekLoading: false,
       peekIsBackup: false,
     }, 'close');
+    restoreFocus();
   }
 
   const unsubStore = store.subscribe((_, reason) => {
