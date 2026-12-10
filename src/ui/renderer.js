@@ -77,18 +77,33 @@ LM.renderer = (() => {
     }
     deepAbort?.abort();
     deepAbort = new host.AbortController();
-    store.update({ deepSearching: true }, 'deep');
-    try {
-      const results = await bridge.fetchChats(s.ctx, { query, signal: deepAbort.signal });
-      if (deepAbort.signal.aborted) return;
-      store.update({ deepResults: results, deepSearching: false }, 'deep');
-    } catch (err) {
-      if (deepAbort.signal.aborted) return;
-      console.error('[LogManager:deepSearch]', err);
-      store.update({ deepSearching: false }, 'deep');
-      toast('error', '全文检索失败');
+    const { signal } = deepAbort;
+
+    // The tavern's own endpoint re-parses every chat file on every query (seconds, and
+    // worst when nothing matches). Scan a local text index instead, built once per chat.
+    const items = store.state.items;
+    if (!LM.searchIndex.isReady(items)) {
+      store.update({ deepSearching: true }, 'deep');
+      let announced = false;
+      await LM.searchIndex.ensure(store.state.ctx, items, {
+        onProgress: () => {
+          if (signal.aborted || announced) return;
+          announced = true;
+          toast('info', '首次全文检索需要先建立索引，之后就是秒出');
+        },
+      });
+      if (signal.aborted) return;
+      if (!store.state.deepSearch) {
+        store.update({ deepSearching: false }, 'deep');
+        return;
+      }
     }
-  }, 420);
+
+    const matched = LM.searchIndex.search(items, query);
+    const byName = new Map(items.map((it) => [it.fileName, it]));
+    const results = matched.map((f) => byName.get(f)).filter(Boolean);
+    store.update({ deepResults: results, deepSearching: false }, 'deep');
+  }, 180);
 
   function ensureRoot() {
     if (rootEl && rootEl.isConnected) return rootEl;
@@ -379,13 +394,15 @@ LM.renderer = (() => {
     }
   }
 
-  /** The clear button is the only thing in the controls row that reacts to typing. */
+  /** The input and the clear button are the only parts of the controls that follow typing. */
   function syncSearchChrome() {
     const input = rootEl?.querySelector('.lm-search-input');
     const box = input?.parentElement;
     if (!box) return;
+    const query = store.state.query || '';
+    if (input.value !== query) input.value = query;
     const existing = box.querySelector('[data-action="clear-search"]');
-    const want = Boolean(store.state.query);
+    const want = Boolean(query);
     if (want && !existing) {
       const btn = doc.createElement('button');
       btn.type = 'button';
@@ -2314,7 +2331,8 @@ LM.renderer = (() => {
             break;
           case 'toggle-deep': {
             const nextDeep = !s.deepSearch;
-            store.update({ deepSearch: nextDeep, deepResults: null }, 'search');
+            // The icon and placeholder change with the mode, so the controls must repaint
+            store.update({ deepSearch: nextDeep, deepResults: null }, 'deep');
             if (nextDeep && s.query.trim()) triggerDeepSearch(s.query);
             break;
           }

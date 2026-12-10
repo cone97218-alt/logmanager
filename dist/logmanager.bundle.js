@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.16.0+a9b0db0924
- * Built: 2026-12-10T03:03:07.114Z
+ * ST LogManager v1.17.0+bd90037f2c
+ * Built: 2026-12-10T03:15:56.766Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.16.0",
-    BUILD_HASH: "a9b0db0924",
-    BUILD_TIME: "2026-12-10T03:03:07.114Z",
+    VERSION: "1.17.0",
+    BUILD_HASH: "bd90037f2c",
+    BUILD_TIME: "2026-12-10T03:15:56.766Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1349,7 +1349,7 @@
       const src = `
         const MAX = ${PEEK_TEXT_MAX};
         self.onmessage = async (ev) => {
-          const { id, url, headers, body, limit } = ev.data;
+          const { id, url, headers, body, limit, op } = ev.data;
           try {
             const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1358,6 +1358,15 @@
             // The first row is the chat header; it may carry a chat-bound persona
             const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
             const messages = list.filter((m) => m && typeof m.mes === 'string');
+            if (op === 'text') {
+              // Whole chat, lowercased once, so later searches only scan plain text
+              let text = '';
+              for (let i = 0; i < messages.length; i++) {
+                text += String(messages[i].mes).toLowerCase() + '\\n';
+              }
+              self.postMessage({ id, ok: true, text, count: messages.length, persona });
+              return;
+            }
             const tail = limit > 0 ? messages.slice(-limit).map((m) => {
               const text = String(m.mes).trim();
               return {
@@ -1382,25 +1391,70 @@
       }
     }
   
-    function peekViaWorker(url, headers, body, limit) {
+    function peekViaWorker(url, headers, body, limit, op = 'peek') {
       return new Promise((resolve, reject) => {
         const worker = getPeekWorker();
         if (!worker) { reject(new Error('no-worker')); return; }
+        // A blob worker resolves relative URLs against "about:blank", so absolute it is
+        let absUrl = url;
+        try {
+          absUrl = new host.URL(url, host.location.href).href;
+        } catch {
+          reject(new Error('bad-url'));
+          return;
+        }
         const id = ++peekSeq;
-        const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 15000);
+        const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 20000);
         const onMessage = (ev) => {
           if (!ev.data || ev.data.id !== id) return;
           cleanup();
-          if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages, persona: ev.data.persona || '' });
-          else reject(new Error(ev.data.error));
+          if (ev.data.ok) {
+            resolve({
+              total: ev.data.total,
+              messages: ev.data.messages,
+              persona: ev.data.persona || '',
+              text: ev.data.text || '',
+            });
+          } else {
+            reject(new Error(ev.data.error));
+          }
         };
         function cleanup() {
           host.clearTimeout(timer);
           worker.removeEventListener('message', onMessage);
         }
         worker.addEventListener('message', onMessage);
-        worker.postMessage({ id, url, headers, body, limit });
+        worker.postMessage({ id, url: absUrl, headers, body, limit, op });
       });
+    }
+  
+    /** Full plain text of one chat, parsed off the main thread — the deep-search index input. */
+    async function fetchChatText(activeCtx, fileName) {
+      if (!activeCtx?.valid || !fileName) return '';
+      const headers = await getRequestHeaders();
+      const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+      const body = activeCtx.isGroup
+        ? { id: fileName }
+        : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      try {
+        const res = await peekViaWorker(url, headers, body, 0, 'text');
+        return String(res?.text || '');
+      } catch (err) {
+        if (typeof host.Worker === 'function' && peekWorker) return '';
+        // No worker available: parse on the main thread as a last resort
+        try {
+          const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+          if (!res.ok) return '';
+          const rows = await res.json();
+          const list = Array.isArray(rows) ? rows : [];
+          return list
+            .filter((m) => m && typeof m.mes === 'string')
+            .map((m) => String(m.mes).toLowerCase())
+            .join('\n');
+        } catch {
+          return '';
+        }
+      }
     }
   
     async function peekMainThread(url, headers, body, limit, activeCtx) {
@@ -1508,6 +1562,7 @@
       fetchBackups,
       peekBackupMessages,
       fetchChatPersona,
+      fetchChatText,
       downloadBackupFile,
       restoreBackup,
       deleteBackup,
@@ -1913,6 +1968,140 @@
       getStats,
       getTimelineBuckets,
       getVisibleItems,
+    };
+  })();
+
+  // === MODULE: core/search-index.js ===
+  // Local full-text index for deep search.
+  //
+  // SillyTavern's /api/chats/search re-reads and re-parses EVERY chat file on every query,
+  // and only stops early when a message matches. A query with no hit therefore costs a full
+  // parse of every file (measured: 8.7 s for 304 chats / ~4 MB on this machine).
+  //
+  // This module pays that parse once per chat, keeps only the lowercased message text, and
+  // then answers queries by scanning plain strings — milliseconds, no server round trip.
+  // Entries are re-fetched only when the chat's size/last-message stamp changes.
+  LM.searchIndex = (() => {
+    const { host } = LM.env;
+    const bridge = LM.bridge;
+
+    let entityKey = '';
+    const texts = new Map();     // fileName -> { stamp, text }
+    let buildPromise = null;
+    let builtFor = 0;            // how many chats the current build has covered
+
+    function stampOf(item) {
+      return `${item.fileSizeBytes || 0}:${item.timestamp || 0}:${item.messageCount || 0}`;
+    }
+
+    function reset(nextKey) {
+      if (entityKey === nextKey) return false;
+      entityKey = nextKey;
+      texts.clear();
+      buildPromise = null;
+      builtFor = 0;
+      return true;
+    }
+
+    /**
+     * Make sure every listed chat has an up-to-date text entry.
+     * Fetches only missing/stale entries, four at a time, and reports progress.
+     */
+    function ensure(activeCtx, items, { onProgress } = {}) {
+      if (!activeCtx?.valid) return Promise.resolve();
+      reset(activeCtx.key);
+
+      const wanted = new Set();
+      const pending = [];
+      for (const item of items) {
+        if (!item?.fileName) continue;
+        wanted.add(item.fileName);
+        const stamp = stampOf(item);
+        const hit = texts.get(item.fileName);
+        if (hit && hit.stamp === stamp) continue;
+        pending.push({ fileName: item.fileName, stamp });
+      }
+      for (const key of [...texts.keys()]) {
+        if (!wanted.has(key)) texts.delete(key);
+      }
+      if (!pending.length) {
+        buildPromise = null;
+        return Promise.resolve();
+      }
+      if (buildPromise) return buildPromise;
+
+      const total = pending.length;
+      builtFor = 0;
+      buildPromise = (async () => {
+        const CONCURRENCY = 4;
+        for (let i = 0; i < pending.length; i += CONCURRENCY) {
+          const chunk = pending.slice(i, i + CONCURRENCY);
+          await Promise.all(chunk.map(async ({ fileName, stamp }) => {
+            try {
+              const text = await bridge.fetchChatText(activeCtx, fileName);
+              texts.set(fileName, { stamp, text: text || '' });
+            } catch {
+              texts.set(fileName, { stamp, text: '' });
+            }
+            builtFor++;
+          }));
+          onProgress?.(builtFor, total);
+          // Yield to the event loop so the panel stays responsive while indexing
+          await new Promise((resolve) => host.setTimeout(resolve, 0));
+        }
+        buildPromise = null;
+      })();
+      return buildPromise;
+    }
+
+    function isBuilding() {
+      return Boolean(buildPromise);
+    }
+
+    function progress() {
+      return builtFor;
+    }
+
+    /**
+     * Case-insensitive substring search; every whitespace-separated fragment must appear.
+     * Returns the matching file names in the order they were asked for.
+     */
+    function search(items, query) {
+      const fragments = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!fragments.length) return [];
+      const out = [];
+      for (const item of items) {
+        const entry = texts.get(item.fileName);
+        if (!entry) continue;
+        const hay = `${item.fileName.toLowerCase()}\n${entry.text}`;
+        if (fragments.every((f) => hay.includes(f))) out.push(item.fileName);
+      }
+      return out;
+    }
+
+    /** True when every listed chat has an entry, so a query can be answered instantly. */
+    function isReady(items) {
+      if (!items.length) return true;
+      for (const item of items) {
+        if (!texts.has(item.fileName)) return false;
+      }
+      return true;
+    }
+
+    function clear() {
+      texts.clear();
+      entityKey = '';
+      buildPromise = null;
+      builtFor = 0;
+    }
+
+    return {
+      ensure,
+      search,
+      isReady,
+      isBuilding,
+      progress,
+      clear,
     };
   })();
 
@@ -9710,18 +9899,33 @@
       }
       deepAbort?.abort();
       deepAbort = new host.AbortController();
-      store.update({ deepSearching: true }, 'deep');
-      try {
-        const results = await bridge.fetchChats(s.ctx, { query, signal: deepAbort.signal });
-        if (deepAbort.signal.aborted) return;
-        store.update({ deepResults: results, deepSearching: false }, 'deep');
-      } catch (err) {
-        if (deepAbort.signal.aborted) return;
-        console.error('[LogManager:deepSearch]', err);
-        store.update({ deepSearching: false }, 'deep');
-        toast('error', '全文检索失败');
+      const { signal } = deepAbort;
+  
+      // The tavern's own endpoint re-parses every chat file on every query (seconds, and
+      // worst when nothing matches). Scan a local text index instead, built once per chat.
+      const items = store.state.items;
+      if (!LM.searchIndex.isReady(items)) {
+        store.update({ deepSearching: true }, 'deep');
+        let announced = false;
+        await LM.searchIndex.ensure(store.state.ctx, items, {
+          onProgress: () => {
+            if (signal.aborted || announced) return;
+            announced = true;
+            toast('info', '首次全文检索需要先建立索引，之后就是秒出');
+          },
+        });
+        if (signal.aborted) return;
+        if (!store.state.deepSearch) {
+          store.update({ deepSearching: false }, 'deep');
+          return;
+        }
       }
-    }, 420);
+  
+      const matched = LM.searchIndex.search(items, query);
+      const byName = new Map(items.map((it) => [it.fileName, it]));
+      const results = matched.map((f) => byName.get(f)).filter(Boolean);
+      store.update({ deepResults: results, deepSearching: false }, 'deep');
+    }, 180);
   
     function ensureRoot() {
       if (rootEl && rootEl.isConnected) return rootEl;
@@ -10012,13 +10216,15 @@
       }
     }
   
-    /** The clear button is the only thing in the controls row that reacts to typing. */
+    /** The input and the clear button are the only parts of the controls that follow typing. */
     function syncSearchChrome() {
       const input = rootEl?.querySelector('.lm-search-input');
       const box = input?.parentElement;
       if (!box) return;
+      const query = store.state.query || '';
+      if (input.value !== query) input.value = query;
       const existing = box.querySelector('[data-action="clear-search"]');
-      const want = Boolean(store.state.query);
+      const want = Boolean(query);
       if (want && !existing) {
         const btn = doc.createElement('button');
         btn.type = 'button';
@@ -11947,7 +12153,8 @@
               break;
             case 'toggle-deep': {
               const nextDeep = !s.deepSearch;
-              store.update({ deepSearch: nextDeep, deepResults: null }, 'search');
+              // The icon and placeholder change with the mode, so the controls must repaint
+              store.update({ deepSearch: nextDeep, deepResults: null }, 'deep');
               if (nextDeep && s.query.trim()) triggerDeepSearch(s.query);
               break;
             }

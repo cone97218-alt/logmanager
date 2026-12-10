@@ -839,7 +839,7 @@ LM.bridge = (() => {
     const src = `
       const MAX = ${PEEK_TEXT_MAX};
       self.onmessage = async (ev) => {
-        const { id, url, headers, body, limit } = ev.data;
+        const { id, url, headers, body, limit, op } = ev.data;
         try {
           const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'include' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -848,6 +848,15 @@ LM.bridge = (() => {
           // The first row is the chat header; it may carry a chat-bound persona
           const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
           const messages = list.filter((m) => m && typeof m.mes === 'string');
+          if (op === 'text') {
+            // Whole chat, lowercased once, so later searches only scan plain text
+            let text = '';
+            for (let i = 0; i < messages.length; i++) {
+              text += String(messages[i].mes).toLowerCase() + '\\n';
+            }
+            self.postMessage({ id, ok: true, text, count: messages.length, persona });
+            return;
+          }
           const tail = limit > 0 ? messages.slice(-limit).map((m) => {
             const text = String(m.mes).trim();
             return {
@@ -872,25 +881,70 @@ LM.bridge = (() => {
     }
   }
 
-  function peekViaWorker(url, headers, body, limit) {
+  function peekViaWorker(url, headers, body, limit, op = 'peek') {
     return new Promise((resolve, reject) => {
       const worker = getPeekWorker();
       if (!worker) { reject(new Error('no-worker')); return; }
+      // A blob worker resolves relative URLs against "about:blank", so absolute it is
+      let absUrl = url;
+      try {
+        absUrl = new host.URL(url, host.location.href).href;
+      } catch {
+        reject(new Error('bad-url'));
+        return;
+      }
       const id = ++peekSeq;
-      const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 15000);
+      const timer = host.setTimeout(() => { cleanup(); reject(new Error('worker-timeout')); }, 20000);
       const onMessage = (ev) => {
         if (!ev.data || ev.data.id !== id) return;
         cleanup();
-        if (ev.data.ok) resolve({ total: ev.data.total, messages: ev.data.messages, persona: ev.data.persona || '' });
-        else reject(new Error(ev.data.error));
+        if (ev.data.ok) {
+          resolve({
+            total: ev.data.total,
+            messages: ev.data.messages,
+            persona: ev.data.persona || '',
+            text: ev.data.text || '',
+          });
+        } else {
+          reject(new Error(ev.data.error));
+        }
       };
       function cleanup() {
         host.clearTimeout(timer);
         worker.removeEventListener('message', onMessage);
       }
       worker.addEventListener('message', onMessage);
-      worker.postMessage({ id, url, headers, body, limit });
+      worker.postMessage({ id, url: absUrl, headers, body, limit, op });
     });
+  }
+
+  /** Full plain text of one chat, parsed off the main thread — the deep-search index input. */
+  async function fetchChatText(activeCtx, fileName) {
+    if (!activeCtx?.valid || !fileName) return '';
+    const headers = await getRequestHeaders();
+    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+    const body = activeCtx.isGroup
+      ? { id: fileName }
+      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    try {
+      const res = await peekViaWorker(url, headers, body, 0, 'text');
+      return String(res?.text || '');
+    } catch (err) {
+      if (typeof host.Worker === 'function' && peekWorker) return '';
+      // No worker available: parse on the main thread as a last resort
+      try {
+        const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+        if (!res.ok) return '';
+        const rows = await res.json();
+        const list = Array.isArray(rows) ? rows : [];
+        return list
+          .filter((m) => m && typeof m.mes === 'string')
+          .map((m) => String(m.mes).toLowerCase())
+          .join('\n');
+      } catch {
+        return '';
+      }
+    }
   }
 
   async function peekMainThread(url, headers, body, limit, activeCtx) {
@@ -998,6 +1052,7 @@ LM.bridge = (() => {
     fetchBackups,
     peekBackupMessages,
     fetchChatPersona,
+    fetchChatText,
     downloadBackupFile,
     restoreBackup,
     deleteBackup,

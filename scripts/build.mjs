@@ -21,6 +21,7 @@ const MODULE_ORDER = [
   'ui/icons.js',
   'core/st-bridge.js',
   'core/store.js',
+  'core/search-index.js',
   'core/hot-reload.js',
   'ui/base-styles.js',
   'ui/theme-engine.js',
