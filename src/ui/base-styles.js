@@ -1415,6 +1415,21 @@ LM.baseStyles = (() => {
 }
 
 /* Windowed feed sentinel: keeps the DOM bounded on very large archives */
+#st-lm-root .lm-jump-here {
+  margin-top: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-ink);
+  color: var(--lm-solid-ink);
+  font-family: var(--lm-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#st-lm-root .lm-jump-here:active { opacity: 0.86; }
+
 #st-lm-root .lm-feed-more {
   display: flex;
   align-items: center;

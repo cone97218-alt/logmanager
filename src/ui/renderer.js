@@ -499,10 +499,12 @@ LM.renderer = (() => {
         : s.timelineBucket
           ? `时间段 ${s.timelineBucket} 内无匹配记录`
           : '暂无聊天记录';
+      const canJump = isAway(s) && !s.loading;
       feedEl.innerHTML = `
         <div class="lm-empty">
           ${icons.render('empty')}
           <span>${escapeHtml(msg)}</span>
+          ${canJump ? `<button type="button" class="lm-jump-here" data-action="jump-entity">切换到「${escapeHtml(s.ctx?.name || '')}」</button>` : ''}
         </div>
       `;
       return;
@@ -646,10 +648,20 @@ LM.renderer = (() => {
     }
 
     const scopeName = s.ctx?.name || '当前角色';
+    // Tavern chat backups are named chat_<sanitized avatar|name>_<timestamp>.jsonl
+    const keyOf = (v) => String(v || '').replace(/\.png$/i, '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+    const keys = [keyOf(s.ctx?.avatarId), keyOf(s.ctx?.name)].filter(Boolean);
+    const all = s.backups;
+    const matched = (keys.length && !s.ctx?.isGroup)
+      ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().startsWith('chat_' + k + '_')))
+      : all;
+    // Never hide every backup just because the naming guess missed
+    const scoped = (matched.length || !all.length) ? matched : all;
+    const unscoped = !matched.length && all.length > 0;
     const q = s.backupsQuery.trim().toLowerCase();
     const list = q
-      ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
-      : s.backups;
+      ? scoped.filter((b) => b.fileName.toLowerCase().includes(q))
+      : scoped;
 
     const listHtml = (s.backupsLoading && !s.backups.length)
       ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
@@ -705,7 +717,7 @@ LM.renderer = (() => {
     }
 
     const titleEl = aside.querySelector('.lm-backups-title');
-    if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${s.backups.length})`;
+    if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${list.length}${unscoped ? ' · 全部' : ''})`;
 
     const listEl = aside.querySelector('.lm-backup-list');
     if (listEl) listEl.innerHTML = listHtml;
@@ -971,7 +983,7 @@ LM.renderer = (() => {
   async function jumpToViewed(fileName) {
     const s = store.state;
     const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
-    if (!entity || !fileName) return;
+    if (!entity) return;
     const tSwitch = performance.now();
     const tMark = {};
     switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
@@ -979,7 +991,9 @@ LM.renderer = (() => {
     if (s.confirmBeforeCharacterSwitch) {
       const ok = await openConfirmDialog({
         title: '切换角色并加载',
-        message: `将切换到「${entity.name}」并打开「${fileName}」。当前对话会先由酒馆保存。`,
+        message: fileName
+          ? `将切换到「${entity.name}」并打开「${fileName}」。当前对话会先由酒馆保存。`
+          : `将切换到「${entity.name}」并进入该角色（它还没有任何存档）。当前对话会先由酒馆保存。`,
         confirmLabel: '切换并加载',
       });
       if (!ok) return;
@@ -997,11 +1011,15 @@ LM.renderer = (() => {
       // Never let a stuck tavern call keep the panel locked on the switching overlay
       await Promise.race([
         (async () => {
-          await bridge.switchToEntity(entity);
+          const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
+          if (!sameEntity) await bridge.switchToEntity(entity);
           tMark.character = performance.now() - tSwitch;
           switchLog('角色已切换', tSwitch, { detail: entity.name });
-          await bridge.openChat(bridge.contextForEntity(entity), fileName);
-          tMark.open = performance.now() - tSwitch;
+          store.update({ switching: { ...store.state.switching, phase: '正在加载聊天记录…' } }, 'switching');
+          if (fileName) {
+            await bridge.openChat(bridge.contextForEntity(entity), fileName);
+            tMark.open = performance.now() - tSwitch;
+          }
           switchLog('聊天已加载', tSwitch, { detail: fileName });
         })(),
         new Promise((_, reject) => {
@@ -1066,7 +1084,7 @@ LM.renderer = (() => {
         <span class="lm-switch-av">${sw.avatarUrl
           ? `<img src="${escapeHtml(sw.avatarUrl)}" alt="">`
           : icons.render(sw.isGroup ? 'group' : 'character')}</span>
-        <span class="lm-switch-title">正在切换到 <b>${escapeHtml(sw.name || '')}</b></span>
+        <span class="lm-switch-title">${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b></span>
         <span class="lm-switch-bar"><i></i></span>
         <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
       </div>
@@ -1929,6 +1947,9 @@ LM.renderer = (() => {
             break;
           case 'clear-search':
             store.update({ query: '', deepResults: null }, 'search');
+            break;
+          case 'jump-entity':
+            void jumpToViewed(null);
             break;
           case 'feed-more':
             feedLimit += FEED_PAGE;

@@ -612,12 +612,7 @@ LM.bridge = (() => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list)) return [];
-    // SillyTavern writes "chat_<sanitized avatar>_<timestamp>.jsonl" (non-ASCII names also get a hash suffix)
-    const base = String(scope?.avatarId || '').replace(/\.png$/i, '');
-    const key = base.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-    const scoped = Boolean(key) && !scope?.isGroup;
     return list
-      .filter((b) => !scoped || String(b?.file_name || '').toLowerCase().startsWith('chat_' + key + '_'))
       .map((b) => ({
         fileName: String(b?.file_name || '').trim(),
         fileSizeStr: String(b?.file_size || '').trim(),
