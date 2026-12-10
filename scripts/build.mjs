@@ -40,6 +40,7 @@ export const MODULE_ORDER = [
   'themes/ao3-archive.js',
   'themes/jjwxc.js',
   'ui/dialogs.js',
+  'core/guard.js',
   'ui/picker.js',
   'ui/peek.js',
   'ui/studio.js',

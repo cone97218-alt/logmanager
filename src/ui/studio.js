@@ -151,6 +151,20 @@ LM.studioPanel = ({ getRoot, deps }) => {
                 </div>
                 <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
               </div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">接管其他脚本的重命名</span>
+                  <span class="lm-pref-desc">其他脚本通过酒馆接口重命名聊天时，改由本面板询问新名字；只在面板打开时生效</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${s.takeoverRename !== false}" class="lm-switch ${s.takeoverRename !== false ? 'is-on' : ''}" data-action="toggle-takeover-rename" title="接管其他脚本的重命名"></button>
+              </div>
+              <div class="lm-pref-row">
+                <div class="lm-pref-info">
+                  <span class="lm-pref-title">接管其他脚本的删除</span>
+                  <span class="lm-pref-desc">其他脚本发起删除时先由本面板确认。注意：取消只能让请求「成功但什么也没删」，因为无法向调用方说明「被否决」</span>
+                </div>
+                <button type="button" role="switch" aria-checked="${Boolean(s.takeoverDelete)}" class="lm-switch ${s.takeoverDelete ? 'is-on' : ''}" data-action="toggle-takeover-delete" title="接管其他脚本的删除"></button>
+              </div>
               <div class="lm-pref-row lm-pref-row-stack">
                 <div class="lm-pref-info">
                   <span class="lm-pref-title">隐藏指定标签内的内容</span>

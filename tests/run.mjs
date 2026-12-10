@@ -357,6 +357,139 @@ if (pending) {
   }
 }
 
+// ── guard: taking over other scripts' chat operations ───────────────────────
+{
+  const calls = { rename: [], fetch: [] };
+  const panel = { open: true };
+  const answers = { prompt: 'ours', confirm: false };
+  const dialogs = {
+    prompt: async () => answers.prompt,
+    confirm: async () => answers.confirm,
+  };
+  const api = {
+    getContext: () => ({
+      renameChat: (oldName, newName) => { calls.rename.push([oldName, newName]); return 'tavern'; },
+    }),
+  };
+  const fetchImpl = (url, init) => { calls.fetch.push([url, init?.method || 'GET']); return Promise.resolve({ ok: true }); };
+  class ResponseStub {
+    constructor(body, init) { this.body = body; this.status = init?.status || 200; this.ok = this.status < 400; }
+    async json() { return JSON.parse(this.body); }
+  }
+  const root = { classList: { contains: (c) => c === 'is-open' && panel.open } };
+
+  const LM = loadSandbox(['core/env.js', 'core/store.js', 'core/guard.js'], {
+    injections: {
+      'core/guard.js': [
+        'LM.env.host.SillyTavern = __inject.api;',
+        'LM.env.host.fetch = __inject.fetch;',
+        'LM.env.host.Response = __inject.Response;',
+        'LM.env.host.document.getElementById = (id) => (id === "st-lm-root" ? __inject.root : null);',
+      ].join('\n'),
+    },
+    inject: { dialogs, api, fetch: fetchImpl, Response: ResponseStub, root },
+  });
+  const { guard, store } = LM;
+  guard.useDialogs(dialogs);
+
+  test('recognises chat deletion requests only', () => {
+    ok(guard.isChatDelete('/api/chats/delete', 'DELETE'), 'chat delete');
+    ok(guard.isChatDelete('/api/backups/delete', 'delete'), 'backup delete, any case');
+    ok(!guard.isChatDelete('/api/chats/delete', 'POST'), 'POST is not a delete');
+    ok(!guard.isChatDelete('/api/chats/search', 'DELETE'), 'unrelated endpoint');
+  });
+
+  test('chat names normalise to the same new name', () => {
+    eq(guard.normalizeChatName('  new name.jsonl '), 'new name');
+    eq(guard.normalizeChatName('new name'), 'new name');
+    eq(guard.normalizeChatName(''), '');
+    eq(guard.normalizeChatName(null), '');
+  });
+
+  test('sync is idempotent and leaves a single wrapper', () => {
+    guard.sync();
+    guard.sync();
+    const ctx = api.getContext();
+    ok(ctx.renameChat.__lmGuarded, 'renameChat should be wrapped once');
+  });
+
+  test('falls through untouched while the panel is closed', () => {
+    panel.open = false;
+    const ctx = api.getContext();
+    calls.rename.length = 0;
+    void ctx.renameChat('a.jsonl', 'b.jsonl');
+    eq(calls.rename.length, 1, 'the tavern call should happen immediately');
+    eq(calls.rename[0][1], 'b.jsonl', 'and unchanged');
+    panel.open = true;
+  });
+
+  const cases = [
+    ['asks with our dialog and renames with the answer', async () => {
+      guard.sync();
+      const ctx = api.getContext();
+      calls.rename.length = 0;
+      answers.prompt = 'my new name';
+      await ctx.renameChat('a.jsonl', 'b.jsonl');
+      eq(calls.rename.length, 1);
+      eq(calls.rename[0][1], 'my new name', 'should pass our name through');
+    }],
+    ['uses our own rename path when it is available', async () => {
+      const ctx = api.getContext();
+      calls.rename.length = 0;
+      const seen = [];
+      guard.useChatOps({ renameTo: async (oldName, newName) => { seen.push([oldName, newName]); return { ok: true, fileName: newName }; } });
+      answers.prompt = 'via ops';
+      await ctx.renameChat('a.jsonl', 'b.jsonl');
+      eq(seen, [['a', 'via ops']], 'our rename path should be used, with the bare name');
+      eq(calls.rename.length, 0, 'and the tavern never called');
+      guard.useChatOps(null);
+    }],
+    ['cancelling a rename never reaches the tavern', async () => {
+      const ctx = api.getContext();
+      calls.rename.length = 0;
+      answers.prompt = null;
+      const result = await ctx.renameChat('a.jsonl', 'b.jsonl');
+      eq(calls.rename.length, 0, 'no tavern call');
+      eq(result, undefined, 'nothing returned');
+    }],
+    ['a cancelled delete answers success but deletes nothing', async () => {
+      store.update({ takeoverDelete: true });
+      calls.fetch.length = 0;
+      answers.confirm = false;
+      const res = await LM.env.host.fetch('/api/chats/delete', { method: 'DELETE' });
+      eq(calls.fetch.length, 0, 'the real request must not run');
+      eq(res.status, 200, 'callers expect a 2xx');
+      eq((await res.json()).cancelled, 'logmanager', 'and it says why');
+    }],
+    ['a confirmed delete goes out exactly once', async () => {
+      calls.fetch.length = 0;
+      answers.confirm = true;
+      await LM.env.host.fetch('/api/chats/delete', { method: 'DELETE' });
+      eq(calls.fetch.length, 1, 'one request, no loop');
+    }],
+    ['delete takeover off means plain passthrough', async () => {
+      store.update({ takeoverDelete: false });
+      calls.fetch.length = 0;
+      await LM.env.host.fetch('/api/chats/delete', { method: 'DELETE' });
+      eq(calls.fetch.length, 1);
+    }],
+    ['destroy restores the tavern api', () => {
+      guard.destroy();
+      ok(!api.getContext.__lmGuarded, 'getContext restored');
+      ok(!LM.env.host.fetch.__lmGuarded, 'fetch restored');
+    }],
+  ];
+
+  for (const [name, fn] of cases) {
+    try {
+      await fn();
+      passed++;
+    } catch (err) {
+      failures.push(`${name}\n    ${err.message}`);
+    }
+  }
+}
+
 // ── report ──────────────────────────────────────────────────────────────────
 if (failures.length) {
   console.error(`\n✗ ${failures.length} failing, ${passed} passing\n`);

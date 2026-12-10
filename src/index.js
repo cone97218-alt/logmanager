@@ -20,10 +20,14 @@
   LM.themeEngine.applyActiveTheme();
   LM.entryHook.mount();
 
+  // Answer other scripts' chat operations ourselves instead of letting the tavern do it
+  LM.guard.sync();
+
   let stopped = false;
   function cleanup() {
     if (stopped) return;
     stopped = true;
+    LM.guard.destroy();
     LM.entryHook.unmount();
     LM.renderer.destroy();
     LM.covers.destroy();

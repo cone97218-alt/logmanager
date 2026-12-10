@@ -88,6 +88,12 @@ LM.store = (() => {
       : true,
     // Tags whose content is never shown (nor indexed): `<think>`, `details`, `.thought` …
     hiddenTags: typeof savedPrefs.hiddenTags === 'string' ? savedPrefs.hiddenTags : '',
+    // Other scripts call the tavern's public API to rename/delete chats. When this is on we
+    // answer with our own dialog instead of letting the tavern do it silently.
+    takeoverRename: typeof savedPrefs.takeoverRename === 'boolean' ? savedPrefs.takeoverRename : true,
+    // Deleting is opt-in: the request can only be held open, and a cancel has to answer with
+    // a success-shaped no-op, which is a lie about nothing having been deleted.
+    takeoverDelete: Boolean(savedPrefs.takeoverDelete),
     toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
       ? savedPrefs.toolbarExpanded
       : (LM.env.host.innerWidth > 720),
@@ -121,6 +127,8 @@ LM.store = (() => {
       showSwitchTiming: state.showSwitchTiming,
       mergeTavernNotices: state.mergeTavernNotices,
       hiddenTags: state.hiddenTags,
+      takeoverRename: state.takeoverRename,
+      takeoverDelete: state.takeoverDelete,
       toolbarExpanded: state.toolbarExpanded,
     });
   }
@@ -386,9 +394,14 @@ LM.store = (() => {
       'showSwitchTiming' in patch ||
       'mergeTavernNotices' in patch ||
       'hiddenTags' in patch ||
+      'takeoverRename' in patch ||
+      'takeoverDelete' in patch ||
       'toolbarExpanded' in patch
     ) {
       persistPrefs();
+    }
+    if ('takeoverRename' in patch || 'takeoverDelete' in patch) {
+      LM.guard?.sync?.();
     }
     emit(reason);
   }

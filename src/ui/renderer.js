@@ -12,6 +12,10 @@ LM.renderer = (() => {
   });
 
   const dialogs = LM.dialogs({ getRoot: () => rootEl, deps: { escapeHtml } });
+  // The guard answers other scripts' rename/delete requests with these same dialogs, and
+  // performs the rename through our own path so the result looks like one of ours.
+  LM.guard.useDialogs(dialogs);
+  LM.guard.useChatOps({ renameTo: applyRename });
   const picker = LM.pickerPanel({
     getRoot: () => rootEl,
     deps: { store, themeEngine, icons, escapeHtml, isAway },
@@ -1721,27 +1725,37 @@ LM.renderer = (() => {
     }
   }
 
+  /** Rename one archive and keep everything derived from it in sync. Shared by our own inline
+   *  rename and by requests that other scripts send through the tavern's public API. */
+  async function applyRename(oldFileName, newFileName) {
+    const trimmed = String(newFileName || '').trim();
+    if (!trimmed || trimmed === oldFileName) return { ok: false, fileName: oldFileName };
+    const s = store.state;
+    const res = await bridge.renameChat(s.ctx, oldFileName, trimmed);
+    if (!res.ok) return res;
+    const finalName = res.fileName;
+    store.renamePin(oldFileName, finalName);
+    void LM.covers.rename(s.ctx.key, oldFileName, finalName);
+    const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
+    const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
+    store.setCached(nextCtx.key, nextItems);
+    store.update({
+      ctx: nextCtx,
+      items: nextItems,
+      peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
+    }, 'renamed');
+    return res;
+  }
+
   async function commitInlineRename(oldFileName, newFileName) {
     const trimmed = String(newFileName || '').trim();
     store.update({ editingFile: null }, 'rename-end');
     if (!trimmed || trimmed === oldFileName) return;
 
-    const s = store.state;
     try {
-      const res = await bridge.renameChat(s.ctx, oldFileName, trimmed);
+      const res = await applyRename(oldFileName, trimmed);
       if (!res.ok) return;
-      const finalName = res.fileName;
-      store.renamePin(oldFileName, finalName);
-      void LM.covers.rename(s.ctx.key, oldFileName, finalName);
-      const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
-      const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
-      store.setCached(nextCtx.key, nextItems);
-      store.update({
-        ctx: nextCtx,
-        items: nextItems,
-        peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
-      }, 'renamed');
-      toast('success', `已重命名为 ${finalName}`);
+      toast('success', `已重命名为 ${res.fileName}`);
     } catch (err) {
       console.error('[LogManager:rename]', err);
       toast('error', `重命名失败：${err.message}`);
@@ -1958,6 +1972,12 @@ LM.renderer = (() => {
             store.update({ rememberBrowsed: next }, 'studio');
             break;
           }
+          case 'toggle-takeover-rename':
+            store.update({ takeoverRename: !s.takeoverRename }, 'studio');
+            break;
+          case 'toggle-takeover-delete':
+            store.update({ takeoverDelete: !s.takeoverDelete }, 'studio');
+            break;
           case 'toggle-confirm-char-switch':
             store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
             break;

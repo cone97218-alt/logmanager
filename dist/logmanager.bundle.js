@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.25.3+255df7cec5
- * Built: 2026-12-10T06:06:35.273Z
+ * ST LogManager v1.26.0+e1f6c48caf
+ * Built: 2026-12-10T06:25:18.442Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.25.3",
-    BUILD_HASH: "255df7cec5",
-    BUILD_TIME: "2026-12-10T06:06:35.273Z",
+    VERSION: "1.26.0",
+    BUILD_HASH: "e1f6c48caf",
+    BUILD_TIME: "2026-12-10T06:25:18.442Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2050,6 +2050,12 @@
         : true,
       // Tags whose content is never shown (nor indexed): `<think>`, `details`, `.thought` …
       hiddenTags: typeof savedPrefs.hiddenTags === 'string' ? savedPrefs.hiddenTags : '',
+      // Other scripts call the tavern's public API to rename/delete chats. When this is on we
+      // answer with our own dialog instead of letting the tavern do it silently.
+      takeoverRename: typeof savedPrefs.takeoverRename === 'boolean' ? savedPrefs.takeoverRename : true,
+      // Deleting is opt-in: the request can only be held open, and a cancel has to answer with
+      // a success-shaped no-op, which is a lie about nothing having been deleted.
+      takeoverDelete: Boolean(savedPrefs.takeoverDelete),
       toolbarExpanded: typeof savedPrefs.toolbarExpanded === 'boolean'
         ? savedPrefs.toolbarExpanded
         : (LM.env.host.innerWidth > 720),
@@ -2083,6 +2089,8 @@
         showSwitchTiming: state.showSwitchTiming,
         mergeTavernNotices: state.mergeTavernNotices,
         hiddenTags: state.hiddenTags,
+        takeoverRename: state.takeoverRename,
+        takeoverDelete: state.takeoverDelete,
         toolbarExpanded: state.toolbarExpanded,
       });
     }
@@ -2348,9 +2356,14 @@
         'showSwitchTiming' in patch ||
         'mergeTavernNotices' in patch ||
         'hiddenTags' in patch ||
+        'takeoverRename' in patch ||
+        'takeoverDelete' in patch ||
         'toolbarExpanded' in patch
       ) {
         persistPrefs();
+      }
+      if ('takeoverRename' in patch || 'takeoverDelete' in patch) {
+        LM.guard?.sync?.();
       }
       emit(reason);
     }
@@ -10714,6 +10727,180 @@
     return { confirm, prompt, close, isOpen };
   };
 
+  // === MODULE: core/guard.js ===
+  // Takes over the chat operations OTHER scripts perform on our behalf.
+  //
+  // The tavern exposes exactly one public surface to extensions (`globalThis.SillyTavern`),
+  // and `getContext()` hands out `renameChat`. Deleting is not in there at all, so the only
+  // hook for a delete is the HTTP request itself.
+  //
+  // Two rules keep this honest:
+  //   1. Nothing is intercepted while our panel is off screen. A dialog nobody can see must
+  //      never sit in front of someone else's action.
+  //   2. A cancelled delete still answers the caller with a success-shaped no-op, because
+  //      there is no way to say "vetoed" over HTTP without making the caller show an error.
+  //      Nothing was deleted, so the caller's own refresh shows the truth.
+  LM.guard = (() => {
+    const { host, toast } = LM.env;
+    const ROOT_ID = 'st-lm-root';
+    const DELETE_RE = /\/api\/(?:chats|backups)\/delete\b/;
+
+    let originalGetContext = null;
+    let originalFetch = null;
+    let depth = 0;           // our own requests must never bounce back into a dialog
+    let ask = null;          // the renderer's dialog instance, lent to us once it exists
+    let ops = null;          // how to actually rename, so the result looks like ours
+
+    /** Pure: is this a chat-deletion request? Exported for the tests. */
+    function isChatDelete(url, method) {
+      return String(method || '').toUpperCase() === 'DELETE' && DELETE_RE.test(String(url || ''));
+    }
+
+    /** Pure: `Save 12.jsonl` and `Save 12` must land on the same new name. */
+    function normalizeChatName(name) {
+      return String(name || '').trim().replace(/\.jsonl$/i, '').trim();
+    }
+
+    function enabled() {
+      const s = (LM.store && LM.store.state) || {};
+      return { rename: s.takeoverRename !== false, remove: Boolean(s.takeoverDelete) };
+    }
+
+    /** The dialogs are a factory: the renderer owns the instance and lends it to us here. */
+    function useDialogs(instance) {
+      ask = instance || null;
+    }
+
+    /** The renderer's own rename path (pins, covers, cache), preferred over the tavern's. */
+    function useChatOps(next) {
+      ops = next || null;
+    }
+
+    /** Dialogs mount inside the panel, so they only exist (and are only visible) while it is open. */
+    function canAsk() {
+      if (!ask || typeof ask.confirm !== 'function' || typeof ask.prompt !== 'function') return false;
+      const root = host.document ? host.document.getElementById(ROOT_ID) : null;
+      return Boolean(root && root.classList && root.classList.contains('is-open'));
+    }
+
+    function patchContext() {
+      const api = host.SillyTavern;
+      if (!api || typeof api.getContext !== 'function' || api.getContext.__lmGuarded) return false;
+      originalGetContext = api.getContext;
+      const patched = function patchedGetContext(...args) {
+        const ctx = originalGetContext.apply(this, args);
+        if (!ctx || typeof ctx.renameChat !== 'function' || ctx.renameChat.__lmGuarded) return ctx;
+        const rename = ctx.renameChat;
+        const wrapped = async function patchedRenameChat(oldFileName, newName) {
+          if (!enabled().rename || !canAsk()) return rename.call(ctx, oldFileName, newName);
+          // The tavern speaks in bare names (it appends .jsonl itself), so accept either form
+          const current = normalizeChatName(newName);
+          const oldBase = normalizeChatName(oldFileName);
+          const answer = await ask.prompt({
+            title: '其他脚本要重命名聊天存档',
+            message: `「${oldBase}」→ 输入新的名字。取消则这条请求不会执行。`,
+            defaultValue: current,
+            confirmLabel: '重命名',
+            cancelLabel: '取消',
+          });
+          if (answer === null || answer === undefined) {
+            toast('info', '已取消其他脚本的重命名请求');
+            return undefined;
+          }
+          const finalName = normalizeChatName(answer) || current;
+          // Prefer our own rename so pins, covers and the cached list stay in sync, and so the
+          // tavern's "Renaming chat…" loader never covers the panel. Fall back to the tavern if
+          // our path refuses (a chat we do not own) or throws.
+          if (finalName !== current && ops && typeof ops.renameTo === 'function') {
+            try {
+              const res = await ops.renameTo(oldBase, finalName);
+              if (res && res.ok !== false) return res;
+            } catch (err) {
+              console.warn('[LogManager:guard] own rename failed, handing over to the tavern:', err);
+            }
+          }
+          return rename.call(ctx, oldBase, finalName);
+        };
+        wrapped.__lmGuarded = true;
+        ctx.renameChat = wrapped;
+        return ctx;
+      };
+      patched.__lmGuarded = true;
+      api.getContext = patched;
+      return true;
+    }
+
+    function patchFetch() {
+      if (typeof host.fetch !== 'function' || host.fetch.__lmGuarded) return false;
+      originalFetch = host.fetch;
+      const patched = function patchedFetch(input, init) {
+        let url = '';
+        let method = 'GET';
+        if (typeof input === 'string') url = input;
+        else if (input && typeof input === 'object') {
+          url = input.url || '';
+          method = input.method || method;
+        }
+        if (init && init.method) method = init.method;
+        if (depth > 0 || !isChatDelete(url, method) || !enabled().remove || !canAsk()) {
+          return originalFetch.call(this, input, init);
+        }
+        return (async () => {
+          const ok = await ask.confirm({
+            title: '其他脚本要删除聊天存档',
+            message: `请求删除：${url.split('/').pop()}。取消则不会删除，也不会报错。`,
+            confirmLabel: '删除',
+            cancelLabel: '不删',
+            danger: true,
+          });
+          if (!ok) {
+            toast('info', '已取消其他脚本的删除请求');
+            const body = JSON.stringify({ ok: true, cancelled: 'logmanager' });
+            return new host.Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+          depth += 1;
+          try {
+            return await originalFetch.call(host, input, init);
+          } finally {
+            depth -= 1;
+          }
+        })();
+      };
+      patched.__lmGuarded = true;
+      host.fetch = patched;
+      return true;
+    }
+
+    /** Install or remove both hooks to match the current preferences. Idempotent. */
+    function sync() {
+      const p = enabled();
+      if (p.rename && !host.SillyTavern?.getContext?.__lmGuarded) patchContext();
+      if (p.remove && host.fetch && !host.fetch.__lmGuarded) patchFetch();
+      if (!p.rename && host.SillyTavern?.getContext?.__lmGuarded && originalGetContext) {
+        host.SillyTavern.getContext = originalGetContext;
+        originalGetContext = null;
+      }
+      if (!p.remove && host.fetch?.__lmGuarded && originalFetch) {
+        host.fetch = originalFetch;
+        originalFetch = null;
+      }
+    }
+
+    function destroy() {
+      if (host.SillyTavern?.getContext?.__lmGuarded && originalGetContext) {
+        host.SillyTavern.getContext = originalGetContext;
+      }
+      if (host.fetch?.__lmGuarded && originalFetch) host.fetch = originalFetch;
+      originalGetContext = null;
+      originalFetch = null;
+      depth = 0;
+      ask = null;
+      ops = null;
+    }
+
+    return { sync, destroy, useDialogs, useChatOps, isChatDelete, normalizeChatName };
+  })();
+
   // === MODULE: ui/picker.js ===
   // Cross-entity switcher: a self-contained page inside the shell. It renders into its own
   // slot and only reads entity metadata, so it was extracted verbatim from renderer.js.
@@ -11040,7 +11227,7 @@
   // Extracted from renderer.js verbatim; only the module-scope bindings were rebound.
   LM.studioPanel = ({ getRoot, deps }) => {
     let category = 'all';
-
+  
     function render() {
       const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
       if (!slot) return;
@@ -11189,6 +11376,20 @@
                   </div>
                   <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
                 </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">接管其他脚本的重命名</span>
+                    <span class="lm-pref-desc">其他脚本通过酒馆接口重命名聊天时，改由本面板询问新名字；只在面板打开时生效</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${s.takeoverRename !== false}" class="lm-switch ${s.takeoverRename !== false ? 'is-on' : ''}" data-action="toggle-takeover-rename" title="接管其他脚本的重命名"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">接管其他脚本的删除</span>
+                    <span class="lm-pref-desc">其他脚本发起删除时先由本面板确认。注意：取消只能让请求「成功但什么也没删」，因为无法向调用方说明「被否决」</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.takeoverDelete)}" class="lm-switch ${s.takeoverDelete ? 'is-on' : ''}" data-action="toggle-takeover-delete" title="接管其他脚本的删除"></button>
+                </div>
                 <div class="lm-pref-row lm-pref-row-stack">
                   <div class="lm-pref-info">
                     <span class="lm-pref-title">隐藏指定标签内的内容</span>
@@ -11246,12 +11447,12 @@
         codeInput.style.display = isInline ? '' : 'none';
       });
     }
-
+  
     function setCategory(next) {
       category = next;
       render();
     }
-
+  
     return { render, setCategory };
   };
 
@@ -11270,6 +11471,10 @@
     });
   
     const dialogs = LM.dialogs({ getRoot: () => rootEl, deps: { escapeHtml } });
+    // The guard answers other scripts' rename/delete requests with these same dialogs, and
+    // performs the rename through our own path so the result looks like one of ours.
+    LM.guard.useDialogs(dialogs);
+    LM.guard.useChatOps({ renameTo: applyRename });
     const picker = LM.pickerPanel({
       getRoot: () => rootEl,
       deps: { store, themeEngine, icons, escapeHtml, isAway },
@@ -12979,27 +13184,37 @@
       }
     }
   
+    /** Rename one archive and keep everything derived from it in sync. Shared by our own inline
+     *  rename and by requests that other scripts send through the tavern's public API. */
+    async function applyRename(oldFileName, newFileName) {
+      const trimmed = String(newFileName || '').trim();
+      if (!trimmed || trimmed === oldFileName) return { ok: false, fileName: oldFileName };
+      const s = store.state;
+      const res = await bridge.renameChat(s.ctx, oldFileName, trimmed);
+      if (!res.ok) return res;
+      const finalName = res.fileName;
+      store.renamePin(oldFileName, finalName);
+      void LM.covers.rename(s.ctx.key, oldFileName, finalName);
+      const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
+      const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
+      store.setCached(nextCtx.key, nextItems);
+      store.update({
+        ctx: nextCtx,
+        items: nextItems,
+        peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
+      }, 'renamed');
+      return res;
+    }
+  
     async function commitInlineRename(oldFileName, newFileName) {
       const trimmed = String(newFileName || '').trim();
       store.update({ editingFile: null }, 'rename-end');
       if (!trimmed || trimmed === oldFileName) return;
   
-      const s = store.state;
       try {
-        const res = await bridge.renameChat(s.ctx, oldFileName, trimmed);
+        const res = await applyRename(oldFileName, trimmed);
         if (!res.ok) return;
-        const finalName = res.fileName;
-        store.renamePin(oldFileName, finalName);
-        void LM.covers.rename(s.ctx.key, oldFileName, finalName);
-        const nextItems = s.items.map((it) => (it.fileName === oldFileName ? { ...it, fileName: finalName } : it));
-        const nextCtx = { ...s.ctx, currentChat: s.ctx.currentChat === oldFileName ? finalName : s.ctx.currentChat };
-        store.setCached(nextCtx.key, nextItems);
-        store.update({
-          ctx: nextCtx,
-          items: nextItems,
-          peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
-        }, 'renamed');
-        toast('success', `已重命名为 ${finalName}`);
+        toast('success', `已重命名为 ${res.fileName}`);
       } catch (err) {
         console.error('[LogManager:rename]', err);
         toast('error', `重命名失败：${err.message}`);
@@ -13216,6 +13431,12 @@
               store.update({ rememberBrowsed: next }, 'studio');
               break;
             }
+            case 'toggle-takeover-rename':
+              store.update({ takeoverRename: !s.takeoverRename }, 'studio');
+              break;
+            case 'toggle-takeover-delete':
+              store.update({ takeoverDelete: !s.takeoverDelete }, 'studio');
+              break;
             case 'toggle-confirm-char-switch':
               store.update({ confirmBeforeCharacterSwitch: !s.confirmBeforeCharacterSwitch }, 'studio');
               break;
@@ -14173,10 +14394,14 @@
     LM.themeEngine.applyActiveTheme();
     LM.entryHook.mount();
 
+    // Answer other scripts' chat operations ourselves instead of letting the tavern do it
+    LM.guard.sync();
+
     let stopped = false;
     function cleanup() {
       if (stopped) return;
       stopped = true;
+      LM.guard.destroy();
       LM.entryHook.unmount();
       LM.renderer.destroy();
       LM.covers.destroy();
