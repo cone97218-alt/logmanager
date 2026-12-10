@@ -648,20 +648,10 @@ LM.renderer = (() => {
     }
 
     const scopeName = s.ctx?.name || '当前角色';
-    // Tavern chat backups are named chat_<sanitized avatar|name>_<timestamp>.jsonl
-    const keyOf = (v) => String(v || '').replace(/\.png$/i, '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
-    const keys = [keyOf(s.ctx?.avatarId), keyOf(s.ctx?.name)].filter(Boolean);
-    const all = s.backups;
-    const matched = (keys.length && !s.ctx?.isGroup)
-      ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().includes(k)))
-      : all;
-    // Never hide every backup just because the naming guess missed
-    const onlyMine = s.backupsScopeAll === false;
-    const scoped = onlyMine ? matched : all;
     const q = s.backupsQuery.trim().toLowerCase();
     const list = q
-      ? scoped.filter((b) => b.fileName.toLowerCase().includes(q))
-      : scoped;
+      ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
+      : s.backups;
 
     const listHtml = (s.backupsLoading && !s.backups.length)
       ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
@@ -708,7 +698,6 @@ LM.renderer = (() => {
             </div>
           </div>
           <div class="lm-studio-body">
-            <div class="lm-backup-scope"></div>
             <input type="text" class="lm-field lm-backup-search" placeholder="搜索备份…" value="${escapeHtml(s.backupsQuery)}">
             <div class="lm-backup-list"></div>
           </div>
@@ -719,8 +708,6 @@ LM.renderer = (() => {
 
     const titleEl = aside.querySelector('.lm-backups-title');
     if (titleEl) titleEl.textContent = `聊天备份 (${list.length})`;
-    const scopeEl = aside.querySelector('.lm-backup-scope');
-    if (scopeEl) scopeEl.innerHTML = `<button type="button" class="lm-backup-scope-btn${onlyMine ? '' : ' is-active'}" data-action="backup-scope" data-all="1">全部 ${all.length}</button><button type="button" class="lm-backup-scope-btn${onlyMine ? ' is-active' : ''}" data-action="backup-scope" data-all="0">${escapeHtml(scopeName)} ${matched.length}</button>`;
 
     const listEl = aside.querySelector('.lm-backup-list');
     if (listEl) listEl.innerHTML = listHtml;
@@ -1865,6 +1852,10 @@ LM.renderer = (() => {
             finally { btn.classList.remove('is-spinning'); }
             break;
           case 'new-chat': {
+            if (isAway(s)) {
+              toast('warning', `正在浏览「${s.ctx?.name || ''}」，请先切换到该角色再新建聊天`);
+              break;
+            }
             if (s.confirmBeforeNewChat) {
               const ok = await openConfirmDialog({
                 title: '新建聊天',
@@ -1878,6 +1869,10 @@ LM.renderer = (() => {
             break;
           }
           case 'import':
+            if (isAway(s)) {
+              toast('warning', `正在浏览「${s.ctx?.name || ''}」，请先切换到该角色再导入`);
+              break;
+            }
             fileInputEl?.click();
             break;
           case 'toggle-backups': {
@@ -1890,16 +1885,15 @@ LM.renderer = (() => {
           case 'backups-refresh':
             void loadBackups();
             break;
-          case 'backup-scope':
-            store.update({ backupsScopeAll: btn.dataset.all === '1' }, 'backups');
-            break;
           case 'backup-peek':
             void openPeek(backupName, { isBackup: true });
             break;
-          case 'backup-restore':
+          case 'backup-restore': {
+            const mine = String(store.state.ctx?.name || '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            const foreignBackup = Boolean(mine) && !String(backupName).toLowerCase().includes(mine);
             if (!(await openConfirmDialog({
               title: '还原聊天备份',
-              message: `将把「${backupName}」导入为当前角色 / 群组的一份新存档，现有聊天不会被覆盖。确定继续吗？`,
+              message: `将把「${backupName}」导入为「${store.state.ctx?.name || '当前角色'}」的一份新存档，现有聊天不会被覆盖。${foreignBackup ? '\n注意：这份备份看起来属于其他角色，导入后不会回到原角色。' : ''}`,
               confirmLabel: '还原备份',
             }))) break;
             try {
@@ -1911,6 +1905,7 @@ LM.renderer = (() => {
               toast('error', `恢复备份失败：${err.message}`);
             }
             break;
+          }
           case 'backup-download':
             try {
               await bridge.downloadBackupFile(backupName);
