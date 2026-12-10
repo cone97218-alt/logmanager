@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.17.1+9cb062f90f
- * Built: 2026-12-10T03:27:27.829Z
+ * ST LogManager v1.18.0+995687ce86
+ * Built: 2026-12-10T03:32:14.107Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.17.1",
-    BUILD_HASH: "9cb062f90f",
-    BUILD_TIME: "2026-12-10T03:27:27.829Z",
+    VERSION: "1.18.0",
+    BUILD_HASH: "995687ce86",
+    BUILD_TIME: "2026-12-10T03:32:14.107Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -172,7 +172,55 @@
       return debounced;
     }
 
+    // Our own toast layer: the tavern's toastr is unstyled relative to the panel and shows
+    // up in a different corner, so every message we emit is drawn with our own tokens.
+    const TOAST_GLYPHS = {
+      success: 'fa-solid fa-circle-check',
+      info: 'fa-solid fa-circle-info',
+      warning: 'fa-solid fa-triangle-exclamation',
+      error: 'fa-solid fa-circle-xmark',
+    };
+    let toastLayer = null;
+
+    function ensureToastLayer(root) {
+      if (toastLayer && toastLayer.isConnected) return toastLayer;
+      toastLayer = root.querySelector('[data-lm-part="toasts"]');
+      if (!toastLayer) {
+        toastLayer = doc.createElement('div');
+        toastLayer.className = 'lm-toast-layer';
+        toastLayer.setAttribute('data-lm-part', 'toasts');
+        root.appendChild(toastLayer);
+      }
+      return toastLayer;
+    }
+
+    function drawToast(root, type, msg) {
+      const layer = ensureToastLayer(root);
+      const el = doc.createElement('div');
+      el.className = `lm-toast is-${type}`;
+      const glyph = doc.createElement('i');
+      glyph.className = TOAST_GLYPHS[type] || TOAST_GLYPHS.info;
+      const text = doc.createElement('span');
+      text.className = 'lm-toast-msg';
+      text.textContent = String(msg ?? '');
+      el.append(glyph, text);
+      layer.appendChild(el);
+      while (layer.children.length > 3) layer.firstElementChild?.remove();
+      const ttl = type === 'error' ? 4200 : 2800;
+      host.setTimeout(() => {
+        el.classList.add('is-out');
+        host.setTimeout(() => el.remove(), 240);
+      }, ttl);
+    }
+
     function toast(type, msg, title = 'LogManager') {
+      try {
+        const root = doc.getElementById('st-lm-root');
+        if (root && root.classList.contains('is-open')) {
+          drawToast(root, type, msg);
+          return;
+        }
+      } catch {}
       try {
         const t = host.toastr;
         if (t && typeof t[type] === 'function') {
@@ -4616,6 +4664,127 @@
     color: var(--lm-ink);
     font-size: 11.5px;
     line-height: 1.55;
+  }
+  
+  /* ── Self-drawn toasts ──────────────────────────────────────────────────── */
+  #st-lm-root .lm-toast-layer {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: min(92%, 420px);
+    pointer-events: none;
+  }
+  
+  #st-lm-root .lm-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 8px 14px;
+    border-radius: var(--lm-radius-pill);
+    border: 1px solid var(--lm-line-strong);
+    background: var(--lm-card-solid);
+    box-shadow: 0 14px 32px -14px var(--lm-shadow-deep), 0 2px 6px -2px var(--lm-shadow);
+    color: var(--lm-ink);
+    font-size: 12px;
+    line-height: 1.45;
+    animation: lmToastIn 0.2s var(--lm-ease);
+  }
+  
+  #st-lm-root .lm-toast.is-out {
+    animation: lmToastOut 0.22s var(--lm-ease) forwards;
+  }
+  
+  #st-lm-root .lm-toast i {
+    font-size: 12px;
+    flex-shrink: 0;
+    opacity: 0.9;
+  }
+  
+  #st-lm-root .lm-toast.is-success i { color: #0f9d58; }
+  #st-lm-root .lm-toast.is-info i { color: var(--lm-accent); }
+  #st-lm-root .lm-toast.is-warning i { color: #d97706; }
+  #st-lm-root .lm-toast.is-error i { color: var(--lm-danger); }
+  
+  #st-lm-root .lm-toast.is-error {
+    border-color: color-mix(in srgb, var(--lm-danger) 42%, var(--lm-line-strong));
+  }
+  
+  #st-lm-root .lm-toast-msg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  @keyframes lmToastIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  
+  @keyframes lmToastOut {
+    to { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  }
+  
+  /* ── Full-text index status strip ───────────────────────────────────────── */
+  #st-lm-root [data-lm-part="index-strip"] {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    border-bottom: 1px solid var(--lm-line);
+    background: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-card-solid));
+    font-family: var(--lm-mono);
+    font-size: 10.5px;
+    color: var(--lm-muted);
+    flex-shrink: 0;
+  }
+  
+  #st-lm-root [data-lm-part="index-strip"].is-on {
+    display: flex;
+  }
+  
+  #st-lm-root .lm-idx-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  #st-lm-root .lm-idx-label i {
+    font-size: 10px;
+    opacity: 0.85;
+  }
+  
+  #st-lm-root .lm-idx-bar {
+    position: relative;
+    width: 84px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--lm-pill);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  
+  #st-lm-root .lm-idx-bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 3px;
+    background: var(--lm-ink);
+    transition: width 0.18s var(--lm-ease);
+  }
+  
+  #st-lm-root [data-lm-part="index-strip"].is-ready {
+    color: var(--lm-ink);
   }
   
   /* ── Backup preview ──────────────────────────────────────────────────────
@@ -9906,15 +10075,15 @@
       const items = store.state.items;
       if (!LM.searchIndex.isReady(items)) {
         store.update({ deepSearching: true }, 'deep');
-        let announced = false;
+        setIndexStatus({ state: 'building', done: 0, total: items.length });
         await LM.searchIndex.ensure(store.state.ctx, items, {
-          onProgress: () => {
-            if (signal.aborted || announced) return;
-            announced = true;
-            toast('info', '首次全文检索需要先建立索引，之后就是秒出');
+          onProgress: (done, total) => {
+            if (signal.aborted) return;
+            setIndexStatus({ state: 'building', done, total });
           },
         });
         if (signal.aborted) return;
+        setIndexStatus({ state: 'ready', done: items.length, total: items.length });
         if (!store.state.deepSearch) {
           store.update({ deepSearching: false }, 'deep');
           return;
@@ -9934,6 +10103,52 @@
       store.update({ query: value, focusedIndex: -1 }, 'search');
       if (store.state.deepSearch) triggerDeepSearch(value);
     }, 350);
+  
+    // Full-text index progress, shown as a strip under the search row instead of a toast:
+    // the user needs to see how far along it is and whether it finished.
+    let indexStatus = { state: 'idle', done: 0, total: 0 };
+    let indexReadyTimer = 0;
+  
+    function renderIndexStrip() {
+      const el = rootEl?.querySelector('[data-lm-part="index-strip"]');
+      if (!el) return;
+      const st = indexStatus;
+      if (st.state === 'idle') {
+        el.classList.remove('is-on', 'is-ready');
+        el.innerHTML = '';
+        return;
+      }
+      el.classList.add('is-on');
+      if (st.state === 'building') {
+        el.classList.remove('is-ready');
+        const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+        el.innerHTML = `
+          <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>建立全文索引 ${st.done}/${st.total} · 建好后查询就是秒出</span></span>
+          <span class="lm-idx-bar"><i style="width:${pct}%"></i></span>
+        `;
+        return;
+      }
+      el.classList.add('is-ready');
+      el.innerHTML = `
+        <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档</span></span>
+      `;
+    }
+  
+    function setIndexStatus(next) {
+      indexStatus = next;
+      if (indexReadyTimer) {
+        host.clearTimeout(indexReadyTimer);
+        indexReadyTimer = 0;
+      }
+      if (next.state === 'ready') {
+        indexReadyTimer = host.setTimeout(() => {
+          indexReadyTimer = 0;
+          indexStatus = { state: 'idle', done: 0, total: 0 };
+          renderIndexStrip();
+        }, 2600);
+      }
+      renderIndexStrip();
+    }
   
     function ensureRoot() {
       if (rootEl && rootEl.isConnected) return rootEl;
@@ -9959,6 +10174,7 @@
           <div data-lm-part="hero"></div>
           <div data-lm-part="session-banner"></div>
           <div data-lm-part="controls"></div>
+          <div data-lm-part="index-strip"></div>
           <div data-lm-part="workspace">
             <div data-lm-part="feed-scroll">
               <div data-lm-part="feed"></div>
@@ -10927,6 +11143,8 @@
       if (!entity) return;
       const ctx = bridge.contextForEntity(entity);
       if (!ctx.valid) return;
+      // A different entity gets its own index; drop the stale status line
+      if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle', done: 0, total: 0 });
       store.update({
         ctx,
         pickerOpen: false,
@@ -11554,6 +11772,7 @@
       }
       safeCall(renderHero, 'hero');
       safeCall(renderControls, 'controls');
+      safeCall(renderIndexStrip, 'index');
       safeCall(renderFeed, 'feed');
       safeCall(renderPeek, 'peek');
       safeCall(renderChrome, 'chrome');
@@ -12742,6 +12961,11 @@
       backupsAbort?.abort();
       applySearchQuery.cancel();
       triggerDeepSearch.cancel();
+      if (indexReadyTimer) {
+        host.clearTimeout(indexReadyTimer);
+        indexReadyTimer = 0;
+      }
+      indexStatus = { state: 'idle', done: 0, total: 0 };
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;

@@ -155,7 +155,55 @@ LM.env = (() => {
     return debounced;
   }
 
+  // Our own toast layer: the tavern's toastr is unstyled relative to the panel and shows
+  // up in a different corner, so every message we emit is drawn with our own tokens.
+  const TOAST_GLYPHS = {
+    success: 'fa-solid fa-circle-check',
+    info: 'fa-solid fa-circle-info',
+    warning: 'fa-solid fa-triangle-exclamation',
+    error: 'fa-solid fa-circle-xmark',
+  };
+  let toastLayer = null;
+
+  function ensureToastLayer(root) {
+    if (toastLayer && toastLayer.isConnected) return toastLayer;
+    toastLayer = root.querySelector('[data-lm-part="toasts"]');
+    if (!toastLayer) {
+      toastLayer = doc.createElement('div');
+      toastLayer.className = 'lm-toast-layer';
+      toastLayer.setAttribute('data-lm-part', 'toasts');
+      root.appendChild(toastLayer);
+    }
+    return toastLayer;
+  }
+
+  function drawToast(root, type, msg) {
+    const layer = ensureToastLayer(root);
+    const el = doc.createElement('div');
+    el.className = `lm-toast is-${type}`;
+    const glyph = doc.createElement('i');
+    glyph.className = TOAST_GLYPHS[type] || TOAST_GLYPHS.info;
+    const text = doc.createElement('span');
+    text.className = 'lm-toast-msg';
+    text.textContent = String(msg ?? '');
+    el.append(glyph, text);
+    layer.appendChild(el);
+    while (layer.children.length > 3) layer.firstElementChild?.remove();
+    const ttl = type === 'error' ? 4200 : 2800;
+    host.setTimeout(() => {
+      el.classList.add('is-out');
+      host.setTimeout(() => el.remove(), 240);
+    }, ttl);
+  }
+
   function toast(type, msg, title = 'LogManager') {
+    try {
+      const root = doc.getElementById('st-lm-root');
+      if (root && root.classList.contains('is-open')) {
+        drawToast(root, type, msg);
+        return;
+      }
+    } catch {}
     try {
       const t = host.toastr;
       if (t && typeof t[type] === 'function') {

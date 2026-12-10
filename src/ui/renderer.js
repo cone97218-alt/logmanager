@@ -84,15 +84,15 @@ LM.renderer = (() => {
     const items = store.state.items;
     if (!LM.searchIndex.isReady(items)) {
       store.update({ deepSearching: true }, 'deep');
-      let announced = false;
+      setIndexStatus({ state: 'building', done: 0, total: items.length });
       await LM.searchIndex.ensure(store.state.ctx, items, {
-        onProgress: () => {
-          if (signal.aborted || announced) return;
-          announced = true;
-          toast('info', '首次全文检索需要先建立索引，之后就是秒出');
+        onProgress: (done, total) => {
+          if (signal.aborted) return;
+          setIndexStatus({ state: 'building', done, total });
         },
       });
       if (signal.aborted) return;
+      setIndexStatus({ state: 'ready', done: items.length, total: items.length });
       if (!store.state.deepSearch) {
         store.update({ deepSearching: false }, 'deep');
         return;
@@ -112,6 +112,52 @@ LM.renderer = (() => {
     store.update({ query: value, focusedIndex: -1 }, 'search');
     if (store.state.deepSearch) triggerDeepSearch(value);
   }, 350);
+
+  // Full-text index progress, shown as a strip under the search row instead of a toast:
+  // the user needs to see how far along it is and whether it finished.
+  let indexStatus = { state: 'idle', done: 0, total: 0 };
+  let indexReadyTimer = 0;
+
+  function renderIndexStrip() {
+    const el = rootEl?.querySelector('[data-lm-part="index-strip"]');
+    if (!el) return;
+    const st = indexStatus;
+    if (st.state === 'idle') {
+      el.classList.remove('is-on', 'is-ready');
+      el.innerHTML = '';
+      return;
+    }
+    el.classList.add('is-on');
+    if (st.state === 'building') {
+      el.classList.remove('is-ready');
+      const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+      el.innerHTML = `
+        <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>建立全文索引 ${st.done}/${st.total} · 建好后查询就是秒出</span></span>
+        <span class="lm-idx-bar"><i style="width:${pct}%"></i></span>
+      `;
+      return;
+    }
+    el.classList.add('is-ready');
+    el.innerHTML = `
+      <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档</span></span>
+    `;
+  }
+
+  function setIndexStatus(next) {
+    indexStatus = next;
+    if (indexReadyTimer) {
+      host.clearTimeout(indexReadyTimer);
+      indexReadyTimer = 0;
+    }
+    if (next.state === 'ready') {
+      indexReadyTimer = host.setTimeout(() => {
+        indexReadyTimer = 0;
+        indexStatus = { state: 'idle', done: 0, total: 0 };
+        renderIndexStrip();
+      }, 2600);
+    }
+    renderIndexStrip();
+  }
 
   function ensureRoot() {
     if (rootEl && rootEl.isConnected) return rootEl;
@@ -137,6 +183,7 @@ LM.renderer = (() => {
         <div data-lm-part="hero"></div>
         <div data-lm-part="session-banner"></div>
         <div data-lm-part="controls"></div>
+        <div data-lm-part="index-strip"></div>
         <div data-lm-part="workspace">
           <div data-lm-part="feed-scroll">
             <div data-lm-part="feed"></div>
@@ -1105,6 +1152,8 @@ LM.renderer = (() => {
     if (!entity) return;
     const ctx = bridge.contextForEntity(entity);
     if (!ctx.valid) return;
+    // A different entity gets its own index; drop the stale status line
+    if (indexStatus.state !== 'idle') setIndexStatus({ state: 'idle', done: 0, total: 0 });
     store.update({
       ctx,
       pickerOpen: false,
@@ -1732,6 +1781,7 @@ LM.renderer = (() => {
     }
     safeCall(renderHero, 'hero');
     safeCall(renderControls, 'controls');
+    safeCall(renderIndexStrip, 'index');
     safeCall(renderFeed, 'feed');
     safeCall(renderPeek, 'peek');
     safeCall(renderChrome, 'chrome');
@@ -2920,6 +2970,11 @@ LM.renderer = (() => {
     backupsAbort?.abort();
     applySearchQuery.cancel();
     triggerDeepSearch.cancel();
+    if (indexReadyTimer) {
+      host.clearTimeout(indexReadyTimer);
+      indexReadyTimer = 0;
+    }
+    indexStatus = { state: 'idle', done: 0, total: 0 };
     pendingDeleteFile = null;
     pendingBackupDelete = null;
     sheetConfirmDelete = false;

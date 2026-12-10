@@ -2350,6 +2350,127 @@ LM.baseStyles = (() => {
   line-height: 1.55;
 }
 
+/* ── Self-drawn toasts ──────────────────────────────────────────────────── */
+#st-lm-root .lm-toast-layer {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(92%, 420px);
+  pointer-events: none;
+}
+
+#st-lm-root .lm-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: var(--lm-radius-pill);
+  border: 1px solid var(--lm-line-strong);
+  background: var(--lm-card-solid);
+  box-shadow: 0 14px 32px -14px var(--lm-shadow-deep), 0 2px 6px -2px var(--lm-shadow);
+  color: var(--lm-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  animation: lmToastIn 0.2s var(--lm-ease);
+}
+
+#st-lm-root .lm-toast.is-out {
+  animation: lmToastOut 0.22s var(--lm-ease) forwards;
+}
+
+#st-lm-root .lm-toast i {
+  font-size: 12px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+#st-lm-root .lm-toast.is-success i { color: #0f9d58; }
+#st-lm-root .lm-toast.is-info i { color: var(--lm-accent); }
+#st-lm-root .lm-toast.is-warning i { color: #d97706; }
+#st-lm-root .lm-toast.is-error i { color: var(--lm-danger); }
+
+#st-lm-root .lm-toast.is-error {
+  border-color: color-mix(in srgb, var(--lm-danger) 42%, var(--lm-line-strong));
+}
+
+#st-lm-root .lm-toast-msg {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes lmToastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes lmToastOut {
+  to { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+
+/* ── Full-text index status strip ───────────────────────────────────────── */
+#st-lm-root [data-lm-part="index-strip"] {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--lm-line);
+  background: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-card-solid));
+  font-family: var(--lm-mono);
+  font-size: 10.5px;
+  color: var(--lm-muted);
+  flex-shrink: 0;
+}
+
+#st-lm-root [data-lm-part="index-strip"].is-on {
+  display: flex;
+}
+
+#st-lm-root .lm-idx-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root .lm-idx-label i {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+#st-lm-root .lm-idx-bar {
+  position: relative;
+  width: 84px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--lm-pill);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-idx-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--lm-ink);
+  transition: width 0.18s var(--lm-ease);
+}
+
+#st-lm-root [data-lm-part="index-strip"].is-ready {
+  color: var(--lm-ink);
+}
+
 /* ── Backup preview ──────────────────────────────────────────────────────
    A backup gets its own opaque, full-cover sheet: the backup's facts on top,
    its last messages below. It never borrows the translucent inline peek, so
