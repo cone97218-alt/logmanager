@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.14.1+71cf012780
- * Built: 2026-12-10T01:41:51.290Z
+ * ST LogManager v1.14.2+ca93e6b2a1
+ * Built: 2026-12-10T01:52:08.218Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.14.1",
-    BUILD_HASH: "71cf012780",
-    BUILD_TIME: "2026-12-10T01:41:51.290Z",
+    VERSION: "1.14.2",
+    BUILD_HASH: "ca93e6b2a1",
+    BUILD_TIME: "2026-12-10T01:52:08.218Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -546,12 +546,51 @@
     // and report the same fact inside our single switcher toast instead.
     let personaNoticeToken = 0;
   
+    // Personas are identified by avatar id, never by display name — several personas can
+    // share one name, and comparing names then silently reports "nothing changed".
+    let personaAvatarCache = '';
+    let personaTrackingBound = false;
+  
+    function bindPersonaTracking() {
+      if (personaTrackingBound) return;
+      personaTrackingBound = true;
+      try {
+        getContext()?.eventSource?.on?.('persona_changed', (avatar) => {
+          if (typeof avatar === 'string' && avatar) personaAvatarCache = avatar;
+        });
+      } catch {}
+    }
+  
+    /** Current persona: avatar id + display name. */
+    function currentPersona() {
+      bindPersonaTracking();
+      let avatar = '';
+      try {
+        avatar = doc.querySelector('#user_avatar_block .avatar-container.selected')?.getAttribute('data-avatar-id') || '';
+      } catch {}
+      if (!avatar) avatar = personaAvatarCache;
+      const name = personaNameFor(avatar) || String(getContext()?.name1 || '');
+      return { avatar, name };
+    }
+  
+    function personaAvatarUrl(avatar) {
+      if (!avatar) return '';
+      try {
+        const ctx = getContext();
+        return typeof ctx?.getThumbnailUrl === 'function'
+          ? ctx.getThumbnailUrl('persona', avatar)
+          : `/thumbnail?type=persona&file=${encodeURIComponent(avatar)}`;
+      } catch {
+        return '';
+      }
+    }
+  
     function personaState() {
-      const ctx = getContext();
-      const pu = ctx?.powerUserSettings;
+      const persona = currentPersona();
+      const pu = getContext()?.powerUserSettings;
       return {
-        // name1 is the persona name the tavern is currently sending as
-        name: String(ctx?.name1 || ''),
+        avatar: persona.avatar,
+        name: persona.name,
         enabled: pu ? pu.persona_show_notifications !== false : true,
       };
     }
@@ -573,12 +612,12 @@
     }
   
     /**
-     * Which persona the tavern is about to switch to, when that is knowable up front:
+     * Which persona avatar the tavern is about to switch to, when that is knowable up front:
      * exactly one persona is connected to the target character/group. Returns '' when the
-     * tavern may pick something else (several connections, chat-level lock, default persona),
-     * because a wrong guess shown mid-jump is worse than showing nothing.
+     * tavern may pick something else (several connections, default persona), because a wrong
+     * guess shown mid-jump is worse than showing nothing.
      */
-    function predictPersonaFor(entity) {
+    function predictPersonaAvatarFor(entity) {
       const pu = getContext()?.powerUserSettings;
       if (!pu || !entity) return '';
       const key = entity.kind === 'group' ? String(entity.groupId ?? '') : String(entity.avatarId || '');
@@ -587,8 +626,7 @@
       const connected = Object.entries(descriptions)
         .filter(([, d]) => Array.isArray(d?.connections) && d.connections.some((c) => String(c?.id) === key))
         .map(([avatar]) => avatar);
-      if (connected.length !== 1) return '';
-      return String(pu.personas?.[connected[0]] || connected[0] || '');
+      return connected.length === 1 ? connected[0] : '';
     }
   
     /** Display name of a persona avatar id. */
@@ -1414,8 +1452,10 @@
       getActiveContext,
       normalizeChatId,
       personaState,
+      currentPersona,
+      personaAvatarUrl,
       mutePersonaNotice,
-      predictPersonaFor,
+      predictPersonaAvatarFor,
       personaNameFor,
       listEntities,
       sortEntitiesLikeSt,
@@ -3645,16 +3685,28 @@
   
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
   #st-lm-root .lm-switch-hint.is-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: var(--lm-sans);
     font-size: 11.5px;
     letter-spacing: 0;
     color: var(--lm-ink);
     margin-top: -4px;
-    padding: 4px 11px;
+    padding: 3px 11px 3px 4px;
     border-radius: var(--lm-radius-pill);
     border: 1px solid var(--lm-line);
     background: var(--lm-pill);
     animation: lmFadeIn 0.18s ease;
+  }
+  
+  #st-lm-root .lm-switch-hint.is-note img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
   }
   
   @keyframes lmSwitchBar {
@@ -10574,6 +10626,7 @@
       const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
       const personaBefore = bridge.personaState();
       let personaNote = '';
+      let personaNoteAvatar = '';
       if (s.mergeTavernNotices) {
         bridge.mutePersonaNotice();
         // Show who we will speak as while the load is running, not after it is over.
@@ -10581,10 +10634,13 @@
         const peekPersona = (s.peekFile && s.peekFile === fileName && s.peekData?.persona)
           ? s.peekData.persona
           : '';
-        const predicted = peekPersona
-          ? bridge.personaNameFor(peekPersona)
-          : bridge.predictPersonaFor(entity);
-        if (predicted && predicted !== personaBefore.name) personaNote = `用户设定：${predicted}`;
+        const predictedAvatar = peekPersona || bridge.predictPersonaAvatarFor(entity);
+        // Personas are compared by avatar: two personas can legitimately share one name,
+        // and comparing names made this strip never appear for those users.
+        if (predictedAvatar && predictedAvatar !== personaBefore.avatar) {
+          personaNote = `用户设定：${bridge.personaNameFor(predictedAvatar)}`;
+          personaNoteAvatar = bridge.personaAvatarUrl(predictedAvatar);
+        }
       }
   
       store.update({
@@ -10596,6 +10652,7 @@
           avatarUrl: entity.avatarUrl,
           isGroup: entity.kind === 'group',
           note: personaNote,
+          noteAvatar: personaNoteAvatar,
         },
       }, 'switching');
   
@@ -10654,31 +10711,39 @@
     async function settleJump(entityName, personaBefore) {
       const live = bridge.getActiveContext();
       const personaAfter = bridge.personaState();
-      const personaChanged = Boolean(
+      const noteShown = Boolean(store.state.switching?.note);
+      const avatarChanged = Boolean(
         store.state.mergeTavernNotices
+        && personaBefore?.avatar
+        && personaAfter.avatar
+        && personaAfter.avatar !== personaBefore.avatar
+      );
+      const nameChanged = Boolean(
+        personaBefore?.name
         && personaAfter.name
-        && personaBefore?.name
         && personaAfter.name !== personaBefore.name
       );
-      // The card may already advertise the persona (predicted up front); only add a late
-      // strip when the change was not announced and is only visible after the fact.
-      const noteShown = Boolean(store.state.switching?.note);
   
-      if (personaChanged && !noteShown) {
+      // The card may already advertise the persona (predicted up front); only add a late
+      // strip when the change is visible only after the fact.
+      if (avatarChanged && !noteShown) {
         const sw = store.state.switching;
         if (sw) {
-          store.update({ switching: { ...sw, note: `用户设定：${personaAfter.name}` } }, 'switching');
+          store.update({
+            switching: {
+              ...sw,
+              note: `用户设定：${personaAfter.name || personaAfter.avatar}`,
+              noteAvatar: bridge.personaAvatarUrl(personaAfter.avatar),
+            },
+          }, 'switching');
           await new Promise((resolve) => host.setTimeout(resolve, 420));
         }
       }
       close();
       if (live.valid) store.update({ sessionCtx: live }, 'session');
-      // Only ever claim a persona that the tavern really selected
-      const mention = (personaAfter.name && personaAfter.name !== personaBefore?.name)
-        ? personaAfter.name
-        : '';
-      toast('success', mention
-        ? `已切换到「${entityName}」· 用户设定：${mention}`
+      // Repeating a name that did not change would only add noise
+      toast('success', nameChanged
+        ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
         : `已切换到「${entityName}」`);
     }
   
@@ -10723,8 +10788,11 @@
         if (title) title.innerHTML = `${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b>`;
         const hint = existing.querySelector('.lm-switch-hint');
         if (hint) {
-          hint.textContent = sw.note || '正在加载聊天记录，请稍候…';
+          const noteText = sw.note || '正在加载聊天记录，请稍候…';
           hint.classList.toggle('is-note', Boolean(sw.note));
+          hint.innerHTML = sw.note && sw.noteAvatar
+            ? `<img src="${escapeHtml(sw.noteAvatar)}" alt=""><span>${escapeHtml(noteText)}</span>`
+            : escapeHtml(noteText);
         }
         return;
       }
@@ -10735,7 +10803,9 @@
             : icons.render(sw.isGroup ? 'group' : 'character')}</span>
           <span class="lm-switch-title">${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b></span>
           <span class="lm-switch-bar"><i></i></span>
-          <span class="lm-switch-hint ${sw.note ? 'is-note' : ''}">${escapeHtml(sw.note || '正在加载聊天记录，请稍候…')}</span>
+          <span class="lm-switch-hint ${sw.note ? 'is-note' : ''}">${sw.note && sw.noteAvatar
+            ? `<img src="${escapeHtml(sw.noteAvatar)}" alt=""><span>${escapeHtml(sw.note)}</span>`
+            : escapeHtml(sw.note || '正在加载聊天记录，请稍候…')}</span>
         </div>
       `;
     }

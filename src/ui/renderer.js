@@ -1070,6 +1070,7 @@ LM.renderer = (() => {
     const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
     const personaBefore = bridge.personaState();
     let personaNote = '';
+    let personaNoteAvatar = '';
     if (s.mergeTavernNotices) {
       bridge.mutePersonaNotice();
       // Show who we will speak as while the load is running, not after it is over.
@@ -1077,10 +1078,13 @@ LM.renderer = (() => {
       const peekPersona = (s.peekFile && s.peekFile === fileName && s.peekData?.persona)
         ? s.peekData.persona
         : '';
-      const predicted = peekPersona
-        ? bridge.personaNameFor(peekPersona)
-        : bridge.predictPersonaFor(entity);
-      if (predicted && predicted !== personaBefore.name) personaNote = `用户设定：${predicted}`;
+      const predictedAvatar = peekPersona || bridge.predictPersonaAvatarFor(entity);
+      // Personas are compared by avatar: two personas can legitimately share one name,
+      // and comparing names made this strip never appear for those users.
+      if (predictedAvatar && predictedAvatar !== personaBefore.avatar) {
+        personaNote = `用户设定：${bridge.personaNameFor(predictedAvatar)}`;
+        personaNoteAvatar = bridge.personaAvatarUrl(predictedAvatar);
+      }
     }
 
     store.update({
@@ -1092,6 +1096,7 @@ LM.renderer = (() => {
         avatarUrl: entity.avatarUrl,
         isGroup: entity.kind === 'group',
         note: personaNote,
+        noteAvatar: personaNoteAvatar,
       },
     }, 'switching');
 
@@ -1150,31 +1155,39 @@ LM.renderer = (() => {
   async function settleJump(entityName, personaBefore) {
     const live = bridge.getActiveContext();
     const personaAfter = bridge.personaState();
-    const personaChanged = Boolean(
+    const noteShown = Boolean(store.state.switching?.note);
+    const avatarChanged = Boolean(
       store.state.mergeTavernNotices
+      && personaBefore?.avatar
+      && personaAfter.avatar
+      && personaAfter.avatar !== personaBefore.avatar
+    );
+    const nameChanged = Boolean(
+      personaBefore?.name
       && personaAfter.name
-      && personaBefore?.name
       && personaAfter.name !== personaBefore.name
     );
-    // The card may already advertise the persona (predicted up front); only add a late
-    // strip when the change was not announced and is only visible after the fact.
-    const noteShown = Boolean(store.state.switching?.note);
 
-    if (personaChanged && !noteShown) {
+    // The card may already advertise the persona (predicted up front); only add a late
+    // strip when the change is visible only after the fact.
+    if (avatarChanged && !noteShown) {
       const sw = store.state.switching;
       if (sw) {
-        store.update({ switching: { ...sw, note: `用户设定：${personaAfter.name}` } }, 'switching');
+        store.update({
+          switching: {
+            ...sw,
+            note: `用户设定：${personaAfter.name || personaAfter.avatar}`,
+            noteAvatar: bridge.personaAvatarUrl(personaAfter.avatar),
+          },
+        }, 'switching');
         await new Promise((resolve) => host.setTimeout(resolve, 420));
       }
     }
     close();
     if (live.valid) store.update({ sessionCtx: live }, 'session');
-    // Only ever claim a persona that the tavern really selected
-    const mention = (personaAfter.name && personaAfter.name !== personaBefore?.name)
-      ? personaAfter.name
-      : '';
-    toast('success', mention
-      ? `已切换到「${entityName}」· 用户设定：${mention}`
+    // Repeating a name that did not change would only add noise
+    toast('success', nameChanged
+      ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
       : `已切换到「${entityName}」`);
   }
 
@@ -1219,8 +1232,11 @@ LM.renderer = (() => {
       if (title) title.innerHTML = `${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b>`;
       const hint = existing.querySelector('.lm-switch-hint');
       if (hint) {
-        hint.textContent = sw.note || '正在加载聊天记录，请稍候…';
+        const noteText = sw.note || '正在加载聊天记录，请稍候…';
         hint.classList.toggle('is-note', Boolean(sw.note));
+        hint.innerHTML = sw.note && sw.noteAvatar
+          ? `<img src="${escapeHtml(sw.noteAvatar)}" alt=""><span>${escapeHtml(noteText)}</span>`
+          : escapeHtml(noteText);
       }
       return;
     }
@@ -1231,7 +1247,9 @@ LM.renderer = (() => {
           : icons.render(sw.isGroup ? 'group' : 'character')}</span>
         <span class="lm-switch-title">${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b></span>
         <span class="lm-switch-bar"><i></i></span>
-        <span class="lm-switch-hint ${sw.note ? 'is-note' : ''}">${escapeHtml(sw.note || '正在加载聊天记录，请稍候…')}</span>
+        <span class="lm-switch-hint ${sw.note ? 'is-note' : ''}">${sw.note && sw.noteAvatar
+          ? `<img src="${escapeHtml(sw.noteAvatar)}" alt=""><span>${escapeHtml(sw.note)}</span>`
+          : escapeHtml(sw.note || '正在加载聊天记录，请稍候…')}</span>
       </div>
     `;
   }

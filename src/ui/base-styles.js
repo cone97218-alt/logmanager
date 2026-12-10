@@ -1683,16 +1683,28 @@ LM.baseStyles = (() => {
 
 /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
 #st-lm-root .lm-switch-hint.is-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--lm-sans);
   font-size: 11.5px;
   letter-spacing: 0;
   color: var(--lm-ink);
   margin-top: -4px;
-  padding: 4px 11px;
+  padding: 3px 11px 3px 4px;
   border-radius: var(--lm-radius-pill);
   border: 1px solid var(--lm-line);
   background: var(--lm-pill);
   animation: lmFadeIn 0.18s ease;
+}
+
+#st-lm-root .lm-switch-hint.is-note img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
 }
 
 @keyframes lmSwitchBar {

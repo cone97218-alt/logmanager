@@ -50,12 +50,51 @@ LM.bridge = (() => {
   // and report the same fact inside our single switcher toast instead.
   let personaNoticeToken = 0;
 
+  // Personas are identified by avatar id, never by display name — several personas can
+  // share one name, and comparing names then silently reports "nothing changed".
+  let personaAvatarCache = '';
+  let personaTrackingBound = false;
+
+  function bindPersonaTracking() {
+    if (personaTrackingBound) return;
+    personaTrackingBound = true;
+    try {
+      getContext()?.eventSource?.on?.('persona_changed', (avatar) => {
+        if (typeof avatar === 'string' && avatar) personaAvatarCache = avatar;
+      });
+    } catch {}
+  }
+
+  /** Current persona: avatar id + display name. */
+  function currentPersona() {
+    bindPersonaTracking();
+    let avatar = '';
+    try {
+      avatar = doc.querySelector('#user_avatar_block .avatar-container.selected')?.getAttribute('data-avatar-id') || '';
+    } catch {}
+    if (!avatar) avatar = personaAvatarCache;
+    const name = personaNameFor(avatar) || String(getContext()?.name1 || '');
+    return { avatar, name };
+  }
+
+  function personaAvatarUrl(avatar) {
+    if (!avatar) return '';
+    try {
+      const ctx = getContext();
+      return typeof ctx?.getThumbnailUrl === 'function'
+        ? ctx.getThumbnailUrl('persona', avatar)
+        : `/thumbnail?type=persona&file=${encodeURIComponent(avatar)}`;
+    } catch {
+      return '';
+    }
+  }
+
   function personaState() {
-    const ctx = getContext();
-    const pu = ctx?.powerUserSettings;
+    const persona = currentPersona();
+    const pu = getContext()?.powerUserSettings;
     return {
-      // name1 is the persona name the tavern is currently sending as
-      name: String(ctx?.name1 || ''),
+      avatar: persona.avatar,
+      name: persona.name,
       enabled: pu ? pu.persona_show_notifications !== false : true,
     };
   }
@@ -77,12 +116,12 @@ LM.bridge = (() => {
   }
 
   /**
-   * Which persona the tavern is about to switch to, when that is knowable up front:
+   * Which persona avatar the tavern is about to switch to, when that is knowable up front:
    * exactly one persona is connected to the target character/group. Returns '' when the
-   * tavern may pick something else (several connections, chat-level lock, default persona),
-   * because a wrong guess shown mid-jump is worse than showing nothing.
+   * tavern may pick something else (several connections, default persona), because a wrong
+   * guess shown mid-jump is worse than showing nothing.
    */
-  function predictPersonaFor(entity) {
+  function predictPersonaAvatarFor(entity) {
     const pu = getContext()?.powerUserSettings;
     if (!pu || !entity) return '';
     const key = entity.kind === 'group' ? String(entity.groupId ?? '') : String(entity.avatarId || '');
@@ -91,8 +130,7 @@ LM.bridge = (() => {
     const connected = Object.entries(descriptions)
       .filter(([, d]) => Array.isArray(d?.connections) && d.connections.some((c) => String(c?.id) === key))
       .map(([avatar]) => avatar);
-    if (connected.length !== 1) return '';
-    return String(pu.personas?.[connected[0]] || connected[0] || '');
+    return connected.length === 1 ? connected[0] : '';
   }
 
   /** Display name of a persona avatar id. */
@@ -918,8 +956,10 @@ LM.bridge = (() => {
     getActiveContext,
     normalizeChatId,
     personaState,
+    currentPersona,
+    personaAvatarUrl,
     mutePersonaNotice,
-    predictPersonaFor,
+    predictPersonaAvatarFor,
     personaNameFor,
     listEntities,
     sortEntitiesLikeSt,
