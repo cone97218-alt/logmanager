@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.12.3+b9bb1e3aa3
- * Built: 2026-12-10T00:12:34.792Z
+ * ST LogManager v1.12.4+e52f3603cc
+ * Built: 2026-12-10T00:22:45.430Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.12.3",
-    BUILD_HASH: "b9bb1e3aa3",
-    BUILD_TIME: "2026-12-10T00:12:34.792Z",
+    VERSION: "1.12.4",
+    BUILD_HASH: "e52f3603cc",
+    BUILD_TIME: "2026-12-10T00:22:45.430Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4117,6 +4117,7 @@
       position: absolute;
       inset: 0;
       flex: none;
+      z-index: 28;
       width: 100%;
       min-width: 0;
       max-width: 100%;
@@ -4139,6 +4140,11 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+  
+  /* The preview must always win over the drawers (backups / studio), on any viewport */
+  #st-lm-root [data-lm-part="peek-slot"].is-visible {
+    z-index: 30 !important;
   }
   `;
     return { CSS };
@@ -9906,7 +9912,7 @@
       const keys = [keyOf(s.ctx?.avatarId), keyOf(s.ctx?.name)].filter(Boolean);
       const all = s.backups;
       const matched = (keys.length && !s.ctx?.isGroup)
-        ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().startsWith('chat_' + k + '_')))
+        ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().includes(k)))
         : all;
       // Never hide every backup just because the naming guess missed
       const scoped = (matched.length || !all.length) ? matched : all;
@@ -10332,6 +10338,12 @@
         return;
       }
       slot.classList.add('is-on');
+      const existing = slot.querySelector('.lm-switch-card');
+      if (existing) {
+        const title = existing.querySelector('.lm-switch-title');
+        if (title) title.innerHTML = `${escapeHtml(sw.phase || '正在切换…')} <b>${escapeHtml(sw.name || '')}</b>`;
+        return;
+      }
       slot.innerHTML = `
         <div class="lm-switch-card" role="status" aria-live="polite">
           <span class="lm-switch-av">${sw.avatarUrl
@@ -10635,6 +10647,7 @@
       if (reason === 'backups') {
         safeCall(renderHero, 'hero');
         safeCall(renderBackupsDrawer, 'backups');
+        safeCall(renderPicker, 'picker');
         return;
       }
       if (reason === 'toolbar') {
@@ -10654,6 +10667,7 @@
       if (reason === 'studio') {
         safeCall(renderHero, 'hero');
         safeCall(renderStudio, 'studio');
+        safeCall(renderPicker, 'picker');
         return;
       }
       safeCall(renderHero, 'hero');
@@ -11124,7 +11138,7 @@
             case 'toggle-backups': {
               const nextOpen = !s.backupsOpen;
               pendingBackupDelete = null;
-              store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null }, 'backups');
+              store.update({ backupsOpen: nextOpen, studioOpen: false, actionSheetFile: null, pickerOpen: false, pickerQuery: '' }, 'backups');
               if (nextOpen && !s.backups.length) void loadBackups();
               break;
             }

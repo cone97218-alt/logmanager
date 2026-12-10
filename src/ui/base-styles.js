@@ -2264,6 +2264,7 @@ LM.baseStyles = (() => {
     position: absolute;
     inset: 0;
     flex: none;
+    z-index: 28;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -2286,6 +2287,11 @@ LM.baseStyles = (() => {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* The preview must always win over the drawers (backups / studio), on any viewport */
+#st-lm-root [data-lm-part="peek-slot"].is-visible {
+  z-index: 30 !important;
 }
 `;
   return { CSS };
