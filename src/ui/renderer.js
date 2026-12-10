@@ -92,16 +92,47 @@ LM.renderer = (() => {
         },
       });
       if (signal.aborted) return;
-      setIndexStatus({ state: 'ready', done: items.length, total: items.length });
       if (!store.state.deepSearch) {
+        setIndexStatus({ state: 'idle' });
         store.update({ deepSearching: false }, 'deep');
         return;
       }
     }
 
+    const indexed = LM.searchIndex.stats(items);
     const matched = LM.searchIndex.search(items, query);
     const byName = new Map(items.map((it) => [it.fileName, it]));
     const results = matched.map((f) => byName.get(f)).filter(Boolean);
+
+    // A build that read no text at all (or failed on most chats) cannot answer for the
+    // bodies it never saw — its "no results" would really mean "only titles matched".
+    // Ask the tavern in that case instead of returning a confidently wrong empty list.
+    if (!LM.searchIndex.isTrusted(items)) {
+      if (!results.length) setIndexStatus({ state: 'native' });
+      try {
+        const rows = await bridge.searchChats(store.state.ctx, query, signal);
+        if (signal.aborted) return;
+        const seen = new Set(results.map((r) => r.fileName));
+        for (const row of rows) {
+          if (seen.has(row.fileName)) continue;
+          seen.add(row.fileName);
+          results.push(byName.get(row.fileName) || row);
+        }
+      } catch {
+        // keep whatever the local index found
+      }
+      if (signal.aborted) return;
+      setIndexStatus(indexed.chars === 0
+        ? { state: 'warn', total: items.length, failed: indexed.failed }
+        : { state: 'ready', total: items.length, chars: indexed.chars, failed: indexed.failed });
+    } else {
+      setIndexStatus({
+        state: 'ready',
+        total: items.length,
+        chars: indexed.chars,
+        failed: indexed.failed,
+      });
+    }
     store.update({ deepResults: results, deepSearching: false }, 'deep');
   }, 180);
 
@@ -123,13 +154,13 @@ LM.renderer = (() => {
     if (!el) return;
     const st = indexStatus;
     if (st.state === 'idle') {
-      el.classList.remove('is-on', 'is-ready');
+      el.classList.remove('is-on', 'is-ready', 'is-warn');
       el.innerHTML = '';
       return;
     }
     el.classList.add('is-on');
     if (st.state === 'building') {
-      el.classList.remove('is-ready');
+      el.classList.remove('is-ready', 'is-warn');
       const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
       el.innerHTML = `
         <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>建立全文索引 ${st.done}/${st.total} · 建好后查询就是秒出</span></span>
@@ -137,9 +168,28 @@ LM.renderer = (() => {
       `;
       return;
     }
+    if (st.state === 'native') {
+      el.classList.remove('is-ready', 'is-warn');
+      el.innerHTML = `
+        <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>正在用酒馆原生搜索 · 会慢一点</span></span>
+      `;
+      return;
+    }
+    if (st.state === 'warn') {
+      el.classList.add('is-warn');
+      el.classList.remove('is-ready');
+      el.innerHTML = `
+        <span class="lm-idx-label">${icons.render('warn')}<span>正文索引读取失败 · 已改用酒馆原生搜索（较慢）</span></span>
+      `;
+      return;
+    }
+    // ready: the size of the indexed text is the honest signal that bodies really went in
     el.classList.add('is-ready');
+    el.classList.remove('is-warn');
+    const size = st.chars ? formatBytes(st.chars) : '0 B';
+    const bad = st.failed ? ` · ${st.failed} 个读取失败` : '';
     el.innerHTML = `
-      <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档</span></span>
+      <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档 · 正文 ${size}${bad}</span></span>
     `;
   }
 
@@ -149,12 +199,12 @@ LM.renderer = (() => {
       host.clearTimeout(indexReadyTimer);
       indexReadyTimer = 0;
     }
-    if (next.state === 'ready') {
+    if (next.state === 'ready' || next.state === 'warn') {
       indexReadyTimer = host.setTimeout(() => {
         indexReadyTimer = 0;
-        indexStatus = { state: 'idle', done: 0, total: 0 };
+        indexStatus = { state: 'idle' };
         renderIndexStrip();
-      }, 2600);
+      }, 3200);
     }
     renderIndexStrip();
   }

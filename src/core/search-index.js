@@ -7,12 +7,16 @@
 // This module pays that parse once per chat, keeps only the lowercased message text, and
 // then answers queries by scanning plain strings — milliseconds, no server round trip.
 // Entries are re-fetched only when the chat's size/last-message stamp changes.
+//
+// Failure handling matters more than speed here: an entry that could not be read must be
+// recorded as FAILED rather than stored as empty text, otherwise the index quietly degrades
+// into a file-name search — which looks like "it only finds chat titles".
 LM.searchIndex = (() => {
   const { host } = LM.env;
   const bridge = LM.bridge;
 
   let entityKey = '';
-  const texts = new Map();     // fileName -> { stamp, text }
+  const texts = new Map();     // fileName -> { stamp, text, failed }
   let buildPromise = null;
   let builtFor = 0;            // how many chats the current build has covered
 
@@ -65,9 +69,9 @@ LM.searchIndex = (() => {
         await Promise.all(chunk.map(async ({ fileName, stamp }) => {
           try {
             const text = await bridge.fetchChatText(activeCtx, fileName);
-            texts.set(fileName, { stamp, text: text || '' });
+            texts.set(fileName, { stamp, text: text || '', failed: false });
           } catch {
-            texts.set(fileName, { stamp, text: '' });
+            texts.set(fileName, { stamp, text: '', failed: true });
           }
           builtFor++;
         }));
@@ -114,6 +118,39 @@ LM.searchIndex = (() => {
     return true;
   }
 
+  /**
+   * How much of the index actually holds chat text. `failed` chats are unreadable bodies
+   * and `chars` is the total indexed character count — a healthy index is far above zero
+   * and roughly comparable to the sum of the file sizes.
+   */
+  function stats(items) {
+    let chars = 0;
+    let failed = 0;
+    let ok = 0;
+    for (const item of items || []) {
+      const entry = texts.get(item.fileName);
+      if (!entry) continue;
+      if (entry.failed) failed++;
+      else {
+        ok++;
+        chars += entry.text.length;
+      }
+    }
+    return { ok, failed, chars };
+  }
+
+  /**
+   * Whether local results may be trusted without asking the tavern as well. A build that
+   * read no text at all, or that failed on at least half the chats, must not be treated
+   * as an authoritative "no results".
+   */
+  function isTrusted(items) {
+    const { failed, chars } = stats(items);
+    if (!Array.isArray(items) || !items.length) return true;
+    if (chars === 0) return false;
+    return failed < items.length * 0.5;
+  }
+
   function clear() {
     texts.clear();
     entityKey = '';
@@ -124,6 +161,8 @@ LM.searchIndex = (() => {
   return {
     ensure,
     search,
+    stats,
+    isTrusted,
     isReady,
     isBuilding,
     progress,

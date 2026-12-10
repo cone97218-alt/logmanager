@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.18.0+995687ce86
- * Built: 2026-12-10T03:32:14.107Z
+ * ST LogManager v1.19.0+511a557d3e
+ * Built: 2026-12-10T03:59:35.004Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.18.0",
-    BUILD_HASH: "995687ce86",
-    BUILD_TIME: "2026-12-10T03:32:14.107Z",
+    VERSION: "1.19.0",
+    BUILD_HASH: "511a557d3e",
+    BUILD_TIME: "2026-12-10T03:59:35.004Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -492,6 +492,7 @@
       // Search & filter
       search: 'fa-solid fa-magnifying-glass',
       deepSearch: 'fa-solid fa-book-open-reader',
+      warn: 'fa-solid fa-triangle-exclamation',
       clear: 'fa-regular fa-circle-xmark',
       filterAll: 'fa-regular fa-compass',
       filterPinned: 'fa-regular fa-bookmark',
@@ -1476,7 +1477,14 @@
       });
     }
   
-    /** Full plain text of one chat, parsed off the main thread — the deep-search index input. */
+    /**
+     * Full plain text of one chat, parsed off the main thread — the deep-search index input.
+     *
+     * A worker that answers with an empty body, times out, or is blocked by the browser's
+     * CSP must NOT be reported as "this chat has no text": that silently turns the whole
+     * index into file names only. Retry on the main thread, and when that fails too throw,
+     * so the caller can mark the entry as unreadable instead of empty.
+     */
     async function fetchChatText(activeCtx, fileName) {
       if (!activeCtx?.valid || !fileName) return '';
       const headers = await getRequestHeaders();
@@ -1484,25 +1492,52 @@
       const body = activeCtx.isGroup
         ? { id: fileName }
         : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+      let workerError = null;
       try {
         const res = await peekViaWorker(url, headers, body, 0, 'text');
-        return String(res?.text || '');
+        const text = String(res?.text || '');
+        if (text) return text;
+        workerError = new Error('empty-text');
       } catch (err) {
-        if (typeof host.Worker === 'function' && peekWorker) return '';
-        // No worker available: parse on the main thread as a last resort
-        try {
-          const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-          if (!res.ok) return '';
-          const rows = await res.json();
-          const list = Array.isArray(rows) ? rows : [];
-          return list
-            .filter((m) => m && typeof m.mes === 'string')
-            .map((m) => String(m.mes).toLowerCase())
-            .join('\n');
-        } catch {
-          return '';
-        }
+        workerError = err;
       }
+      // Off-thread parse failed (timeout, CSP, HTTP error) or came back empty: do it here.
+      try {
+        const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        const list = Array.isArray(rows) ? rows : [];
+        const text = list
+          .filter((m) => m && typeof m.mes === 'string')
+          .map((m) => String(m.mes).toLowerCase())
+          .join('\n');
+        return text;
+      } catch (err) {
+        throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
+      }
+    }
+  
+    /**
+     * Ask the tavern to search chat bodies itself. Re-parses every file per query (slow),
+     * so it is only a safety net for chats the local index could not read.
+     */
+    async function searchChats(activeCtx, query, signal) {
+      if (!activeCtx?.valid) return [];
+      const headers = await getRequestHeaders();
+      const res = await host.fetch('/api/chats/search', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query,
+          avatar_url: activeCtx.isGroup ? null : activeCtx.avatarId,
+          group_id: activeCtx.isGroup ? activeCtx.groupId : null,
+        }),
+        signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : Object.values(data || {});
+      return list.map(normalizeChatRow).filter((item) => item.fileName);
     }
   
     async function peekMainThread(url, headers, body, limit, activeCtx) {
@@ -1600,6 +1635,7 @@
       contextForEntity,
       switchToEntity,
       fetchChats,
+      searchChats,
       openChat,
       renameChat,
       deleteChat,
@@ -2029,12 +2065,16 @@
   // This module pays that parse once per chat, keeps only the lowercased message text, and
   // then answers queries by scanning plain strings — milliseconds, no server round trip.
   // Entries are re-fetched only when the chat's size/last-message stamp changes.
+  //
+  // Failure handling matters more than speed here: an entry that could not be read must be
+  // recorded as FAILED rather than stored as empty text, otherwise the index quietly degrades
+  // into a file-name search — which looks like "it only finds chat titles".
   LM.searchIndex = (() => {
     const { host } = LM.env;
     const bridge = LM.bridge;
 
     let entityKey = '';
-    const texts = new Map();     // fileName -> { stamp, text }
+    const texts = new Map();     // fileName -> { stamp, text, failed }
     let buildPromise = null;
     let builtFor = 0;            // how many chats the current build has covered
 
@@ -2087,9 +2127,9 @@
           await Promise.all(chunk.map(async ({ fileName, stamp }) => {
             try {
               const text = await bridge.fetchChatText(activeCtx, fileName);
-              texts.set(fileName, { stamp, text: text || '' });
+              texts.set(fileName, { stamp, text: text || '', failed: false });
             } catch {
-              texts.set(fileName, { stamp, text: '' });
+              texts.set(fileName, { stamp, text: '', failed: true });
             }
             builtFor++;
           }));
@@ -2136,6 +2176,39 @@
       return true;
     }
 
+    /**
+     * How much of the index actually holds chat text. `failed` chats are unreadable bodies
+     * and `chars` is the total indexed character count — a healthy index is far above zero
+     * and roughly comparable to the sum of the file sizes.
+     */
+    function stats(items) {
+      let chars = 0;
+      let failed = 0;
+      let ok = 0;
+      for (const item of items || []) {
+        const entry = texts.get(item.fileName);
+        if (!entry) continue;
+        if (entry.failed) failed++;
+        else {
+          ok++;
+          chars += entry.text.length;
+        }
+      }
+      return { ok, failed, chars };
+    }
+
+    /**
+     * Whether local results may be trusted without asking the tavern as well. A build that
+     * read no text at all, or that failed on at least half the chats, must not be treated
+     * as an authoritative "no results".
+     */
+    function isTrusted(items) {
+      const { failed, chars } = stats(items);
+      if (!Array.isArray(items) || !items.length) return true;
+      if (chars === 0) return false;
+      return failed < items.length * 0.5;
+    }
+
     function clear() {
       texts.clear();
       entityKey = '';
@@ -2146,6 +2219,8 @@
     return {
       ensure,
       search,
+      stats,
+      isTrusted,
       isReady,
       isBuilding,
       progress,
@@ -4785,6 +4860,10 @@
   
   #st-lm-root [data-lm-part="index-strip"].is-ready {
     color: var(--lm-ink);
+  }
+  
+  #st-lm-root [data-lm-part="index-strip"].is-warn {
+    color: var(--lm-warn, #b4701f);
   }
   
   /* ── Backup preview ──────────────────────────────────────────────────────
@@ -10083,16 +10162,47 @@
           },
         });
         if (signal.aborted) return;
-        setIndexStatus({ state: 'ready', done: items.length, total: items.length });
         if (!store.state.deepSearch) {
+          setIndexStatus({ state: 'idle' });
           store.update({ deepSearching: false }, 'deep');
           return;
         }
       }
   
+      const indexed = LM.searchIndex.stats(items);
       const matched = LM.searchIndex.search(items, query);
       const byName = new Map(items.map((it) => [it.fileName, it]));
       const results = matched.map((f) => byName.get(f)).filter(Boolean);
+  
+      // A build that read no text at all (or failed on most chats) cannot answer for the
+      // bodies it never saw — its "no results" would really mean "only titles matched".
+      // Ask the tavern in that case instead of returning a confidently wrong empty list.
+      if (!LM.searchIndex.isTrusted(items)) {
+        if (!results.length) setIndexStatus({ state: 'native' });
+        try {
+          const rows = await bridge.searchChats(store.state.ctx, query, signal);
+          if (signal.aborted) return;
+          const seen = new Set(results.map((r) => r.fileName));
+          for (const row of rows) {
+            if (seen.has(row.fileName)) continue;
+            seen.add(row.fileName);
+            results.push(byName.get(row.fileName) || row);
+          }
+        } catch {
+          // keep whatever the local index found
+        }
+        if (signal.aborted) return;
+        setIndexStatus(indexed.chars === 0
+          ? { state: 'warn', total: items.length, failed: indexed.failed }
+          : { state: 'ready', total: items.length, chars: indexed.chars, failed: indexed.failed });
+      } else {
+        setIndexStatus({
+          state: 'ready',
+          total: items.length,
+          chars: indexed.chars,
+          failed: indexed.failed,
+        });
+      }
       store.update({ deepResults: results, deepSearching: false }, 'deep');
     }, 180);
   
@@ -10114,13 +10224,13 @@
       if (!el) return;
       const st = indexStatus;
       if (st.state === 'idle') {
-        el.classList.remove('is-on', 'is-ready');
+        el.classList.remove('is-on', 'is-ready', 'is-warn');
         el.innerHTML = '';
         return;
       }
       el.classList.add('is-on');
       if (st.state === 'building') {
-        el.classList.remove('is-ready');
+        el.classList.remove('is-ready', 'is-warn');
         const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
         el.innerHTML = `
           <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>建立全文索引 ${st.done}/${st.total} · 建好后查询就是秒出</span></span>
@@ -10128,9 +10238,28 @@
         `;
         return;
       }
+      if (st.state === 'native') {
+        el.classList.remove('is-ready', 'is-warn');
+        el.innerHTML = `
+          <span class="lm-idx-label">${icons.render('refresh', 'fa-spin')}<span>正在用酒馆原生搜索 · 会慢一点</span></span>
+        `;
+        return;
+      }
+      if (st.state === 'warn') {
+        el.classList.add('is-warn');
+        el.classList.remove('is-ready');
+        el.innerHTML = `
+          <span class="lm-idx-label">${icons.render('warn')}<span>正文索引读取失败 · 已改用酒馆原生搜索（较慢）</span></span>
+        `;
+        return;
+      }
+      // ready: the size of the indexed text is the honest signal that bodies really went in
       el.classList.add('is-ready');
+      el.classList.remove('is-warn');
+      const size = st.chars ? formatBytes(st.chars) : '0 B';
+      const bad = st.failed ? ` · ${st.failed} 个读取失败` : '';
       el.innerHTML = `
-        <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档</span></span>
+        <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档 · 正文 ${size}${bad}</span></span>
       `;
     }
   
@@ -10140,12 +10269,12 @@
         host.clearTimeout(indexReadyTimer);
         indexReadyTimer = 0;
       }
-      if (next.state === 'ready') {
+      if (next.state === 'ready' || next.state === 'warn') {
         indexReadyTimer = host.setTimeout(() => {
           indexReadyTimer = 0;
-          indexStatus = { state: 'idle', done: 0, total: 0 };
+          indexStatus = { state: 'idle' };
           renderIndexStrip();
-        }, 2600);
+        }, 3200);
       }
       renderIndexStrip();
     }

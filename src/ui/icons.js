@@ -17,6 +17,7 @@ LM.icons = (() => {
     // Search & filter
     search: 'fa-solid fa-magnifying-glass',
     deepSearch: 'fa-solid fa-book-open-reader',
+    warn: 'fa-solid fa-triangle-exclamation',
     clear: 'fa-regular fa-circle-xmark',
     filterAll: 'fa-regular fa-compass',
     filterPinned: 'fa-regular fa-bookmark',

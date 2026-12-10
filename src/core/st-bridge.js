@@ -918,7 +918,14 @@ LM.bridge = (() => {
     });
   }
 
-  /** Full plain text of one chat, parsed off the main thread — the deep-search index input. */
+  /**
+   * Full plain text of one chat, parsed off the main thread — the deep-search index input.
+   *
+   * A worker that answers with an empty body, times out, or is blocked by the browser's
+   * CSP must NOT be reported as "this chat has no text": that silently turns the whole
+   * index into file names only. Retry on the main thread, and when that fails too throw,
+   * so the caller can mark the entry as unreadable instead of empty.
+   */
   async function fetchChatText(activeCtx, fileName) {
     if (!activeCtx?.valid || !fileName) return '';
     const headers = await getRequestHeaders();
@@ -926,25 +933,52 @@ LM.bridge = (() => {
     const body = activeCtx.isGroup
       ? { id: fileName }
       : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    let workerError = null;
     try {
       const res = await peekViaWorker(url, headers, body, 0, 'text');
-      return String(res?.text || '');
+      const text = String(res?.text || '');
+      if (text) return text;
+      workerError = new Error('empty-text');
     } catch (err) {
-      if (typeof host.Worker === 'function' && peekWorker) return '';
-      // No worker available: parse on the main thread as a last resort
-      try {
-        const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-        if (!res.ok) return '';
-        const rows = await res.json();
-        const list = Array.isArray(rows) ? rows : [];
-        return list
-          .filter((m) => m && typeof m.mes === 'string')
-          .map((m) => String(m.mes).toLowerCase())
-          .join('\n');
-      } catch {
-        return '';
-      }
+      workerError = err;
     }
+    // Off-thread parse failed (timeout, CSP, HTTP error) or came back empty: do it here.
+    try {
+      const res = await host.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      const list = Array.isArray(rows) ? rows : [];
+      const text = list
+        .filter((m) => m && typeof m.mes === 'string')
+        .map((m) => String(m.mes).toLowerCase())
+        .join('\n');
+      return text;
+    } catch (err) {
+      throw new Error(`正文读取失败：${String((err && err.message) || err || workerError)}`);
+    }
+  }
+
+  /**
+   * Ask the tavern to search chat bodies itself. Re-parses every file per query (slow),
+   * so it is only a safety net for chats the local index could not read.
+   */
+  async function searchChats(activeCtx, query, signal) {
+    if (!activeCtx?.valid) return [];
+    const headers = await getRequestHeaders();
+    const res = await host.fetch('/api/chats/search', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query,
+        avatar_url: activeCtx.isGroup ? null : activeCtx.avatarId,
+        group_id: activeCtx.isGroup ? activeCtx.groupId : null,
+      }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : Object.values(data || {});
+    return list.map(normalizeChatRow).filter((item) => item.fileName);
   }
 
   async function peekMainThread(url, headers, body, limit, activeCtx) {
@@ -1042,6 +1076,7 @@ LM.bridge = (() => {
     contextForEntity,
     switchToEntity,
     fetchChats,
+    searchChats,
     openChat,
     renameChat,
     deleteChat,

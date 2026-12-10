@@ -2471,6 +2471,10 @@ LM.baseStyles = (() => {
   color: var(--lm-ink);
 }
 
+#st-lm-root [data-lm-part="index-strip"].is-warn {
+  color: var(--lm-warn, #b4701f);
+}
+
 /* ── Backup preview ──────────────────────────────────────────────────────
    A backup gets its own opaque, full-cover sheet: the backup's facts on top,
    its last messages below. It never borrows the translucent inline peek, so
