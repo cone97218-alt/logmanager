@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.0+e1f6c48caf
- * Built: 2026-12-10T06:25:18.442Z
+ * ST LogManager v1.26.1+0ae8fc2caa
+ * Built: 2026-12-10T06:26:49.534Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.0",
-    BUILD_HASH: "e1f6c48caf",
-    BUILD_TIME: "2026-12-10T06:25:18.442Z",
+    VERSION: "1.26.1",
+    BUILD_HASH: "0ae8fc2caa",
+    BUILD_TIME: "2026-12-10T06:26:49.534Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -10783,6 +10783,16 @@
       return Boolean(root && root.classList && root.classList.contains('is-open'));
     }
 
+    /**
+     * Renaming has to land in the folder the caller means. The tavern renames in the *session*
+     * character, while our own path renames in whatever entity the panel is showing — so while
+     * the user is browsing another character the two disagree and we must not take over.
+     */
+    function viewingSession() {
+      const s = (LM.store && LM.store.state) || {};
+      return Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key === s.sessionCtx.key);
+    }
+
     function patchContext() {
       const api = host.SillyTavern;
       if (!api || typeof api.getContext !== 'function' || api.getContext.__lmGuarded) return false;
@@ -10792,7 +10802,7 @@
         if (!ctx || typeof ctx.renameChat !== 'function' || ctx.renameChat.__lmGuarded) return ctx;
         const rename = ctx.renameChat;
         const wrapped = async function patchedRenameChat(oldFileName, newName) {
-          if (!enabled().rename || !canAsk()) return rename.call(ctx, oldFileName, newName);
+          if (!enabled().rename || !canAsk() || !viewingSession()) return rename.call(ctx, oldFileName, newName);
           // The tavern speaks in bare names (it appends .jsonl itself), so accept either form
           const current = normalizeChatName(newName);
           const oldBase = normalizeChatName(oldFileName);

@@ -391,6 +391,11 @@ if (pending) {
   });
   const { guard, store } = LM;
   guard.useDialogs(dialogs);
+  // The panel is showing the session entity: the one case where renaming is unambiguous
+  store.update({
+    ctx: { valid: true, key: 'char:me.png' },
+    sessionCtx: { valid: true, key: 'char:me.png' },
+  });
 
   test('recognises chat deletion requests only', () => {
     ok(guard.isChatDelete('/api/chats/delete', 'DELETE'), 'chat delete');
@@ -432,6 +437,16 @@ if (pending) {
       await ctx.renameChat('a.jsonl', 'b.jsonl');
       eq(calls.rename.length, 1);
       eq(calls.rename[0][1], 'my new name', 'should pass our name through');
+    }],
+    ['never renames a chat while browsing another character', async () => {
+      const ctx = api.getContext();
+      calls.rename.length = 0;
+      answers.prompt = 'should not happen';
+      store.update({ ctx: { valid: true, key: 'char:other.png' } });
+      await ctx.renameChat('a.jsonl', 'b.jsonl');
+      eq(calls.rename.length, 1, 'the tavern should handle it');
+      eq(calls.rename[0][1], 'b.jsonl', 'with the caller name');
+      store.update({ ctx: { valid: true, key: 'char:me.png' } });
     }],
     ['uses our own rename path when it is available', async () => {
       const ctx = api.getContext();

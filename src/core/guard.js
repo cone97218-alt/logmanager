@@ -53,6 +53,16 @@ LM.guard = (() => {
     return Boolean(root && root.classList && root.classList.contains('is-open'));
   }
 
+  /**
+   * Renaming has to land in the folder the caller means. The tavern renames in the *session*
+   * character, while our own path renames in whatever entity the panel is showing — so while
+   * the user is browsing another character the two disagree and we must not take over.
+   */
+  function viewingSession() {
+    const s = (LM.store && LM.store.state) || {};
+    return Boolean(s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key === s.sessionCtx.key);
+  }
+
   function patchContext() {
     const api = host.SillyTavern;
     if (!api || typeof api.getContext !== 'function' || api.getContext.__lmGuarded) return false;
@@ -62,7 +72,7 @@ LM.guard = (() => {
       if (!ctx || typeof ctx.renameChat !== 'function' || ctx.renameChat.__lmGuarded) return ctx;
       const rename = ctx.renameChat;
       const wrapped = async function patchedRenameChat(oldFileName, newName) {
-        if (!enabled().rename || !canAsk()) return rename.call(ctx, oldFileName, newName);
+        if (!enabled().rename || !canAsk() || !viewingSession()) return rename.call(ctx, oldFileName, newName);
         // The tavern speaks in bare names (it appends .jsonl itself), so accept either form
         const current = normalizeChatName(newName);
         const oldBase = normalizeChatName(oldFileName);
