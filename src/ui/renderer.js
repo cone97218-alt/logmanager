@@ -1068,24 +1068,9 @@ LM.renderer = (() => {
     // The tavern prints its own "persona auto-selected" toast on every load. When the
     // user keeps the merge on, we mute it and report the same fact inside our own one.
     const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
+    const wantChat = bridge.normalizeChatId(fileName);
     const personaBefore = bridge.personaState();
-    let personaNote = '';
-    let personaNoteAvatar = '';
-    if (s.mergeTavernNotices) {
-      bridge.mutePersonaNotice();
-      // Show who we will speak as while the load is running, not after it is over.
-      // A chat that carries its own persona lock wins over the character connection.
-      const peekPersona = (s.peekFile && s.peekFile === fileName && s.peekData?.persona)
-        ? s.peekData.persona
-        : '';
-      const predictedAvatar = peekPersona || bridge.predictPersonaAvatarFor(entity);
-      // Personas are compared by avatar: two personas can legitimately share one name,
-      // and comparing names made this strip never appear for those users.
-      if (predictedAvatar && predictedAvatar !== personaBefore.avatar) {
-        personaNote = `用户设定：${bridge.personaNameFor(predictedAvatar)}`;
-        personaNoteAvatar = bridge.personaAvatarUrl(predictedAvatar);
-      }
-    }
+    if (s.mergeTavernNotices) bridge.mutePersonaNotice();
 
     store.update({
       pickerOpen: false,
@@ -1095,13 +1080,19 @@ LM.renderer = (() => {
         name: entity.name,
         avatarUrl: entity.avatarUrl,
         isGroup: entity.kind === 'group',
-        note: personaNote,
-        noteAvatar: personaNoteAvatar,
       },
     }, 'switching');
 
+    // Which persona will this jump use? A chat-level lock beats a character binding, and
+    // it only lives inside that chat's file header, so it may need a (worker) read.
+    if (s.mergeTavernNotices) {
+      const noteInfo = await resolvePersonaNote(s, entity, fileName, wantChat, personaBefore);
+      if (noteInfo && store.state.switching) {
+        store.update({ switching: { ...store.state.switching, ...noteInfo } }, 'switching');
+      }
+    }
+
     let timeoutId = null;
-    const wantChat = bridge.normalizeChatId(fileName);
     try {
       // Never let a stuck tavern call keep the panel locked on the switching overlay
       await Promise.race([
@@ -1149,6 +1140,31 @@ LM.renderer = (() => {
       }
       store.update({ switching: null }, 'switching');
     }
+  }
+
+  /**
+   * Work out which persona the upcoming jump will use.
+   * Priority: chat-level lock (only readable from the chat file header) → character binding.
+   * Returns null when nothing will change, so the card never advertises a no-op.
+   */
+  async function resolvePersonaNote(s, entity, fileName, wantChat, personaBefore) {
+    let avatar = '';
+    if (fileName && s.peekFile === fileName && s.peekData?.persona) {
+      avatar = s.peekData.persona;
+    }
+    if (!avatar && wantChat) {
+      // The header read is bounded: a slow server must never hold up the switch
+      avatar = await Promise.race([
+        bridge.fetchChatPersona(bridge.contextForEntity(entity), wantChat).catch(() => ''),
+        new Promise((resolve) => host.setTimeout(() => resolve(''), 2500)),
+      ]);
+    }
+    if (!avatar) avatar = bridge.predictPersonaAvatarFor(entity);
+    if (!avatar || avatar === personaBefore?.avatar) return null;
+    return {
+      note: `用户设定：${bridge.personaNameFor(avatar)}`,
+      noteAvatar: bridge.personaAvatarUrl(avatar),
+    };
   }
 
   /** Close the panel and say exactly one thing: where we are, and who we now speak as. */

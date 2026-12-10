@@ -853,7 +853,7 @@ LM.bridge = (() => {
           // The first row is the chat header; it may carry a chat-bound persona
           const persona = String((list[0] && list[0].chat_metadata && list[0].chat_metadata.persona) || '');
           const messages = list.filter((m) => m && typeof m.mes === 'string');
-          const tail = messages.slice(-limit).map((m) => {
+          const tail = limit > 0 ? messages.slice(-limit).map((m) => {
             const text = String(m.mes).trim();
             return {
               name: m.name || (m.is_user ? 'You' : ''),
@@ -861,7 +861,7 @@ LM.bridge = (() => {
               sendDate: m.send_date || '',
               mes: text.length > MAX ? text.slice(0, MAX) + '…' : text,
             };
-          });
+          }) : [];
           self.postMessage({ id, ok: true, total: messages.length, messages: tail, persona });
         } catch (err) {
           self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
@@ -907,13 +907,39 @@ LM.bridge = (() => {
     return {
       total: messages.length,
       persona: String((rows[0] && rows[0].chat_metadata && rows[0].chat_metadata.persona) || ''),
-      messages: messages.slice(-limit).map((m) => ({
+      messages: limit > 0 ? messages.slice(-limit).map((m) => ({
         name: m.name || (m.is_user ? 'You' : activeCtx.name),
         isUser: Boolean(m.is_user),
         sendDate: m.send_date || '',
         mes: clampText(m.mes),
-      })),
+      })) : [],
     };
+  }
+
+  /**
+   * Persona locked inside a chat file's header. A chat-level lock outranks every other
+   * binding, but it only exists inside that file — so read the header without keeping the
+   * body. Runs in the peek worker when available, so a 5MB chat never blocks the main thread.
+   */
+  async function fetchChatPersona(activeCtx, fileName) {
+    if (!activeCtx?.valid || !fileName) return '';
+    const headers = await getRequestHeaders();
+    const url = activeCtx.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+    const body = activeCtx.isGroup
+      ? { id: fileName }
+      : { ch_name: activeCtx.name, file_name: fileName, avatar_url: activeCtx.avatarId };
+    try {
+      const res = await peekViaWorker(url, headers, body, 0);
+      return String(res?.persona || '');
+    } catch {
+      if (typeof host.Worker === 'function' && peekWorker) return '';
+      try {
+        const res = await peekMainThread(url, headers, body, 0, activeCtx);
+        return String(res?.persona || '');
+      } catch {
+        return '';
+      }
+    }
   }
 
   async function peekChatMessages(activeCtx, fileName, limit = 6) {
@@ -977,6 +1003,7 @@ LM.bridge = (() => {
     openBackups,
     fetchBackups,
     peekBackupMessages,
+    fetchChatPersona,
     downloadBackupFile,
     restoreBackup,
     deleteBackup,
