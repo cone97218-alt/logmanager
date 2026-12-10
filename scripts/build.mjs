@@ -39,6 +39,8 @@ export const MODULE_ORDER = [
   'themes/nature-journal.js',
   'themes/ao3-archive.js',
   'themes/jjwxc.js',
+  'ui/dialogs.js',
+  'ui/picker.js',
   'ui/studio.js',
   'ui/renderer.js',
   'ui/entry-hook.js',

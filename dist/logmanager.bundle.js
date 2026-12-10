@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.23.0+0f3e0cf982
- * Built: 2026-12-10T05:09:22.278Z
+ * ST LogManager v1.24.0+ea160bd96e
+ * Built: 2026-12-10T05:13:52.867Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.23.0",
-    BUILD_HASH: "0f3e0cf982",
-    BUILD_TIME: "2026-12-10T05:09:22.278Z",
+    VERSION: "1.24.0",
+    BUILD_HASH: "ea160bd96e",
+    BUILD_TIME: "2026-12-10T05:13:52.867Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -10585,6 +10585,221 @@
     },
   };
 
+  // === MODULE: ui/dialogs.js ===
+  // Confirm / prompt dialogs, self-drawn (never the browser's native confirm).
+  // Extracted from renderer.js verbatim; the renderer only needs isOpen() plus the three
+  // entry points, so the resolve state can live here instead of in the view layer.
+  LM.dialogs = ({ getRoot, deps }) => {
+    let confirmResolver = null;
+    let confirmMode = 'confirm'; // 'confirm' | 'prompt'
+  
+    function close(accepted = false) {
+      const slot = getRoot()?.querySelector('[data-lm-part="confirm-slot"]');
+      let result = accepted === 'extra' ? 'extra' : Boolean(accepted);
+      if (confirmMode === 'prompt') {
+        const input = slot?.querySelector('.lm-confirm-input');
+        result = accepted ? (input ? input.value : '') : null;
+      }
+      if (slot) {
+        slot.classList.remove('is-open');
+        slot.innerHTML = '';
+      }
+      const resolve = confirmResolver;
+      confirmResolver = null;
+      confirmMode = 'confirm';
+      if (resolve) resolve(result);
+    }
+  
+    function confirm({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false, warn = '', extraLabel = '' } = {}) {
+      if (confirmResolver) close(false);
+      const slot = getRoot()?.querySelector('[data-lm-part="confirm-slot"]');
+      if (!slot) return Promise.resolve(true);
+  
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        confirmMode = 'confirm';
+        slot.innerHTML = `
+          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
+          <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${deps.escapeHtml(title)}">
+            <div class="lm-confirm-title">${deps.escapeHtml(title)}</div>
+            <div class="lm-confirm-msg">${deps.escapeHtml(message)}</div>
+            ${warn ? `<div class="lm-confirm-warn">${deps.escapeHtml(warn)}</div>` : ''}
+            <div class="lm-confirm-actions">
+              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${deps.escapeHtml(cancelLabel)}</button>
+              ${extraLabel ? `<button type="button" class="lm-confirm-btn" data-action="confirm-extra">${deps.escapeHtml(extraLabel)}</button>` : ''}
+              <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${deps.escapeHtml(confirmLabel)}</button>
+            </div>
+          </div>
+        `;
+        slot.classList.add('is-open');
+      });
+    }
+  
+    function prompt({ title = '请输入', message = '', placeholder = '', defaultValue = '', confirmLabel = '确定', cancelLabel = '取消' } = {}) {
+      if (confirmResolver) close(false);
+      const slot = getRoot()?.querySelector('[data-lm-part="confirm-slot"]');
+      if (!slot) return Promise.resolve(null);
+  
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        confirmMode = 'prompt';
+        slot.innerHTML = `
+          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
+          <div class="lm-confirm-card" role="dialog" aria-modal="true" aria-label="${deps.escapeHtml(title)}">
+            <div class="lm-confirm-title">${deps.escapeHtml(title)}</div>
+            ${message ? `<div class="lm-confirm-msg">${deps.escapeHtml(message)}</div>` : ''}
+            <input type="text" class="lm-confirm-input" value="${deps.escapeHtml(defaultValue)}" placeholder="${deps.escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
+            <div class="lm-confirm-actions">
+              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${deps.escapeHtml(cancelLabel)}</button>
+              <button type="button" class="lm-confirm-btn is-primary" data-action="confirm-ok">${deps.escapeHtml(confirmLabel)}</button>
+            </div>
+          </div>
+        `;
+        slot.classList.add('is-open');
+        const input = slot.querySelector('.lm-confirm-input');
+        if (input) {
+          input.focus();
+          input.select();
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); close(true); }
+          });
+        }
+      });
+    }
+
+    function isOpen() {
+      return Boolean(confirmResolver);
+    }
+
+    return { confirm, prompt, close, isOpen };
+  };
+
+  // === MODULE: ui/picker.js ===
+  // Cross-entity switcher: a self-contained page inside the shell. It renders into its own
+  // slot and only reads entity metadata, so it was extracted verbatim from renderer.js.
+  LM.pickerPanel = ({ getRoot, deps }) => {
+    function pickerRowHtml(entity, idx, s) {
+      const isViewing = s.ctx?.key === entity.key;
+      const isSession = s.sessionCtx?.key === entity.key;
+      const meta = [];
+      if (entity.kind === 'group') meta.push(`${entity.memberCount || 0} 位成员`);
+      else if (entity.tags?.length) meta.push(entity.tags.slice(0, 2).join(' · '));
+      if (entity.lastChat) meta.push(`最近 · ${entity.lastChat}`);
+      return `
+        <button type="button" class="lm-pick-row ${isViewing ? 'is-viewing' : ''} ${isSession ? 'is-session' : ''}"
+          data-action="pick-entity" data-key="${deps.escapeHtml(entity.key)}" role="option" aria-selected="${isViewing}">
+          <span class="lm-pick-idx">${String(idx + 1).padStart(2, '0')}</span>
+          <span class="lm-pick-portrait">${entity.avatarUrl
+            ? `<img src="${deps.escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
+            : deps.icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="lm-pick-main">
+            <span class="lm-pick-name-row">
+              <span class="lm-pick-name">${deps.escapeHtml(entity.name)}</span>
+              ${entity.fav ? `<i class="lm-pick-star fa-solid fa-star" title="已收藏" aria-label="收藏"></i>` : ''}
+            </span>
+            <span class="lm-pick-sub">${deps.escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
+          </span>
+          ${isSession
+            ? `<span class="lm-pick-badge">当前</span>`
+            : isViewing
+              ? `<span class="lm-pick-badge is-soft">浏览中</span>`
+              : `<span class="lm-pick-go">${deps.icons.render('chevronRight')}</span>`}
+        </button>
+      `;
+    }
+  
+    function render() {
+      const slot = getRoot()?.querySelector('[data-lm-part="picker-slot"]');
+      if (!slot) return;
+      const s = deps.store.state;
+  
+      if (!s.pickerOpen) {
+        slot.classList.remove('is-open');
+        slot.innerHTML = '';
+        return;
+      }
+  
+      slot.classList.add('is-open');
+  
+      const activeTheme = deps.themeEngine.getActiveTheme();
+      const all = Array.isArray(s.entities) ? s.entities : [];
+      const q = s.pickerQuery.trim().toLowerCase();
+      const favCount = all.filter((e) => e.fav).length;
+      const list = all.filter((e) => {
+        if (s.pickerFavOnly && !e.fav) return false;
+        if (!q) return true;
+        return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
+      });
+      const previewing = deps.isAway(s) && Boolean(s.sessionCtx?.valid);
+  
+      // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
+      let card = slot.querySelector('[data-lm-part="picker"]');
+      if (!card) {
+        const meta = activeTheme?.pickerMeta || {};
+        slot.innerHTML = `
+          <div class="lm-picker-scrim" data-action="close-picker"></div>
+          <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="${deps.escapeHtml(meta.title || '切换角色')}">
+            <div class="lm-picker-head">
+              <div class="lm-picker-heading">
+                <span class="lm-picker-eyebrow">${deps.escapeHtml(meta.eyebrow || 'SELECT PORTRAIT · 档案目录')}</span>
+                <span class="lm-picker-title">${deps.escapeHtml(meta.title || '切换角色')}</span>
+              </div>
+              <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${deps.icons.render('close')}</button>
+            </div>
+            <div class="lm-picker-search">
+              ${deps.icons.render('search')}
+              <input type="text" class="lm-picker-input" placeholder="${deps.escapeHtml(meta.placeholder || '搜索角色 / 群组…')}" autocomplete="off" spellcheck="false" value="${deps.escapeHtml(s.pickerQuery)}">
+              <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${deps.icons.render('clear')}</button>
+            </div>
+            <div class="lm-picker-chips"></div>
+            <div class="lm-picker-return-slot"></div>
+            <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
+            <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">${deps.escapeHtml(meta.tip || '点选只切换浏览 · 不会离开当前聊天')}</span></div>
+          </div>
+        `;
+        card = slot.querySelector('[data-lm-part="picker"]');
+      }
+  
+      const returnSlot = card.querySelector('.lm-picker-return-slot');
+      if (returnSlot) {
+        returnSlot.innerHTML = previewing ? `
+          <button type="button" class="lm-picker-return" data-action="back-to-session">
+            <span class="lm-pick-portrait is-tiny">${s.sessionCtx.avatarUrl ? `<img src="${deps.escapeHtml(s.sessionCtx.avatarUrl)}" alt="">` : ''}</span>
+            <span class="lm-picker-return-text">正在预览「${deps.escapeHtml(s.ctx.name || '')}」· 回到「${deps.escapeHtml(s.sessionCtx.name || '')}」</span>
+            <span class="lm-picker-return-go">${deps.icons.render('chevronRight')}</span>
+          </button>` : '';
+      }
+  
+      const chipsEl = card.querySelector('.lm-picker-chips');
+      if (chipsEl) {
+        chipsEl.innerHTML = favCount
+          ? `<button type="button" class="lm-pick-chip ${s.pickerFavOnly ? '' : 'is-active'}" data-action="picker-fav-filter" data-fav="0">全部 <b>${all.length}</b></button>
+             <button type="button" class="lm-pick-chip ${s.pickerFavOnly ? 'is-active' : ''}" data-action="picker-fav-filter" data-fav="1"><i class="fa-fw fa-solid fa-star" aria-hidden="true"></i>收藏 <b>${favCount}</b></button>`
+          : '';
+      }
+  
+      const listEl = card.querySelector('[data-lm-part="picker-list"]');
+      if (listEl) {
+        listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
+          ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml: deps.escapeHtml, icons: deps.icons })
+          : (list.length
+            ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
+            : `<div class="lm-picker-empty">${deps.icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
+      }
+  
+      const countEl = card.querySelector('.lm-picker-count');
+      if (countEl) countEl.textContent = s.pickerFavOnly
+        ? `收藏 ${favCount} · 共 ${all.length}`
+        : `${all.length} 个角色 / 群组`;
+      const clearBtn = card.querySelector('.lm-picker-clear');
+      if (clearBtn) clearBtn.style.display = q ? '' : 'none';
+    }
+  
+    /** Switch the panel to browse another entity (never touches the live session). */
+  
+    return { render };
+  };
+
   // === MODULE: ui/studio.js ===
   // Theme & patch studio drawer: rendered into its own slot, with no view of the list.
   // Extracted from renderer.js verbatim; only the module-scope bindings were rebound.
@@ -10817,6 +11032,12 @@
     const studio = LM.studioPanel({
       getRoot: () => rootEl,
       deps: { store, themeEngine, icons, escapeHtml, version: LM.VERSION, buildHash: LM.BUILD_HASH },
+    });
+
+    const dialogs = LM.dialogs({ getRoot: () => rootEl, deps: { escapeHtml } });
+    const picker = LM.pickerPanel({
+      getRoot: () => rootEl,
+      deps: { store, themeEngine, icons, escapeHtml, isAway },
     });
   
     const ROOT_ID = 'st-lm-root';
@@ -12102,124 +12323,6 @@
           : `<div class="lm-empty" style="border:none;margin:auto 0">${icons.render('empty')}<span>该备份里没有可预览的消息正文</span></div>`);
     }
   
-    function pickerRowHtml(entity, idx, s) {
-      const isViewing = s.ctx?.key === entity.key;
-      const isSession = s.sessionCtx?.key === entity.key;
-      const meta = [];
-      if (entity.kind === 'group') meta.push(`${entity.memberCount || 0} 位成员`);
-      else if (entity.tags?.length) meta.push(entity.tags.slice(0, 2).join(' · '));
-      if (entity.lastChat) meta.push(`最近 · ${entity.lastChat}`);
-      return `
-        <button type="button" class="lm-pick-row ${isViewing ? 'is-viewing' : ''} ${isSession ? 'is-session' : ''}"
-          data-action="pick-entity" data-key="${escapeHtml(entity.key)}" role="option" aria-selected="${isViewing}">
-          <span class="lm-pick-idx">${String(idx + 1).padStart(2, '0')}</span>
-          <span class="lm-pick-portrait">${entity.avatarUrl
-            ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="" loading="lazy" decoding="async">`
-            : icons.render(entity.kind === 'group' ? 'group' : 'character')}</span>
-          <span class="lm-pick-main">
-            <span class="lm-pick-name-row">
-              <span class="lm-pick-name">${escapeHtml(entity.name)}</span>
-              ${entity.fav ? `<i class="lm-pick-star fa-solid fa-star" title="已收藏" aria-label="收藏"></i>` : ''}
-            </span>
-            <span class="lm-pick-sub">${escapeHtml(meta.join(' · ') || (entity.kind === 'group' ? '群组' : '角色'))}</span>
-          </span>
-          ${isSession
-            ? `<span class="lm-pick-badge">当前</span>`
-            : isViewing
-              ? `<span class="lm-pick-badge is-soft">浏览中</span>`
-              : `<span class="lm-pick-go">${icons.render('chevronRight')}</span>`}
-        </button>
-      `;
-    }
-  
-    function renderPicker() {
-      const slot = rootEl?.querySelector('[data-lm-part="picker-slot"]');
-      if (!slot) return;
-      const s = store.state;
-  
-      if (!s.pickerOpen) {
-        slot.classList.remove('is-open');
-        slot.innerHTML = '';
-        return;
-      }
-  
-      slot.classList.add('is-open');
-  
-      const activeTheme = themeEngine.getActiveTheme();
-      const all = Array.isArray(s.entities) ? s.entities : [];
-      const q = s.pickerQuery.trim().toLowerCase();
-      const favCount = all.filter((e) => e.fav).length;
-      const list = all.filter((e) => {
-        if (s.pickerFavOnly && !e.fav) return false;
-        if (!q) return true;
-        return e.name.toLowerCase().includes(q) || String(e.lastChat || '').toLowerCase().includes(q);
-      });
-      const previewing = isAway(s) && Boolean(s.sessionCtx?.valid);
-  
-      // Mount the shell ONCE so the search input survives filtering (no IME / focus loss)
-      let card = slot.querySelector('[data-lm-part="picker"]');
-      if (!card) {
-        const meta = activeTheme?.pickerMeta || {};
-        slot.innerHTML = `
-          <div class="lm-picker-scrim" data-action="close-picker"></div>
-          <div data-lm-part="picker" role="dialog" aria-modal="true" aria-label="${escapeHtml(meta.title || '切换角色')}">
-            <div class="lm-picker-head">
-              <div class="lm-picker-heading">
-                <span class="lm-picker-eyebrow">${escapeHtml(meta.eyebrow || 'SELECT PORTRAIT · 档案目录')}</span>
-                <span class="lm-picker-title">${escapeHtml(meta.title || '切换角色')}</span>
-              </div>
-              <button type="button" class="lm-icon-btn" data-action="close-picker" title="关闭" aria-label="关闭">${icons.render('close')}</button>
-            </div>
-            <div class="lm-picker-search">
-              ${icons.render('search')}
-              <input type="text" class="lm-picker-input" placeholder="${escapeHtml(meta.placeholder || '搜索角色 / 群组…')}" autocomplete="off" spellcheck="false" value="${escapeHtml(s.pickerQuery)}">
-              <button type="button" class="lm-icon-btn lm-picker-clear" data-action="clear-picker-query" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>
-            </div>
-            <div class="lm-picker-chips"></div>
-            <div class="lm-picker-return-slot"></div>
-            <div class="lm-picker-list" data-lm-part="picker-list" role="listbox" aria-label="角色与群组"></div>
-            <div class="lm-picker-foot"><span class="lm-picker-count"></span><span class="lm-picker-tip">${escapeHtml(meta.tip || '点选只切换浏览 · 不会离开当前聊天')}</span></div>
-          </div>
-        `;
-        card = slot.querySelector('[data-lm-part="picker"]');
-      }
-  
-      const returnSlot = card.querySelector('.lm-picker-return-slot');
-      if (returnSlot) {
-        returnSlot.innerHTML = previewing ? `
-          <button type="button" class="lm-picker-return" data-action="back-to-session">
-            <span class="lm-pick-portrait is-tiny">${s.sessionCtx.avatarUrl ? `<img src="${escapeHtml(s.sessionCtx.avatarUrl)}" alt="">` : ''}</span>
-            <span class="lm-picker-return-text">正在预览「${escapeHtml(s.ctx.name || '')}」· 回到「${escapeHtml(s.sessionCtx.name || '')}」</span>
-            <span class="lm-picker-return-go">${icons.render('chevronRight')}</span>
-          </button>` : '';
-      }
-  
-      const chipsEl = card.querySelector('.lm-picker-chips');
-      if (chipsEl) {
-        chipsEl.innerHTML = favCount
-          ? `<button type="button" class="lm-pick-chip ${s.pickerFavOnly ? '' : 'is-active'}" data-action="picker-fav-filter" data-fav="0">全部 <b>${all.length}</b></button>
-             <button type="button" class="lm-pick-chip ${s.pickerFavOnly ? 'is-active' : ''}" data-action="picker-fav-filter" data-fav="1"><i class="fa-fw fa-solid fa-star" aria-hidden="true"></i>收藏 <b>${favCount}</b></button>`
-          : '';
-      }
-  
-      const listEl = card.querySelector('[data-lm-part="picker-list"]');
-      if (listEl) {
-        listEl.innerHTML = typeof activeTheme?.slots?.renderCharacterPicker === 'function'
-          ? activeTheme.slots.renderCharacterPicker({ entities: list, state: s, escapeHtml, icons })
-          : (list.length
-            ? list.map((entity, idx) => pickerRowHtml(entity, idx, s)).join('')
-            : `<div class="lm-picker-empty">${icons.render('empty')}<span>${q ? '没有匹配的角色' : (s.pickerFavOnly ? '还没有收藏任何角色' : '还没有任何角色')}</span></div>`);
-      }
-  
-      const countEl = card.querySelector('.lm-picker-count');
-      if (countEl) countEl.textContent = s.pickerFavOnly
-        ? `收藏 ${favCount} · 共 ${all.length}`
-        : `${all.length} 个角色 / 群组`;
-      const clearBtn = card.querySelector('.lm-picker-clear');
-      if (clearBtn) clearBtn.style.display = q ? '' : 'none';
-    }
-  
-    /** Switch the panel to browse another entity (never touches the live session). */
     function setViewEntity(entity) {
       if (!entity) return;
       const ctx = bridge.contextForEntity(entity);
@@ -12273,7 +12376,7 @@
       switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
   
       if (s.confirmBeforeCharacterSwitch && !confirmed) {
-        const ok = await openConfirmDialog({
+        const ok = await dialogs.confirm({
           title: '切换角色并加载',
           message: fileName
             ? `将切换到「${entity.name}」并打开「${fileName}」。当前对话会先由酒馆保存。`
@@ -12562,7 +12665,7 @@
       // A different entity means every cached context window belongs to another character
       if (reason === 'character') clearContext();
       if (reason === 'picker') {
-        safeCall(renderPicker, 'picker');
+        safeCall(picker.render, 'picker');
         return;
       }
       if (reason === 'switching') {
@@ -12597,7 +12700,7 @@
         safeCall(renderBackupPeek, 'backup-peek');
         safeCall(renderChrome, 'chrome');
         safeCall(renderBatchDock, 'batch');
-        safeCall(renderPicker, 'picker');
+        safeCall(picker.render, 'picker');
         safeCall(renderSessionBanner, 'banner');
         safeCall(renderSwitchOverlay, 'switch');
         return;
@@ -12627,7 +12730,7 @@
       if (reason === 'backups') {
         safeCall(renderHero, 'hero');
         safeCall(renderBackupsDrawer, 'backups');
-        safeCall(renderPicker, 'picker');
+        safeCall(picker.render, 'picker');
         // Closing the drawer from a backup preview must clear both surfaces in one pass —
         // rendering only the drawer left a stale preview / drawer stuck over the panel.
         safeCall(renderPeek, 'peek');
@@ -12654,7 +12757,7 @@
         safeCall(renderBackupsDrawer, 'backups');
         safeCall(renderPeek, 'peek');
         safeCall(renderBackupPeek, 'backup-peek');
-        safeCall(renderPicker, 'picker');
+        safeCall(picker.render, 'picker');
         return;
       }
       safeCall(renderHero, 'hero');
@@ -12668,7 +12771,7 @@
       safeCall(renderBackupsDrawer, 'backups');
       safeCall(renderBackupPeek, 'backup-peek');
       safeCall(studio.render, 'studio');
-      safeCall(renderPicker, 'picker');
+      safeCall(picker.render, 'picker');
       safeCall(renderSessionBanner, 'banner');
       safeCall(renderSwitchOverlay, 'switch');
     }
@@ -12809,83 +12912,6 @@
       }
     }
   
-    let confirmResolver = null;
-    let confirmMode = 'confirm'; // 'confirm' | 'prompt'
-  
-    function closeConfirmDialog(accepted = false) {
-      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
-      let result = accepted === 'extra' ? 'extra' : Boolean(accepted);
-      if (confirmMode === 'prompt') {
-        const input = slot?.querySelector('.lm-confirm-input');
-        result = accepted ? (input ? input.value : '') : null;
-      }
-      if (slot) {
-        slot.classList.remove('is-open');
-        slot.innerHTML = '';
-      }
-      const resolve = confirmResolver;
-      confirmResolver = null;
-      confirmMode = 'confirm';
-      if (resolve) resolve(result);
-    }
-  
-    function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false, warn = '', extraLabel = '' } = {}) {
-      if (confirmResolver) closeConfirmDialog(false);
-      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
-      if (!slot) return Promise.resolve(true);
-  
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-        confirmMode = 'confirm';
-        slot.innerHTML = `
-          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
-          <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-            <div class="lm-confirm-title">${escapeHtml(title)}</div>
-            <div class="lm-confirm-msg">${escapeHtml(message)}</div>
-            ${warn ? `<div class="lm-confirm-warn">${escapeHtml(warn)}</div>` : ''}
-            <div class="lm-confirm-actions">
-              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
-              ${extraLabel ? `<button type="button" class="lm-confirm-btn" data-action="confirm-extra">${escapeHtml(extraLabel)}</button>` : ''}
-              <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
-            </div>
-          </div>
-        `;
-        slot.classList.add('is-open');
-      });
-    }
-  
-    function openPromptDialog({ title = '请输入', message = '', placeholder = '', defaultValue = '', confirmLabel = '确定', cancelLabel = '取消' } = {}) {
-      if (confirmResolver) closeConfirmDialog(false);
-      const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
-      if (!slot) return Promise.resolve(null);
-  
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-        confirmMode = 'prompt';
-        slot.innerHTML = `
-          <div class="lm-confirm-scrim" data-action="confirm-cancel"></div>
-          <div class="lm-confirm-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-            <div class="lm-confirm-title">${escapeHtml(title)}</div>
-            ${message ? `<div class="lm-confirm-msg">${escapeHtml(message)}</div>` : ''}
-            <input type="text" class="lm-confirm-input" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
-            <div class="lm-confirm-actions">
-              <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
-              <button type="button" class="lm-confirm-btn is-primary" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
-            </div>
-          </div>
-        `;
-        slot.classList.add('is-open');
-        const input = slot.querySelector('.lm-confirm-input');
-        if (input) {
-          input.focus();
-          input.select();
-          input.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter') { ev.preventDefault(); closeConfirmDialog(true); }
-          });
-        }
-      });
-    }
-  
     async function executeBatchDelete() {
       const rawCtx = store.state.ctx;
       if (!rawCtx?.valid) return;
@@ -12899,7 +12925,7 @@
       if (sameEntity) store.update({ ctx, sessionCtx: live }, 'batch');
   
       const currentFile = rawFiles.includes(ctx.currentChat) ? ctx.currentChat : '';
-      const choice = await openConfirmDialog({
+      const choice = await dialogs.confirm({
         title: '批量删除存档',
         message: `确定永久删除已选中的 ${rawFiles.length} 个聊天记录吗？此操作不可撤销。`,
         warn: currentFile
@@ -13096,13 +13122,13 @@
               break;
             }
             case 'confirm-ok':
-              closeConfirmDialog(true);
+              dialogs.close(true);
               break;
             case 'confirm-extra':
-              closeConfirmDialog('extra');
+              dialogs.close('extra');
               break;
             case 'confirm-cancel':
-              closeConfirmDialog(false);
+              dialogs.close(false);
               break;
             case 'toggle-confirm-switch': {
               store.update({ confirmBeforeSwitch: !s.confirmBeforeSwitch }, 'studio');
@@ -13140,7 +13166,7 @@
               break;
             case 'new-chat': {
               if (isAway(s)) {
-                const ok = await openConfirmDialog({
+                const ok = await dialogs.confirm({
                   title: '切换到该角色',
                   message: `你正在浏览「${s.ctx?.name || ''}」，它不是当前角色。要切换到它并新建聊天吗？`,
                   confirmLabel: '切换并新建',
@@ -13151,7 +13177,7 @@
                 break;
               }
               if (s.confirmBeforeNewChat) {
-                const ok = await openConfirmDialog({
+                const ok = await dialogs.confirm({
                   title: '新建聊天',
                   message: '确定要开启一个全新的聊天记录吗？',
                   confirmLabel: '确认新建',
@@ -13164,7 +13190,7 @@
             }
             case 'import':
               if (isAway(s)) {
-                const ok = await openConfirmDialog({
+                const ok = await dialogs.confirm({
                   title: '切换到该角色',
                   message: `你正在浏览「${s.ctx?.name || ''}」，它不是当前角色。要切换到它并导入聊天文件吗？`,
                   confirmLabel: '切换并导入',
@@ -13203,7 +13229,7 @@
               const targetName = store.state.ctx?.name || '当前角色';
               const mine = String(targetName).replace(/[^a-z0-9]/gi, '_').toLowerCase();
               const foreignBackup = Boolean(mine) && !String(backupName).toLowerCase().includes(mine);
-              const choice = await openConfirmDialog({
+              const choice = await dialogs.confirm({
                 title: '还原聊天备份',
                 message: `将把「${backupName}」导入为「${targetName}」的一份新存档，现有聊天不会被覆盖。`,
                 warn: foreignBackup
@@ -13240,7 +13266,7 @@
               }
               break;
             case 'backup-delete': {
-              const ok = await openConfirmDialog({
+              const ok = await dialogs.confirm({
                 title: '删除聊天备份',
                 message: `确定永久删除备份「${backupName}」吗？此操作不可撤销。`,
                 confirmLabel: '确认删除',
@@ -13386,7 +13412,7 @@
               catch (err) { toast('error', err.message); }
               break;
             case 'sheet-delete-arm': {
-              const ok = await openConfirmDialog({
+              const ok = await dialogs.confirm({
                 title: '删除聊天记录',
                 message: `确定永久删除「${file}」吗？此操作不可撤销。`,
                 warn: isCurrentChatOf(s, file) ? '这是你当前正在进行的对话。删除后酒馆会切走当前聊天，未发送的内容会丢失。' : '',
@@ -13424,7 +13450,7 @@
                 break;
               }
               if (s.confirmBeforeSwitch && file !== s.sessionCtx?.currentChat) {
-                const ok = await openConfirmDialog({
+                const ok = await dialogs.confirm({
                   title: '切换聊天记录',
                   message: `确定跳转到「${file}」吗？`,
                   confirmLabel: '确认跳转',
@@ -13458,7 +13484,7 @@
               catch (err) { toast('error', err.message); }
               break;
             case 'delete': {
-              const ok = await openConfirmDialog({
+              const ok = await dialogs.confirm({
                 title: '删除聊天记录',
                 message: `确定永久删除「${file}」吗？此操作不可撤销。`,
                 confirmLabel: '确认删除',
@@ -13502,7 +13528,7 @@
               break;
             case 'set-cover-url': {
               const existing = LM.covers.get(s.ctx.key, file);
-              const url = await openPromptDialog({
+              const url = await dialogs.prompt({
                 title: '设置封面图片链接',
                 message: '输入远程图片 URL，留空并确定则恢复默认角色头像。',
                 placeholder: 'https://...',
@@ -13574,7 +13600,7 @@
           // Tapping the chat you are already in must never reload it:
           // a reload would reset the reading position and the composer.
           if (isCurrentChatOf(s, fileName)) {
-            const ok = await openConfirmDialog({
+            const ok = await dialogs.confirm({
               title: '已在此对话',
               message: `你正在「${fileName}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
               confirmLabel: '关闭界面',
@@ -13585,7 +13611,7 @@
           }
   
           if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
-            const ok = await openConfirmDialog({
+            const ok = await dialogs.confirm({
               title: '切换聊天记录',
               message: `确定跳转到「${fileName}」吗？`,
               confirmLabel: '确认跳转',
@@ -13711,7 +13737,7 @@
         const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (confirmResolver) { closeConfirmDialog(false); return; }
+          if (dialogs.isOpen()) { dialogs.close(false); return; }
           if (s.pickerOpen) { store.update({ pickerOpen: false, pickerQuery: '', pickerFavOnly: false }, 'picker'); return; }
           if (s.editingFile) { store.update({ editingFile: null }, 'rename-cancel'); return; }
           if (s.actionSheetFile) { sheetConfirmDelete = false; store.update({ actionSheetFile: null }, 'sheet'); return; }
@@ -13745,7 +13771,7 @@
           e.preventDefault();
           const targetFile = visible[s.focusedIndex].fileName;
           if (isCurrentChatOf(s, targetFile)) {
-            void openConfirmDialog({
+            void dialogs.confirm({
               title: '已在此对话',
               message: `你正在「${targetFile}」里，不需要重新加载。要关闭聊天记录管理界面吗？`,
               confirmLabel: '关闭界面',
@@ -13754,7 +13780,7 @@
             return;
           }
           if (s.confirmBeforeSwitch && targetFile !== s.ctx.currentChat) {
-            void openConfirmDialog({
+            void dialogs.confirm({
               title: '切换聊天记录',
               message: `确定跳转到「${targetFile}」吗？`,
               confirmLabel: '确认跳转',

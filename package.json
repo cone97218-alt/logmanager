@@ -1,6 +1,6 @@
 {
   "name": "st-logmanager",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "description": "High-performance, editorial, themeable & hot-reloadable Chat Log Manager for SillyTavern via Tavern Helper",
   "type": "module",
   "scripts": {
