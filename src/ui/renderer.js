@@ -727,7 +727,10 @@ LM.renderer = (() => {
 
     if (!shouldShow) {
       slot.classList.remove('is-visible');
+      slot.classList.remove('is-backup-peek');
       slot.innerHTML = '';
+      const hiddenDrawer = rootEl.querySelector('[data-lm-part="backups"].is-peeked');
+      if (hiddenDrawer) hiddenDrawer.classList.remove('is-peeked');
       return;
     }
 
@@ -1559,7 +1562,7 @@ LM.renderer = (() => {
 
   function closeConfirmDialog(accepted = false) {
     const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
-    let result = Boolean(accepted);
+    let result = accepted === 'extra' ? 'extra' : Boolean(accepted);
     if (confirmMode === 'prompt') {
       const input = slot?.querySelector('.lm-confirm-input');
       result = accepted ? (input ? input.value : '') : null;
@@ -1574,7 +1577,7 @@ LM.renderer = (() => {
     if (resolve) resolve(result);
   }
 
-  function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
+  function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false, warn = '', extraLabel = '' } = {}) {
     if (confirmResolver) closeConfirmDialog(false);
     const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
     if (!slot) return Promise.resolve(true);
@@ -1587,8 +1590,10 @@ LM.renderer = (() => {
         <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
           <div class="lm-confirm-title">${escapeHtml(title)}</div>
           <div class="lm-confirm-msg">${escapeHtml(message)}</div>
+          ${warn ? `<div class="lm-confirm-warn">${escapeHtml(warn)}</div>` : ''}
           <div class="lm-confirm-actions">
             <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
+            ${extraLabel ? `<button type="button" class="lm-confirm-btn" data-action="confirm-extra">${escapeHtml(extraLabel)}</button>` : ''}
             <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
           </div>
         </div>
@@ -1816,6 +1821,9 @@ LM.renderer = (() => {
           case 'confirm-ok':
             closeConfirmDialog(true);
             break;
+          case 'confirm-extra':
+            closeConfirmDialog('extra');
+            break;
           case 'confirm-cancel':
             closeConfirmDialog(false);
             break;
@@ -1907,18 +1915,32 @@ LM.renderer = (() => {
             void openPeek(backupName, { isBackup: true });
             break;
           case 'backup-restore': {
-            const mine = String(store.state.ctx?.name || '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            const targetName = store.state.ctx?.name || '当前角色';
+            const mine = String(targetName).replace(/[^a-z0-9]/gi, '_').toLowerCase();
             const foreignBackup = Boolean(mine) && !String(backupName).toLowerCase().includes(mine);
-            if (!(await openConfirmDialog({
+            const choice = await openConfirmDialog({
               title: '还原聊天备份',
-              message: `将把「${backupName}」导入为「${store.state.ctx?.name || '当前角色'}」的一份新存档，现有聊天不会被覆盖。${foreignBackup ? '\n注意：这份备份看起来属于其他角色，导入后不会回到原角色。' : ''}`,
-              confirmLabel: '还原备份',
-            }))) break;
+              message: `将把「${backupName}」导入为「${targetName}」的一份新存档，现有聊天不会被覆盖。`,
+              warn: foreignBackup
+                ? `这份备份属于其他角色。导入后它会成为「${targetName}」的一条聊天记录，不会回到原角色。`
+                : '',
+              confirmLabel: '仅还原',
+              extraLabel: '还原并跳转',
+            });
+            if (!choice) break;
             try {
-              await bridge.restoreBackup(s.ctx, backupName);
+              const imported = await bridge.restoreBackup(store.state.ctx, backupName);
               toast('success', `已恢复备份：${backupName}`);
               store.update({ backupsOpen: false }, 'backups');
               await refreshChats({ force: true });
+              if (choice === 'extra' && Array.isArray(imported) && imported.length) {
+                if (isAway(store.state)) {
+                  await jumpToViewed(imported[0], { confirmed: true });
+                } else {
+                  close();
+                  await bridge.openChat(store.state.ctx, imported[0]);
+                }
+              }
             } catch (err) {
               toast('error', `恢复备份失败：${err.message}`);
             }
@@ -2067,7 +2089,8 @@ LM.renderer = (() => {
           case 'sheet-delete-arm': {
             const ok = await openConfirmDialog({
               title: '删除聊天记录',
-              message: `确定永久删除「${file}」吗？此操作不可撤销。${isCurrentChatOf(s, file) ? '\n注意：这是你当前正在进行的对话，删除后酒馆会切走当前聊天。' : ''}`,
+              message: `确定永久删除「${file}」吗？此操作不可撤销。`,
+              warn: isCurrentChatOf(s, file) ? '这是你当前正在进行的对话。删除后酒馆会切走当前聊天，未发送的内容会丢失。' : '',
               confirmLabel: '确认删除',
               danger: true,
             });

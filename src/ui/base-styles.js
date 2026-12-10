@@ -2310,6 +2310,26 @@ LM.baseStyles = (() => {
   }
 }
 
+/* A backup preview is opaque (no frosted glass) and keeps the normal sheet layout */
+#st-lm-root [data-lm-part="peek-slot"].is-backup-peek [data-lm-part="peek"] {
+  background: var(--lm-card-solid);
+  background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Prominent warning block inside a confirm dialog */
+#st-lm-root .lm-confirm-warn {
+  margin-top: 2px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border-left: 3px solid var(--lm-danger);
+  background: color-mix(in srgb, var(--lm-danger) 10%, transparent);
+  color: var(--lm-ink);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
 /* A backup preview keeps the normal sheet layout and simply hides the drawer behind it */
 #st-lm-root [data-lm-part="backups"].is-peeked {
   visibility: hidden;

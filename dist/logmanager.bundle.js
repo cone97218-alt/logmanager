@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.12.7+f1e2418df6
- * Built: 2026-12-10T00:41:10.993Z
+ * ST LogManager v1.12.8+a1bdf61368
+ * Built: 2026-12-10T00:48:15.594Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.12.7",
-    BUILD_HASH: "f1e2418df6",
-    BUILD_TIME: "2026-12-10T00:41:10.993Z",
+    VERSION: "1.12.8",
+    BUILD_HASH: "a1bdf61368",
+    BUILD_TIME: "2026-12-10T00:48:15.594Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4162,6 +4162,26 @@
       width: 100%;
       border-left: none;
     }
+  }
+  
+  /* A backup preview is opaque (no frosted glass) and keeps the normal sheet layout */
+  #st-lm-root [data-lm-part="peek-slot"].is-backup-peek [data-lm-part="peek"] {
+    background: var(--lm-card-solid);
+    background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  
+  /* Prominent warning block inside a confirm dialog */
+  #st-lm-root .lm-confirm-warn {
+    margin-top: 2px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border-left: 3px solid var(--lm-danger);
+    background: color-mix(in srgb, var(--lm-danger) 10%, transparent);
+    color: var(--lm-ink);
+    font-size: 11.5px;
+    line-height: 1.55;
   }
   
   /* A backup preview keeps the normal sheet layout and simply hides the drawer behind it */
@@ -10024,7 +10044,10 @@
   
       if (!shouldShow) {
         slot.classList.remove('is-visible');
+        slot.classList.remove('is-backup-peek');
         slot.innerHTML = '';
+        const hiddenDrawer = rootEl.querySelector('[data-lm-part="backups"].is-peeked');
+        if (hiddenDrawer) hiddenDrawer.classList.remove('is-peeked');
         return;
       }
   
@@ -10856,7 +10879,7 @@
   
     function closeConfirmDialog(accepted = false) {
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
-      let result = Boolean(accepted);
+      let result = accepted === 'extra' ? 'extra' : Boolean(accepted);
       if (confirmMode === 'prompt') {
         const input = slot?.querySelector('.lm-confirm-input');
         result = accepted ? (input ? input.value : '') : null;
@@ -10871,7 +10894,7 @@
       if (resolve) resolve(result);
     }
   
-    function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false } = {}) {
+    function openConfirmDialog({ title = '请确认', message = '', confirmLabel = '确认', cancelLabel = '取消', danger = false, warn = '', extraLabel = '' } = {}) {
       if (confirmResolver) closeConfirmDialog(false);
       const slot = rootEl?.querySelector('[data-lm-part="confirm-slot"]');
       if (!slot) return Promise.resolve(true);
@@ -10884,8 +10907,10 @@
           <div class="lm-confirm-card" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}">
             <div class="lm-confirm-title">${escapeHtml(title)}</div>
             <div class="lm-confirm-msg">${escapeHtml(message)}</div>
+            ${warn ? `<div class="lm-confirm-warn">${escapeHtml(warn)}</div>` : ''}
             <div class="lm-confirm-actions">
               <button type="button" class="lm-confirm-btn" data-action="confirm-cancel">${escapeHtml(cancelLabel)}</button>
+              ${extraLabel ? `<button type="button" class="lm-confirm-btn" data-action="confirm-extra">${escapeHtml(extraLabel)}</button>` : ''}
               <button type="button" class="lm-confirm-btn ${danger ? 'is-danger' : 'is-primary'}" data-action="confirm-ok">${escapeHtml(confirmLabel)}</button>
             </div>
           </div>
@@ -11113,6 +11138,9 @@
             case 'confirm-ok':
               closeConfirmDialog(true);
               break;
+            case 'confirm-extra':
+              closeConfirmDialog('extra');
+              break;
             case 'confirm-cancel':
               closeConfirmDialog(false);
               break;
@@ -11204,18 +11232,32 @@
               void openPeek(backupName, { isBackup: true });
               break;
             case 'backup-restore': {
-              const mine = String(store.state.ctx?.name || '').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+              const targetName = store.state.ctx?.name || '当前角色';
+              const mine = String(targetName).replace(/[^a-z0-9]/gi, '_').toLowerCase();
               const foreignBackup = Boolean(mine) && !String(backupName).toLowerCase().includes(mine);
-              if (!(await openConfirmDialog({
+              const choice = await openConfirmDialog({
                 title: '还原聊天备份',
-                message: `将把「${backupName}」导入为「${store.state.ctx?.name || '当前角色'}」的一份新存档，现有聊天不会被覆盖。${foreignBackup ? '\n注意：这份备份看起来属于其他角色，导入后不会回到原角色。' : ''}`,
-                confirmLabel: '还原备份',
-              }))) break;
+                message: `将把「${backupName}」导入为「${targetName}」的一份新存档，现有聊天不会被覆盖。`,
+                warn: foreignBackup
+                  ? `这份备份属于其他角色。导入后它会成为「${targetName}」的一条聊天记录，不会回到原角色。`
+                  : '',
+                confirmLabel: '仅还原',
+                extraLabel: '还原并跳转',
+              });
+              if (!choice) break;
               try {
-                await bridge.restoreBackup(s.ctx, backupName);
+                const imported = await bridge.restoreBackup(store.state.ctx, backupName);
                 toast('success', `已恢复备份：${backupName}`);
                 store.update({ backupsOpen: false }, 'backups');
                 await refreshChats({ force: true });
+                if (choice === 'extra' && Array.isArray(imported) && imported.length) {
+                  if (isAway(store.state)) {
+                    await jumpToViewed(imported[0], { confirmed: true });
+                  } else {
+                    close();
+                    await bridge.openChat(store.state.ctx, imported[0]);
+                  }
+                }
               } catch (err) {
                 toast('error', `恢复备份失败：${err.message}`);
               }
@@ -11364,7 +11406,8 @@
             case 'sheet-delete-arm': {
               const ok = await openConfirmDialog({
                 title: '删除聊天记录',
-                message: `确定永久删除「${file}」吗？此操作不可撤销。${isCurrentChatOf(s, file) ? '\n注意：这是你当前正在进行的对话，删除后酒馆会切走当前聊天。' : ''}`,
+                message: `确定永久删除「${file}」吗？此操作不可撤销。`,
+                warn: isCurrentChatOf(s, file) ? '这是你当前正在进行的对话。删除后酒馆会切走当前聊天，未发送的内容会丢失。' : '',
                 confirmLabel: '确认删除',
                 danger: true,
               });
