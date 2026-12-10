@@ -53,6 +53,7 @@ LM.store = (() => {
     backups: [],
     backupsLoading: false,
     backupsQuery: '',
+    backupsScopeAll: true,   // true = every backup (tavern default) | false = current character only
     pickerOpen: false,     // Cross-character switcher layer
     pickerQuery: '',
     pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites

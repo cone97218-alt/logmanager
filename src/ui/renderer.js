@@ -656,8 +656,8 @@ LM.renderer = (() => {
       ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().includes(k)))
       : all;
     // Never hide every backup just because the naming guess missed
-    const scoped = (matched.length || !all.length) ? matched : all;
-    const unscoped = !matched.length && all.length > 0;
+    const onlyMine = s.backupsScopeAll === false;
+    const scoped = onlyMine ? matched : all;
     const q = s.backupsQuery.trim().toLowerCase();
     const list = q
       ? scoped.filter((b) => b.fileName.toLowerCase().includes(q))
@@ -708,6 +708,7 @@ LM.renderer = (() => {
             </div>
           </div>
           <div class="lm-studio-body">
+            <div class="lm-backup-scope"></div>
             <input type="text" class="lm-field lm-backup-search" placeholder="搜索备份…" value="${escapeHtml(s.backupsQuery)}">
             <div class="lm-backup-list"></div>
           </div>
@@ -717,7 +718,9 @@ LM.renderer = (() => {
     }
 
     const titleEl = aside.querySelector('.lm-backups-title');
-    if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${list.length}${unscoped ? ' · 全部' : ''})`;
+    if (titleEl) titleEl.textContent = `聊天备份 (${list.length})`;
+    const scopeEl = aside.querySelector('.lm-backup-scope');
+    if (scopeEl) scopeEl.innerHTML = `<button type="button" class="lm-backup-scope-btn${onlyMine ? '' : ' is-active'}" data-action="backup-scope" data-all="1">全部 ${all.length}</button><button type="button" class="lm-backup-scope-btn${onlyMine ? ' is-active' : ''}" data-action="backup-scope" data-all="0">${escapeHtml(scopeName)} ${matched.length}</button>`;
 
     const listEl = aside.querySelector('.lm-backup-list');
     if (listEl) listEl.innerHTML = listHtml;
@@ -742,6 +745,7 @@ LM.renderer = (() => {
     }
 
     slot.classList.add('is-visible');
+    slot.classList.toggle('is-backup-peek', Boolean(s.peekIsBackup));
 
     // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
     let aside = slot.querySelector('[data-lm-part="peek"]');
@@ -1885,6 +1889,9 @@ LM.renderer = (() => {
           }
           case 'backups-refresh':
             void loadBackups();
+            break;
+          case 'backup-scope':
+            store.update({ backupsScopeAll: btn.dataset.all === '1' }, 'backups');
             break;
           case 'backup-peek':
             void openPeek(backupName, { isBackup: true });

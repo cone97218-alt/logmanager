@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.12.4+e52f3603cc
- * Built: 2026-12-10T00:22:45.430Z
+ * ST LogManager v1.12.5+3eab7c82b0
+ * Built: 2026-12-10T00:30:24.000Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.12.4",
-    BUILD_HASH: "e52f3603cc",
-    BUILD_TIME: "2026-12-10T00:22:45.430Z",
+    VERSION: "1.12.5",
+    BUILD_HASH: "3eab7c82b0",
+    BUILD_TIME: "2026-12-10T00:30:24.000Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -1351,7 +1351,7 @@
     const PINS_STORAGE_KEY = 'pinned-chats-v1';
     const PREFS_STORAGE_KEY = 'prefs-v1';
     const MAX_CACHED_KEYS = 20;
-
+  
     // In-memory + localStorage SWR cache: Map<entityKey, { updatedAt, items }>
     const memCache = new Map();
     const savedCache = storage.get(CACHE_STORAGE_KEY, {});
@@ -1360,10 +1360,10 @@
         if (v && Array.isArray(v.items)) memCache.set(k, v);
       }
     }
-
+  
     // Pinned chats map: { [entityKey]: string[] }
     let pinsMap = storage.get(PINS_STORAGE_KEY, {}) || {};
-
+  
     // User UI preferences
     const savedPrefs = storage.get(PREFS_STORAGE_KEY, {}) || {};
     const state = {
@@ -1376,7 +1376,7 @@
       revalidating: false,
       deepSearching: false,
       error: null,
-
+  
       // Controls
       query: '',
       deepSearch: false,
@@ -1384,7 +1384,7 @@
       sort: savedPrefs.sort || 'recent',     // 'recent' | 'messages' | 'size' | 'name'
       layout: savedPrefs.layout || 'list',   // 'list' | 'grid' | 'split'
       timelineBucket: null,  // Selected timeline bucket key or null
-
+  
       // Interactive modes
       batchMode: false,
       selectedFiles: new Set(),
@@ -1399,6 +1399,7 @@
       backups: [],
       backupsLoading: false,
       backupsQuery: '',
+      backupsScopeAll: true,   // true = every backup (tavern default) | false = current character only
       pickerOpen: false,     // Cross-character switcher layer
       pickerQuery: '',
       pickerFavOnly: false,  // Filter the switcher down to SillyTavern favourites
@@ -1420,20 +1421,20 @@
         : (LM.env.host.innerWidth > 720),
       focusedIndex: -1,      // Keyboard navigation index
     };
-
+  
     const listeners = new Set();
-
+  
     function subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     }
-
+  
     function emit(reason = 'update') {
       for (const fn of listeners) {
         try { fn(state, reason); } catch (err) { console.error('[LogManager:store]', err); }
       }
     }
-
+  
     function persistPrefs() {
       storage.set(PREFS_STORAGE_KEY, {
         sort: state.sort,
@@ -1448,7 +1449,7 @@
         toolbarExpanded: state.toolbarExpanded,
       });
     }
-
+  
     function persistCache() {
       const entries = [...memCache.entries()]
         .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
@@ -1466,23 +1467,23 @@
       }
       storage.set(CACHE_STORAGE_KEY, obj);
     }
-
+  
     function getCached(entityKey) {
       return memCache.get(entityKey) || null;
     }
-
+  
     function setCached(entityKey, items) {
       if (!entityKey) return;
       memCache.set(entityKey, { updatedAt: Date.now(), items });
       persistCache();
     }
-
+  
     function isPinned(fileName, entityKey = state.ctx?.key) {
       if (!entityKey || !fileName) return false;
       const list = pinsMap[entityKey];
       return Array.isArray(list) && list.includes(fileName);
     }
-
+  
     function togglePin(fileName) {
       const entityKey = state.ctx?.key;
       if (!entityKey || !fileName) return false;
@@ -1501,7 +1502,7 @@
       emit('pin');
       return pinned;
     }
-
+  
     function renamePin(oldName, newName) {
       const entityKey = state.ctx?.key;
       if (!entityKey) return;
@@ -1513,7 +1514,7 @@
         storage.set(PINS_STORAGE_KEY, pinsMap);
       }
     }
-
+  
     function removePin(fileName) {
       const entityKey = state.ctx?.key;
       if (!entityKey) return;
@@ -1525,7 +1526,7 @@
         storage.set(PINS_STORAGE_KEY, pinsMap);
       }
     }
-
+  
     function getStats() {
       const items = state.items;
       let totalMessages = 0;
@@ -1546,14 +1547,14 @@
         longCount,
       };
     }
-
+  
     /**
      * Groups chat files into up to 12 chronological timeline buckets for the Hero Pulse chart.
      */
     function getTimelineBuckets() {
       const items = state.items;
       if (!items.length) return [];
-
+  
       // Group by day key (YYYY-MM-DD)
       const dayMap = new Map();
       for (const item of items) {
@@ -1566,7 +1567,7 @@
         b.messages += item.messageCount || 0;
         if (item.timestamp > b.ts) b.ts = item.timestamp;
       }
-
+  
       // If <= 12 distinct days, show days; otherwise bucket by month (YYYY-MM)
       let buckets;
       if (dayMap.size <= 12) {
@@ -1601,23 +1602,23 @@
             label: b.key.slice(2).replace('-', '.'),
           }));
       }
-
+  
       const maxCount = Math.max(1, ...buckets.map((b) => b.count));
       return buckets.map((b) => ({
         ...b,
         ratio: b.count / maxCount,
       }));
     }
-
+  
     function getVisibleItems() {
       const source = (state.deepSearch && state.query.trim() && Array.isArray(state.deepResults))
         ? state.deepResults
         : state.items;
-
+  
       const q = state.query.trim().toLowerCase();
       const fragments = q ? q.split(/\s+/).filter(Boolean) : [];
       const useLocalFilter = fragments.length > 0 && !(state.deepSearch && Array.isArray(state.deepResults));
-
+  
       let list = source.filter((item) => {
         if (state.filter === 'pinned' && !isPinned(item.fileName)) return false;
         if (state.filter === 'long' && (item.messageCount || 0) < 50) return false;
@@ -1631,13 +1632,13 @@
         }
         return true;
       });
-
+  
       // Sort: pinned chats always float to top, then chosen sort order
       list = [...list].sort((a, b) => {
         const pa = isPinned(a.fileName) ? 1 : 0;
         const pb = isPinned(b.fileName) ? 1 : 0;
         if (pa !== pb) return pb - pa;
-
+  
         switch (state.sort) {
           case 'messages':
             return (b.messageCount - a.messageCount) || (b.timestamp - a.timestamp);
@@ -1650,10 +1651,10 @@
             return b.timestamp - a.timestamp;
         }
       });
-
+  
       return list;
     }
-
+  
     function update(patch, reason = 'update') {
       Object.assign(state, patch);
       if (
@@ -1672,7 +1673,7 @@
       }
       emit(reason);
     }
-
+  
     return {
       state,
       subscribe,
@@ -2708,7 +2709,7 @@
   }
   
   #st-lm-root [data-lm-part="peek-slot"].is-visible {
-    z-index: 28;
+    z-index: 25;
     display: flex;
     flex: 0 0 46%;
     width: 46%;
@@ -3069,6 +3070,35 @@
   }
   
   #st-lm-root .lm-patch-item,
+  #st-lm-root .lm-backup-scope {
+    display: flex;
+    gap: 4px;
+    margin: 2px 0 6px;
+    flex-shrink: 0;
+  }
+  
+  #st-lm-root .lm-backup-scope-btn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--lm-line);
+    background: transparent;
+    color: var(--lm-muted);
+    font-family: var(--lm-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 52%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  #st-lm-root .lm-backup-scope-btn.is-active {
+    background: var(--lm-ink);
+    border-color: var(--lm-ink);
+    color: var(--lm-solid-ink);
+  }
+  
   #st-lm-root .lm-backup-icons {
     display: inline-flex;
     gap: 2px;
@@ -4117,7 +4147,7 @@
       position: absolute;
       inset: 0;
       flex: none;
-      z-index: 28;
+      z-index: 25;
       width: 100%;
       min-width: 0;
       max-width: 100%;
@@ -4142,9 +4172,12 @@
     }
   }
   
-  /* The preview must always win over the drawers (backups / studio), on any viewport */
+  /* Normal previews stay under the drawers; a backup preview must float above them */
   #st-lm-root [data-lm-part="peek-slot"].is-visible {
-    z-index: 30 !important;
+    z-index: 25;
+  }
+  #st-lm-root [data-lm-part="peek-slot"].is-visible.is-backup-peek {
+    z-index: 31 !important;
   }
   `;
     return { CSS };
@@ -9915,8 +9948,8 @@
         ? all.filter((b) => keys.some((k) => b.fileName.toLowerCase().includes(k)))
         : all;
       // Never hide every backup just because the naming guess missed
-      const scoped = (matched.length || !all.length) ? matched : all;
-      const unscoped = !matched.length && all.length > 0;
+      const onlyMine = s.backupsScopeAll === false;
+      const scoped = onlyMine ? matched : all;
       const q = s.backupsQuery.trim().toLowerCase();
       const list = q
         ? scoped.filter((b) => b.fileName.toLowerCase().includes(q))
@@ -9967,6 +10000,7 @@
               </div>
             </div>
             <div class="lm-studio-body">
+              <div class="lm-backup-scope"></div>
               <input type="text" class="lm-field lm-backup-search" placeholder="搜索备份…" value="${escapeHtml(s.backupsQuery)}">
               <div class="lm-backup-list"></div>
             </div>
@@ -9976,7 +10010,9 @@
       }
   
       const titleEl = aside.querySelector('.lm-backups-title');
-      if (titleEl) titleEl.textContent = `聊天备份 · ${scopeName} (${list.length}${unscoped ? ' · 全部' : ''})`;
+      if (titleEl) titleEl.textContent = `聊天备份 (${list.length})`;
+      const scopeEl = aside.querySelector('.lm-backup-scope');
+      if (scopeEl) scopeEl.innerHTML = `<button type="button" class="lm-backup-scope-btn${onlyMine ? '' : ' is-active'}" data-action="backup-scope" data-all="1">全部 ${all.length}</button><button type="button" class="lm-backup-scope-btn${onlyMine ? ' is-active' : ''}" data-action="backup-scope" data-all="0">${escapeHtml(scopeName)} ${matched.length}</button>`;
   
       const listEl = aside.querySelector('.lm-backup-list');
       if (listEl) listEl.innerHTML = listHtml;
@@ -10001,6 +10037,7 @@
       }
   
       slot.classList.add('is-visible');
+      slot.classList.toggle('is-backup-peek', Boolean(s.peekIsBackup));
   
       // Mount outer <aside> ONCE so switching chats or finishing load NEVER replays slide-in animation (zero flicker!)
       let aside = slot.querySelector('[data-lm-part="peek"]');
@@ -11144,6 +11181,9 @@
             }
             case 'backups-refresh':
               void loadBackups();
+              break;
+            case 'backup-scope':
+              store.update({ backupsScopeAll: btn.dataset.all === '1' }, 'backups');
               break;
             case 'backup-peek':
               void openPeek(backupName, { isBackup: true });

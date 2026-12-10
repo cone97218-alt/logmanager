@@ -855,7 +855,7 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root [data-lm-part="peek-slot"].is-visible {
-  z-index: 28;
+  z-index: 25;
   display: flex;
   flex: 0 0 46%;
   width: 46%;
@@ -1216,6 +1216,35 @@ LM.baseStyles = (() => {
 }
 
 #st-lm-root .lm-patch-item,
+#st-lm-root .lm-backup-scope {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 6px;
+  flex-shrink: 0;
+}
+
+#st-lm-root .lm-backup-scope-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-line);
+  background: transparent;
+  color: var(--lm-muted);
+  font-family: var(--lm-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 52%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#st-lm-root .lm-backup-scope-btn.is-active {
+  background: var(--lm-ink);
+  border-color: var(--lm-ink);
+  color: var(--lm-solid-ink);
+}
+
 #st-lm-root .lm-backup-icons {
   display: inline-flex;
   gap: 2px;
@@ -2264,7 +2293,7 @@ LM.baseStyles = (() => {
     position: absolute;
     inset: 0;
     flex: none;
-    z-index: 28;
+    z-index: 25;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -2289,9 +2318,12 @@ LM.baseStyles = (() => {
   }
 }
 
-/* The preview must always win over the drawers (backups / studio), on any viewport */
+/* Normal previews stay under the drawers; a backup preview must float above them */
 #st-lm-root [data-lm-part="peek-slot"].is-visible {
-  z-index: 30 !important;
+  z-index: 25;
+}
+#st-lm-root [data-lm-part="peek-slot"].is-visible.is-backup-peek {
+  z-index: 31 !important;
 }
 `;
   return { CSS };
