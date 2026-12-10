@@ -104,6 +104,20 @@ test('the loader validates the payload hash before running it', () => {
   ok(!/setItem\(CACHE_HASH_KEY, remoteHash\)/.test(code), 'never cache the manifest hash next to unverified bytes');
 });
 
+test('every studio preference switch is repainted on update', () => {
+  // The drawer is mounted once and then patched in place, so a switch that is missing from
+  // this map keeps showing its initial state until the panel is reopened.
+  const code = fs.readFileSync(path.join(SRC_DIR, 'ui', 'studio.js'), 'utf8');
+  const actions = new Set(
+    [...code.matchAll(/role="switch"[^>]*data-action="(toggle-[a-z-]+)"/g)].map((m) => m[1])
+  );
+  const block = code.match(/const switchState = \{([\s\S]*?)\};/);
+  ok(block, 'switchState map should exist');
+  const mapped = new Set([...block[1].matchAll(/'([a-z-]+)':/g)].map((m) => m[1]));
+  const missing = [...actions].filter((a) => !mapped.has(a));
+  ok(!missing.length, `switches missing from switchState: ${missing.join(', ')}`);
+});
+
 // ── tag filtering ────────────────────────────────────────────────────────────
 {
   const LM = loadSandbox(['core/env.js']);

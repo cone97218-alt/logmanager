@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.1+0ae8fc2caa
- * Built: 2026-12-10T06:26:49.534Z
+ * ST LogManager v1.26.2+fa989a6a79
+ * Built: 2026-12-10T06:31:30.422Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.1",
-    BUILD_HASH: "0ae8fc2caa",
-    BUILD_TIME: "2026-12-10T06:26:49.534Z",
+    VERSION: "1.26.2",
+    BUILD_HASH: "fa989a6a79",
+    BUILD_TIME: "2026-12-10T06:31:30.422Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -11298,7 +11298,8 @@
         if (catsWrap) catsWrap.innerHTML = catsHtml;
         if (themeList) themeList.innerHTML = themesHtml;
         if (patchList) patchList.innerHTML = patchesHtml;
-        // Every preference switch, so a new one can never be left showing a stale value
+        // Every preference switch, so a new one can never be left showing a stale value.
+        // tests/run.mjs fails if a `data-action="toggle-…"` in this file is missing here.
         const switchState = {
           'toggle-scrollbars': s.hideScrollbars,
           'toggle-confirm-switch': s.confirmBeforeSwitch,
@@ -11307,6 +11308,8 @@
           'toggle-remember-browsed': s.rememberBrowsed,
           'toggle-merge-notices': s.mergeTavernNotices,
           'toggle-switch-timing': s.showSwitchTiming,
+          'toggle-takeover-rename': s.takeoverRename !== false,
+          'toggle-takeover-delete': s.takeoverDelete,
         };
         for (const [action, on] of Object.entries(switchState)) {
           const el = existingAside.querySelector(`[data-action="${action}"]`);

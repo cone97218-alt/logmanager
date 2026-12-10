@@ -63,7 +63,8 @@ LM.studioPanel = ({ getRoot, deps }) => {
       if (catsWrap) catsWrap.innerHTML = catsHtml;
       if (themeList) themeList.innerHTML = themesHtml;
       if (patchList) patchList.innerHTML = patchesHtml;
-      // Every preference switch, so a new one can never be left showing a stale value
+      // Every preference switch, so a new one can never be left showing a stale value.
+      // tests/run.mjs fails if a `data-action="toggle-…"` in this file is missing here.
       const switchState = {
         'toggle-scrollbars': s.hideScrollbars,
         'toggle-confirm-switch': s.confirmBeforeSwitch,
@@ -72,6 +73,8 @@ LM.studioPanel = ({ getRoot, deps }) => {
         'toggle-remember-browsed': s.rememberBrowsed,
         'toggle-merge-notices': s.mergeTavernNotices,
         'toggle-switch-timing': s.showSwitchTiming,
+        'toggle-takeover-rename': s.takeoverRename !== false,
+        'toggle-takeover-delete': s.takeoverDelete,
       };
       for (const [action, on] of Object.entries(switchState)) {
         const el = existingAside.querySelector(`[data-action="${action}"]`);
