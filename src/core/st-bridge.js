@@ -602,7 +602,7 @@ LM.bridge = (() => {
     return false;
   }
 
-  async function fetchBackups(signal, scopeName = '') {
+  async function fetchBackups(signal, scope = null) {
     const headers = await getRequestHeaders();
     const res = await host.fetch('/api/backups/chat/get', {
       method: 'POST',
@@ -612,10 +612,12 @@ LM.bridge = (() => {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const list = await res.json();
     if (!Array.isArray(list)) return [];
-    const scope = String(scopeName || '').trim();
+    // SillyTavern writes "chat_<sanitized avatar>_<timestamp>.jsonl" (non-ASCII names also get a hash suffix)
+    const base = String(scope?.avatarId || '').replace(/\.png$/i, '');
+    const key = base.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+    const scoped = Boolean(key) && !scope?.isGroup;
     return list
-      // SillyTavern names backups "<character> - <timestamp>.jsonl"; show only this character's
-      .filter((b) => !scope || String(b?.file_name || '').startsWith(scope + ' - '))
+      .filter((b) => !scoped || String(b?.file_name || '').toLowerCase().startsWith('chat_' + key + '_'))
       .map((b) => ({
         fileName: String(b?.file_name || '').trim(),
         fileSizeStr: String(b?.file_size || '').trim(),

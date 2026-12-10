@@ -1438,7 +1438,7 @@ LM.renderer = (() => {
     backupsAbort = new host.AbortController();
     store.update({ backupsLoading: true }, 'backups');
     try {
-      const list = await bridge.fetchBackups(backupsAbort.signal, store.state.ctx?.name);
+      const list = await bridge.fetchBackups(backupsAbort.signal, { name: store.state.ctx?.name, avatarId: store.state.ctx?.avatarId, isGroup: store.state.ctx?.isGroup });
       if (backupsAbort.signal.aborted) return;
       store.update({ backups: list, backupsLoading: false }, 'backups');
     } catch (err) {
