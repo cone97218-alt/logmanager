@@ -41,6 +41,7 @@ export const MODULE_ORDER = [
   'themes/jjwxc.js',
   'ui/dialogs.js',
   'ui/picker.js',
+  'ui/peek.js',
   'ui/studio.js',
   'ui/renderer.js',
   'ui/entry-hook.js',

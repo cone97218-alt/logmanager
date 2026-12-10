@@ -32,6 +32,34 @@
 - **JS 主题补丁**：通过 `api.registerTheme({ id, name, description, icon, css, capabilities, slots })` 可直接注册全新风格甚至覆写 `renderHero` / `renderCard` 结构，参见 [`patches/example-noir-glass.js`](./patches/example-noir-glass.js)。
 - **能力位**：主题若自带专属看板，声明 `capabilities: { statsBoard: true }` 即可让核心渲染器把列表区交给它，无需修改核心代码。
 
+## 源码结构
+
+```
+src/
+  index.js            入口：清理旧实例、注册主题、暴露 window.STLogManager
+  core/
+    env.js            宿主检测、存储、格式化、toast、隐藏标签过滤器
+    chat-text.js      纯文本工具（命中裁剪、上下文窗口）—— 有单测
+    st-bridge.js      酒馆 API 封装、peek worker、会话上下文
+    store.js          状态、SWR 缓存、置顶、派生选择器（记忆化）
+    search-index.js   本地全文索引（增量、失败标记、可信度）—— 有单测
+    covers.js         每档封面（IndexedDB）
+    hot-reload.js     GitHub 版本比对与热重载
+  ui/
+    renderer.js       列表主视图、事件分发、打开/关闭流程
+    studio.js         主题与补丁工坊抽屉
+    picker.js         跨角色切换器
+    peek.js           剧情速览 + 备份预览
+    dialogs.js        自绘确认/输入弹窗
+    theme-engine.js   主题注册、补丁注入
+    base-styles.js    CSS 聚合器（真实样式在 styles/ 下分片）
+    styles/*.js       按界面区域拆分的 CSS
+  themes/             9 套皮肤（各自的 CSS + 可选 card/hero/picker 渲染）
+tests/                零依赖单测与打包一致性检查（npm test）
+```
+
+模块顺序由 `scripts/build.mjs` 的 `MODULE_ORDER` 决定，测试会强制「src 下每个文件都必须在其中」，漏加会直接失败。
+
 ## 本地构建与测试
 
 零外部依赖，仅需 Node.js 18+：
