@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.22.0+e1f70a5ccf
- * Built: 2026-12-10T04:57:44.432Z
+ * ST LogManager v1.23.0+0f3e0cf982
+ * Built: 2026-12-10T05:09:22.278Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.22.0",
-    BUILD_HASH: "e1f70a5ccf",
-    BUILD_TIME: "2026-12-10T04:57:44.432Z",
+    VERSION: "1.23.0",
+    BUILD_HASH: "0f3e0cf982",
+    BUILD_TIME: "2026-12-10T05:09:22.278Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2694,10 +2694,10 @@
     };
   })();
 
-  // === MODULE: ui/base-styles.js ===
-  // SmartTheme-adaptive base design tokens & mobile-first structural styles (isolated under #st-lm-root)
-  LM.baseStyles = (() => {
-    const CSS = `
+  // === MODULE: ui/styles/core.js ===
+  // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
+  LM.styles = LM.styles || [];
+  LM.styles.push(`
   #st-lm-root {
     --lm-ink: var(--SmartThemeBodyColor, #18181b);
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
@@ -3250,6 +3250,12 @@
     gap: 10px;
   }
   
+  `);
+
+  // === MODULE: ui/styles/cards.js ===
+  // Base styles part · Chat cards, action sheet, live peek, batch dock
+  LM.styles = LM.styles || [];
+  LM.styles.push(`
   /* Chat Card Base */
   #st-lm-root [data-lm-part="card"] {
     position: relative;
@@ -3720,6 +3726,12 @@
     background: color-mix(in srgb, var(--lm-solid-ink) 24%, transparent);
   }
   
+  `);
+
+  // === MODULE: ui/styles/drawers.js ===
+  // Base styles part · Studio & backups drawers, preferences, states
+  LM.styles = LM.styles || [];
+  LM.styles.push(`
   /* High-Legibility Slide-Over Drawers (Theme Studio & Chat Backups) */
   #st-lm-root [data-lm-part="studio"],
   #st-lm-root [data-lm-part="backups"] {
@@ -4256,6 +4268,12 @@
     color: #fff;
   }
   
+  `);
+
+  // === MODULE: ui/styles/browse.js ===
+  // Base styles part · Session banner, jump layer, cross-entity picker
+  LM.styles = LM.styles || [];
+  LM.styles.push(`
   /* ── "Browsing someone else" session banner (hidden unless previewing) ── */
   #st-lm-root [data-lm-part="session-banner"] {
     display: none;
@@ -4833,6 +4851,12 @@
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   
+  `);
+
+  // === MODULE: ui/styles/overlays.js ===
+  // Base styles part · Confirm modal, mobile pass, toasts, search surfaces
+  LM.styles = LM.styles || [];
+  LM.styles.push(`
   /* Themed In-App Confirmation Modal (replaces native window.confirm) */
   #st-lm-root [data-lm-part="confirm-slot"] {
     position: absolute;
@@ -5440,9 +5464,15 @@
       transition-duration: 0.01ms !important;
     }
   }
-  `;
-    return { CSS };
-  })();
+  `);
+
+  // === MODULE: ui/base-styles.js ===
+  // SmartTheme-adaptive base design tokens & mobile-first structural styles
+  // The CSS itself lives in ui/styles/*.js, pushed in bundle order, so each surface can be
+  // edited without scrolling past every other surface's rules.
+  LM.baseStyles = (() => ({
+    CSS: (LM.styles || []).join('\n'),
+  }))();
 
   // === MODULE: ui/theme-engine.js ===
   // Three-Layer Pluggable Theme & Runtime Patch Engine
@@ -10555,6 +10585,226 @@
     },
   };
 
+  // === MODULE: ui/studio.js ===
+  // Theme & patch studio drawer: rendered into its own slot, with no view of the list.
+  // Extracted from renderer.js verbatim; only the module-scope bindings were rebound.
+  LM.studioPanel = ({ getRoot, deps }) => {
+    let category = 'all';
+
+    function render() {
+      const slot = getRoot().querySelector('[data-lm-part="studio-slot"]');
+      if (!slot) return;
+      const s = deps.store.state;
+      if (!s.studioOpen) {
+        slot.innerHTML = '';
+        return;
+      }
+  
+      const activeTheme = deps.themeEngine.getActiveTheme();
+      const allThemes = deps.themeEngine.listThemes();
+      const filteredThemes = category === 'all'
+        ? allThemes
+        : allThemes.filter((t) => t.category === category);
+      const patches = deps.themeEngine.listPatches();
+  
+      const catsHtml = `
+        <div class="lm-theme-cats">
+          <button type="button" class="lm-theme-cat ${category === 'all' ? 'is-active' : ''}" data-action="studio-cat" data-cat="all">全部 (${allThemes.length})</button>
+          <button type="button" class="lm-theme-cat ${category === 'editorial' ? 'is-active' : ''}" data-action="studio-cat" data-cat="editorial">高定</button>
+          <button type="button" class="lm-theme-cat ${category === 'app' ? 'is-active' : ''}" data-action="studio-cat" data-cat="app">仿 APP</button>
+        </div>
+      `;
+  
+      const themesHtml = filteredThemes.map((t) => {
+        const [c1, c2] = t.swatch || ['#18181b', '#71717a'];
+        const isAct = activeTheme?.id === t.id;
+        return `
+          <button type="button" class="lm-theme-row ${isAct ? 'is-active' : ''}" data-action="select-theme" data-theme="${deps.escapeHtml(t.id)}">
+            <span class="lm-theme-swatch" style="background:linear-gradient(135deg, ${deps.escapeHtml(c1)}, ${deps.escapeHtml(c2)})"><i class="fa-fw ${deps.escapeHtml(t.icon)}" aria-hidden="true"></i></span>
+            <span class="lm-theme-row-info">
+              <span class="lm-theme-row-name">${deps.escapeHtml(t.name)}</span>
+              <span class="lm-theme-row-desc">${deps.escapeHtml(t.description)}</span>
+            </span>
+            <span class="lm-theme-row-check">${isAct ? deps.icons.render('check') : ''}</span>
+          </button>
+        `;
+      }).join('');
+  
+      const patchesHtml = patches.length
+        ? patches.map((p) => `
+          <div class="lm-patch-item">
+            <div class="lm-patch-meta">
+              <span class="lm-patch-name">${deps.escapeHtml(p.name)}</span>
+              <span class="lm-patch-sub">${deps.escapeHtml(p.type.toUpperCase())} · ${p.source === 'url' ? deps.escapeHtml(p.url) : 'Inline'}</span>
+            </div>
+            <button type="button" class="lm-icon-btn ${p.enabled ? 'is-active' : ''}" data-action="patch-toggle" data-patch-id="${deps.escapeHtml(p.id)}" title="${p.enabled ? '已启用（点击停用）' : '已停用（点击启用）'}">${deps.icons.render('check')}</button>
+            <button type="button" class="lm-icon-btn is-danger" data-action="patch-remove" data-patch-id="${deps.escapeHtml(p.id)}" title="移除补丁">${deps.icons.render('delete')}</button>
+          </div>
+        `).join('')
+        : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
+  
+      const existingAside = slot.querySelector('[data-lm-part="studio"]');
+      if (existingAside) {
+        const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
+        const themeList = existingAside.querySelector('.lm-theme-list');
+        const patchList = existingAside.querySelector('.lm-patch-list');
+        if (catsWrap) catsWrap.innerHTML = catsHtml;
+        if (themeList) themeList.innerHTML = themesHtml;
+        if (patchList) patchList.innerHTML = patchesHtml;
+        // Every preference switch, so a new one can never be left showing a stale value
+        const switchState = {
+          'toggle-scrollbars': s.hideScrollbars,
+          'toggle-confirm-switch': s.confirmBeforeSwitch,
+          'toggle-confirm-new-chat': s.confirmBeforeNewChat,
+          'toggle-confirm-char-switch': s.confirmBeforeCharacterSwitch,
+          'toggle-remember-browsed': s.rememberBrowsed,
+          'toggle-merge-notices': s.mergeTavernNotices,
+          'toggle-switch-timing': s.showSwitchTiming,
+        };
+        for (const [action, on] of Object.entries(switchState)) {
+          const el = existingAside.querySelector(`[data-action="${action}"]`);
+          if (!el) continue;
+          el.classList.toggle('is-on', Boolean(on));
+          el.setAttribute('aria-checked', String(Boolean(on)));
+        }
+        return;
+      }
+  
+      slot.innerHTML = `
+        <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
+        <aside data-lm-part="studio">
+          <div class="lm-studio-head">
+            <span class="lm-studio-title">
+              <span class="lm-icon-medallion">${deps.icons.render('themes')}</span>
+              <span>外观主题与补丁工坊</span>
+            </span>
+            <button type="button" class="lm-icon-btn" data-action="toggle-studio" title="关闭">${deps.icons.render('close')}</button>
+          </div>
+          <div class="lm-studio-body">
+            <div>
+              <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
+              <div class="lm-theme-cats-wrap">${catsHtml}</div>
+              <div class="lm-theme-list">${themesHtml}</div>
+            </div>
+  
+            <div>
+              <div class="lm-studio-section-title">Display · 显示与交互偏好</div>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">隐藏全局滚动条</span>
+                    <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">跳转聊天前二次确认</span>
+                    <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">新建聊天前二次确认</span>
+                    <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">切换角色前二次确认</span>
+                    <span class="lm-pref-desc">跨角色跳转会切换当前角色并加载对方存档，操作前先弹窗确认</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeCharacterSwitch)}" class="lm-switch ${s.confirmBeforeCharacterSwitch ? 'is-on' : ''}" data-action="toggle-confirm-char-switch" title="切换角色二次确认"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">记住上次浏览的角色</span>
+                    <span class="lm-pref-desc">关闭面板时若正在预览其他角色，下次打开回到该角色；关闭此选项则始终回到当前聊天角色</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.rememberBrowsed)}" class="lm-switch ${s.rememberBrowsed ? 'is-on' : ''}" data-action="toggle-remember-browsed" title="记住上次浏览的角色"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">合并酒馆的用户设定提示</span>
+                    <span class="lm-pref-desc">酒馆切换聊天时会弹出“已自动选择用户设定”的提示；开启后由本面板统一显示，不再重复弹窗</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.mergeTavernNotices)}" class="lm-switch ${s.mergeTavernNotices ? 'is-on' : ''}" data-action="toggle-merge-notices" title="合并酒馆的用户设定提示"></button>
+                </div>
+                <div class="lm-pref-row">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">显示切换耗时日志</span>
+                    <span class="lm-pref-desc">排查卡顿时开启：每次切换后额外提示一条耗时（角色 / 加载各多少毫秒），平时保持关闭</span>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
+                </div>
+                <div class="lm-pref-row lm-pref-row-stack">
+                  <div class="lm-pref-info">
+                    <span class="lm-pref-title">隐藏指定标签内的内容</span>
+                    <span class="lm-pref-desc">填入标签名（逗号分隔），标签里的内容不会出现在列表预览、剧情速览、搜索上下文里，也不参与全文搜索。支持 <code>think</code>、<code>&lt;details&gt;</code>、<code>.thought</code> 三种写法</span>
+                  </div>
+                  <div class="lm-hide-row">
+                    <input type="text" class="lm-field lm-hide-tags" value="${deps.escapeHtml(s.hiddenTags)}" placeholder="例如：think, details, .thought" autocomplete="off" spellcheck="false">
+                    ${s.hiddenTags ? `<button type="button" class="lm-icon-btn" data-action="clear-hide-tags" title="清空过滤规则" aria-label="清空过滤规则">${deps.icons.render('clear')}</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+  
+            <div>
+              <div class="lm-studio-section-title">Patches · 已加载补丁</div>
+              <div class="lm-patch-list">${patchesHtml}</div>
+            </div>
+  
+            <div>
+              <div class="lm-studio-section-title">Add Patch · 添加远程或本地补丁</div>
+              <form class="lm-patch-form" data-form="add-patch">
+                <input type="text" class="lm-field" name="name" placeholder="补丁名称（可选）">
+                <div style="display:flex;gap:6px">
+                  <select class="lm-field" name="type" style="flex:1">
+                    <option value="css">CSS 样式补丁</option>
+                    <option value="js">JS 主题/脚本补丁</option>
+                  </select>
+                  <select class="lm-field" name="source" style="flex:1">
+                    <option value="url">远程 URL</option>
+                    <option value="inline">内联代码</option>
+                  </select>
+                </div>
+                <input type="url" class="lm-field" name="url" placeholder="https://raw.githubusercontent.com/.../patch.css">
+                <textarea class="lm-textarea" name="content" placeholder="内联 CSS / JS 代码（选择内联模式时填写）" style="display:none"></textarea>
+                <div style="display:flex;justify-content:flex-end">
+                  <button type="submit" class="lm-icon-btn is-active" title="添加并立即应用" aria-label="添加并立即应用">${deps.icons.render('plus')}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="lm-studio-footer">
+            <span>v${deps.escapeHtml(deps.version)} · #${deps.escapeHtml(deps.buildHash)}</span>
+            <button type="button" class="lm-icon-btn" data-action="hot-reload" title="从 GitHub 实时热重载最新版本">${deps.icons.render('hotReload')}</button>
+          </div>
+        </aside>
+      `;
+  
+      const form = slot.querySelector('[data-form="add-patch"]');
+      const srcSelect = form?.querySelector('[name="source"]');
+      const urlInput = form?.querySelector('[name="url"]');
+      const codeInput = form?.querySelector('[name="content"]');
+      srcSelect?.addEventListener('change', () => {
+        const isInline = srcSelect.value === 'inline';
+        urlInput.style.display = isInline ? 'none' : '';
+        codeInput.style.display = isInline ? '' : 'none';
+      });
+    }
+
+    function setCategory(next) {
+      category = next;
+      render();
+    }
+
+    return { render, setCategory };
+  };
+
   // === MODULE: ui/renderer.js ===
   // High-performance, mobile-first, icon-first UI Renderer & Interaction Controller
   LM.renderer = (() => {
@@ -10562,6 +10812,12 @@
       host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
     } = LM.env;
     const { icons, store, bridge, themeEngine, hotReload } = LM;
+
+    // The studio drawer lives in its own module; it only needs a way back to the live root
+    const studio = LM.studioPanel({
+      getRoot: () => rootEl,
+      deps: { store, themeEngine, icons, escapeHtml, version: LM.VERSION, buildHash: LM.BUILD_HASH },
+    });
   
     const ROOT_ID = 'st-lm-root';
     const LAST_VIEW_KEY = 'last-view-v1';
@@ -10612,7 +10868,6 @@
     let fileInputEl = null;
     let coverInputEl = null;
     let coverTargetFile = null;
-    let studioCat = 'all';
     let uiAbort = null;
     const FEED_PAGE = 80;
     let feedLimit = FEED_PAGE;
@@ -12292,212 +12547,6 @@
       });
     }
   
-    function renderStudio() {
-      const slot = rootEl.querySelector('[data-lm-part="studio-slot"]');
-      if (!slot) return;
-      const s = store.state;
-      if (!s.studioOpen) {
-        slot.innerHTML = '';
-        return;
-      }
-  
-      const activeTheme = themeEngine.getActiveTheme();
-      const allThemes = themeEngine.listThemes();
-      const filteredThemes = studioCat === 'all'
-        ? allThemes
-        : allThemes.filter((t) => t.category === studioCat);
-      const patches = themeEngine.listPatches();
-  
-      const catsHtml = `
-        <div class="lm-theme-cats">
-          <button type="button" class="lm-theme-cat ${studioCat === 'all' ? 'is-active' : ''}" data-action="studio-cat" data-cat="all">全部 (${allThemes.length})</button>
-          <button type="button" class="lm-theme-cat ${studioCat === 'editorial' ? 'is-active' : ''}" data-action="studio-cat" data-cat="editorial">高定</button>
-          <button type="button" class="lm-theme-cat ${studioCat === 'app' ? 'is-active' : ''}" data-action="studio-cat" data-cat="app">仿 APP</button>
-        </div>
-      `;
-  
-      const themesHtml = filteredThemes.map((t) => {
-        const [c1, c2] = t.swatch || ['#18181b', '#71717a'];
-        const isAct = activeTheme?.id === t.id;
-        return `
-          <button type="button" class="lm-theme-row ${isAct ? 'is-active' : ''}" data-action="select-theme" data-theme="${escapeHtml(t.id)}">
-            <span class="lm-theme-swatch" style="background:linear-gradient(135deg, ${escapeHtml(c1)}, ${escapeHtml(c2)})"><i class="fa-fw ${escapeHtml(t.icon)}" aria-hidden="true"></i></span>
-            <span class="lm-theme-row-info">
-              <span class="lm-theme-row-name">${escapeHtml(t.name)}</span>
-              <span class="lm-theme-row-desc">${escapeHtml(t.description)}</span>
-            </span>
-            <span class="lm-theme-row-check">${isAct ? icons.render('check') : ''}</span>
-          </button>
-        `;
-      }).join('');
-  
-      const patchesHtml = patches.length
-        ? patches.map((p) => `
-          <div class="lm-patch-item">
-            <div class="lm-patch-meta">
-              <span class="lm-patch-name">${escapeHtml(p.name)}</span>
-              <span class="lm-patch-sub">${escapeHtml(p.type.toUpperCase())} · ${p.source === 'url' ? escapeHtml(p.url) : 'Inline'}</span>
-            </div>
-            <button type="button" class="lm-icon-btn ${p.enabled ? 'is-active' : ''}" data-action="patch-toggle" data-patch-id="${escapeHtml(p.id)}" title="${p.enabled ? '已启用（点击停用）' : '已停用（点击启用）'}">${icons.render('check')}</button>
-            <button type="button" class="lm-icon-btn is-danger" data-action="patch-remove" data-patch-id="${escapeHtml(p.id)}" title="移除补丁">${icons.render('delete')}</button>
-          </div>
-        `).join('')
-        : `<div style="font-size:11.5px;color:var(--lm-faint);padding:4px 2px">暂无自定义补丁，可在下方添加远程链接或 CSS 片段。</div>`;
-  
-      const existingAside = slot.querySelector('[data-lm-part="studio"]');
-      if (existingAside) {
-        const catsWrap = existingAside.querySelector('.lm-theme-cats-wrap');
-        const themeList = existingAside.querySelector('.lm-theme-list');
-        const patchList = existingAside.querySelector('.lm-patch-list');
-        if (catsWrap) catsWrap.innerHTML = catsHtml;
-        if (themeList) themeList.innerHTML = themesHtml;
-        if (patchList) patchList.innerHTML = patchesHtml;
-        // Every preference switch, so a new one can never be left showing a stale value
-        const switchState = {
-          'toggle-scrollbars': s.hideScrollbars,
-          'toggle-confirm-switch': s.confirmBeforeSwitch,
-          'toggle-confirm-new-chat': s.confirmBeforeNewChat,
-          'toggle-confirm-char-switch': s.confirmBeforeCharacterSwitch,
-          'toggle-remember-browsed': s.rememberBrowsed,
-          'toggle-merge-notices': s.mergeTavernNotices,
-          'toggle-switch-timing': s.showSwitchTiming,
-        };
-        for (const [action, on] of Object.entries(switchState)) {
-          const el = existingAside.querySelector(`[data-action="${action}"]`);
-          if (!el) continue;
-          el.classList.toggle('is-on', Boolean(on));
-          el.setAttribute('aria-checked', String(Boolean(on)));
-        }
-        return;
-      }
-  
-      slot.innerHTML = `
-        <div class="lm-drawer-scrim" data-action="toggle-studio"></div>
-        <aside data-lm-part="studio">
-          <div class="lm-studio-head">
-            <span class="lm-studio-title">
-              <span class="lm-icon-medallion">${icons.render('themes')}</span>
-              <span>外观主题与补丁工坊</span>
-            </span>
-            <button type="button" class="lm-icon-btn" data-action="toggle-studio" title="关闭">${icons.render('close')}</button>
-          </div>
-          <div class="lm-studio-body">
-            <div>
-              <div class="lm-studio-section-title">Themes · 外观主题 (${allThemes.length})</div>
-              <div class="lm-theme-cats-wrap">${catsHtml}</div>
-              <div class="lm-theme-list">${themesHtml}</div>
-            </div>
-  
-            <div>
-              <div class="lm-studio-section-title">Display · 显示与交互偏好</div>
-              <div style="display:flex;flex-direction:column;gap:6px">
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">隐藏全局滚动条</span>
-                    <span class="lm-pref-desc">关闭后将在列表与抽屉中显示原生滚动条</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.hideScrollbars)}" class="lm-switch ${s.hideScrollbars ? 'is-on' : ''}" data-action="toggle-scrollbars" title="切换隐藏滚动条"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">跳转聊天前二次确认</span>
-                    <span class="lm-pref-desc">防止滑动列表时误触切走当前对话</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeSwitch)}" class="lm-switch ${s.confirmBeforeSwitch ? 'is-on' : ''}" data-action="toggle-confirm-switch" title="切换跳转二次确认"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">新建聊天前二次确认</span>
-                    <span class="lm-pref-desc">点击新建对话按钮前先弹窗确认</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeNewChat)}" class="lm-switch ${s.confirmBeforeNewChat ? 'is-on' : ''}" data-action="toggle-confirm-new-chat" title="切换新建聊天二次确认"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">切换角色前二次确认</span>
-                    <span class="lm-pref-desc">跨角色跳转会切换当前角色并加载对方存档，操作前先弹窗确认</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.confirmBeforeCharacterSwitch)}" class="lm-switch ${s.confirmBeforeCharacterSwitch ? 'is-on' : ''}" data-action="toggle-confirm-char-switch" title="切换角色二次确认"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">记住上次浏览的角色</span>
-                    <span class="lm-pref-desc">关闭面板时若正在预览其他角色，下次打开回到该角色；关闭此选项则始终回到当前聊天角色</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.rememberBrowsed)}" class="lm-switch ${s.rememberBrowsed ? 'is-on' : ''}" data-action="toggle-remember-browsed" title="记住上次浏览的角色"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">合并酒馆的用户设定提示</span>
-                    <span class="lm-pref-desc">酒馆切换聊天时会弹出“已自动选择用户设定”的提示；开启后由本面板统一显示，不再重复弹窗</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.mergeTavernNotices)}" class="lm-switch ${s.mergeTavernNotices ? 'is-on' : ''}" data-action="toggle-merge-notices" title="合并酒馆的用户设定提示"></button>
-                </div>
-                <div class="lm-pref-row">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">显示切换耗时日志</span>
-                    <span class="lm-pref-desc">排查卡顿时开启：每次切换后额外提示一条耗时（角色 / 加载各多少毫秒），平时保持关闭</span>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${Boolean(s.showSwitchTiming)}" class="lm-switch ${s.showSwitchTiming ? 'is-on' : ''}" data-action="toggle-switch-timing" title="显示切换耗时日志"></button>
-                </div>
-                <div class="lm-pref-row lm-pref-row-stack">
-                  <div class="lm-pref-info">
-                    <span class="lm-pref-title">隐藏指定标签内的内容</span>
-                    <span class="lm-pref-desc">填入标签名（逗号分隔），标签里的内容不会出现在列表预览、剧情速览、搜索上下文里，也不参与全文搜索。支持 <code>think</code>、<code>&lt;details&gt;</code>、<code>.thought</code> 三种写法</span>
-                  </div>
-                  <div class="lm-hide-row">
-                    <input type="text" class="lm-field lm-hide-tags" value="${escapeHtml(s.hiddenTags)}" placeholder="例如：think, details, .thought" autocomplete="off" spellcheck="false">
-                    ${s.hiddenTags ? `<button type="button" class="lm-icon-btn" data-action="clear-hide-tags" title="清空过滤规则" aria-label="清空过滤规则">${icons.render('clear')}</button>` : ''}
-                  </div>
-                </div>
-              </div>
-            </div>
-  
-            <div>
-              <div class="lm-studio-section-title">Patches · 已加载补丁</div>
-              <div class="lm-patch-list">${patchesHtml}</div>
-            </div>
-  
-            <div>
-              <div class="lm-studio-section-title">Add Patch · 添加远程或本地补丁</div>
-              <form class="lm-patch-form" data-form="add-patch">
-                <input type="text" class="lm-field" name="name" placeholder="补丁名称（可选）">
-                <div style="display:flex;gap:6px">
-                  <select class="lm-field" name="type" style="flex:1">
-                    <option value="css">CSS 样式补丁</option>
-                    <option value="js">JS 主题/脚本补丁</option>
-                  </select>
-                  <select class="lm-field" name="source" style="flex:1">
-                    <option value="url">远程 URL</option>
-                    <option value="inline">内联代码</option>
-                  </select>
-                </div>
-                <input type="url" class="lm-field" name="url" placeholder="https://raw.githubusercontent.com/.../patch.css">
-                <textarea class="lm-textarea" name="content" placeholder="内联 CSS / JS 代码（选择内联模式时填写）" style="display:none"></textarea>
-                <div style="display:flex;justify-content:flex-end">
-                  <button type="submit" class="lm-icon-btn is-active" title="添加并立即应用" aria-label="添加并立即应用">${icons.render('plus')}</button>
-                </div>
-              </form>
-            </div>
-          </div>
-          <div class="lm-studio-footer">
-            <span>v${escapeHtml(LM.VERSION)} · #${escapeHtml(LM.BUILD_HASH)}</span>
-            <button type="button" class="lm-icon-btn" data-action="hot-reload" title="从 GitHub 实时热重载最新版本">${icons.render('hotReload')}</button>
-          </div>
-        </aside>
-      `;
-  
-      const form = slot.querySelector('[data-form="add-patch"]');
-      const srcSelect = form?.querySelector('[name="source"]');
-      const urlInput = form?.querySelector('[name="url"]');
-      const codeInput = form?.querySelector('[name="content"]');
-      srcSelect?.addEventListener('change', () => {
-        const isInline = srcSelect.value === 'inline';
-        urlInput.style.display = isInline ? 'none' : '';
-        codeInput.style.display = isInline ? '' : 'none';
-      });
-    }
-  
     function safeCall(fn, label) {
       try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
     }
@@ -12601,7 +12650,7 @@
       }
       if (reason === 'studio') {
         safeCall(renderHero, 'hero');
-        safeCall(renderStudio, 'studio');
+        safeCall(studio.render, 'studio');
         safeCall(renderBackupsDrawer, 'backups');
         safeCall(renderPeek, 'peek');
         safeCall(renderBackupPeek, 'backup-peek');
@@ -12618,7 +12667,7 @@
       safeCall(renderActionSheet, 'sheet');
       safeCall(renderBackupsDrawer, 'backups');
       safeCall(renderBackupPeek, 'backup-peek');
-      safeCall(renderStudio, 'studio');
+      safeCall(studio.render, 'studio');
       safeCall(renderPicker, 'picker');
       safeCall(renderSessionBanner, 'banner');
       safeCall(renderSwitchOverlay, 'switch');
@@ -13029,7 +13078,7 @@
               break;
             case 'clear-hide-tags':
               applyHiddenTags('');
-              renderStudio();
+              studio.render();
               break;
             case 'toggle-toolbar':
               store.update({ toolbarExpanded: !s.toolbarExpanded }, 'toolbar');
@@ -13444,8 +13493,8 @@
               store.update({ insTab: 'feed' }, 'theme');
               break;
             case 'studio-cat':
-              studioCat = btn.dataset.cat || 'all';
-              renderStudio();
+              studio.setCategory(btn.dataset.cat || 'all');
+              studio.render();
               break;
             case 'set-cover-file':
               coverTargetFile = file;
@@ -13479,11 +13528,11 @@
               break;
             case 'patch-toggle':
               await themeEngine.togglePatch(btn.dataset.patchId);
-              renderStudio();
+              studio.render();
               break;
             case 'patch-remove':
               themeEngine.removePatch(btn.dataset.patchId);
-              renderStudio();
+              studio.render();
               break;
           }
           return;
@@ -13589,7 +13638,7 @@
           content,
         });
         toast('success', '补丁已添加并实时生效');
-        renderStudio();
+        studio.render();
       }, { signal });
   
       rootEl.addEventListener('keydown', (e) => {
