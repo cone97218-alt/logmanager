@@ -1644,6 +1644,19 @@ LM.renderer = (() => {
     return true;
   }
 
+  /** A phone on a flaky link drops a request now and then; one silent retry beats an error
+   *  the user has to notice and re-trigger by hand. Aborts are never retried. */
+  async function fetchChatsWithRetry(ctx, signal) {
+    try {
+      return await bridge.fetchChats(ctx, { signal });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      await new Promise((resolve) => host.setTimeout(resolve, 600));
+      if (signal?.aborted) throw err;
+      return bridge.fetchChats(ctx, { signal });
+    }
+  }
+
   async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
     const s = store.state;
     if (!ctx?.valid) return;
@@ -1666,7 +1679,7 @@ LM.renderer = (() => {
     }
 
     try {
-      const fresh = await bridge.fetchChats(ctx, { signal: fetchAbort.signal });
+      const fresh = await fetchChatsWithRetry(ctx, fetchAbort.signal);
       if (fetchAbort.signal.aborted) return;
       store.setCached(ctx.key, fresh);
       const live = bridge.getActiveContext();

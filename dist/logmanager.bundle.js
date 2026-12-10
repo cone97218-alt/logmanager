@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.4+42ad7587aa
- * Built: 2026-12-10T07:05:39.916Z
+ * ST LogManager v1.26.5+361fd39db7
+ * Built: 2026-12-10T07:06:46.041Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.4",
-    BUILD_HASH: "42ad7587aa",
-    BUILD_TIME: "2026-12-10T07:05:39.916Z",
+    VERSION: "1.26.5",
+    BUILD_HASH: "361fd39db7",
+    BUILD_TIME: "2026-12-10T07:06:46.041Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -13140,6 +13140,19 @@
       return true;
     }
   
+    /** A phone on a flaky link drops a request now and then; one silent retry beats an error
+     *  the user has to notice and re-trigger by hand. Aborts are never retried. */
+    async function fetchChatsWithRetry(ctx, signal) {
+      try {
+        return await bridge.fetchChats(ctx, { signal });
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        await new Promise((resolve) => host.setTimeout(resolve, 600));
+        if (signal?.aborted) throw err;
+        return bridge.fetchChats(ctx, { signal });
+      }
+    }
+  
     async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
       const s = store.state;
       if (!ctx?.valid) return;
@@ -13162,7 +13175,7 @@
       }
   
       try {
-        const fresh = await bridge.fetchChats(ctx, { signal: fetchAbort.signal });
+        const fresh = await fetchChatsWithRetry(ctx, fetchAbort.signal);
         if (fetchAbort.signal.aborted) return;
         store.setCached(ctx.key, fresh);
         const live = bridge.getActiveContext();
