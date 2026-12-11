@@ -3,6 +3,14 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.7
+
+对外暴露聊天档接口，供其他脚本（相册、目录等）跳档用。
+
+- 新增 `window.STLogManager.openChat(chatId, { avatar })`：按聊天文件名切档，走面板自己的 `switchToEntity`——先把 `char.chat` 指到目标再选角色，一次加载到位，不像酒馆原生那样先开默认档再丢弃。
+- 新增 `currentChat()` / `isOpen()` / `apiVersion`。
+- 相册（`ST-BaiBai-Album` 0.15.44+）已在画卷的「聊天档」行优先调用这个接口，没装/没启用时自动退回酒馆原生入口。
+
 ## 1.26.6
 
 收尾清理，无功能变化。

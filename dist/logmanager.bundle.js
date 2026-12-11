@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.6+007d231eb7
- * Built: 2026-12-10T07:10:16.568Z
+ * ST LogManager v1.26.7+85feff6a35
+ * Built: 2026-12-11T15:57:03.976Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.6",
-    BUILD_HASH: "007d231eb7",
-    BUILD_TIME: "2026-12-10T07:10:16.568Z",
+    VERSION: "1.26.7",
+    BUILD_HASH: "85feff6a35",
+    BUILD_TIME: "2026-12-11T15:57:03.976Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -14475,11 +14475,40 @@
 
     host[RUNTIME_KEY] = cleanup;
 
+    /**
+     * 按聊天文件名切档。给相册、目录这类需要「跳到某个档」的脚本用。
+     * 复用面板自己的 listEntities + switchToEntity：它会先把 char.chat 指到目标再选角色，
+     * 一次加载就到位，不像酒馆原生那样先开默认档再丢弃。
+     */
+    async function openChatByFile(chatId, opts = {}) {
+      const file = LM.bridge.normalizeChatId(chatId);
+      if (!file) return false;
+      const ctx = LM.bridge.getContext();
+      if (ctx && LM.bridge.normalizeChatId(ctx.chatId) === file) return true;
+
+      const avatar = String(opts.avatar || '').trim();
+      const entities = LM.bridge.listEntities();
+      const entity =
+        (avatar && entities.find((item) => item.avatarId === avatar)) ||
+        entities.find((item) => item.kind === 'char' && LM.bridge.normalizeChatId(item.lastChat) === file) ||
+        entities.find((item) => item.kind === 'group' && LM.bridge.normalizeChatId(item.lastChat) === file);
+      if (!entity) return false;
+
+      await LM.bridge.switchToEntity(entity, { chatFile: file });
+      return true;
+    }
+
     // Public runtime API for external themes, patches, and debugging
     host.STLogManager = {
+      apiVersion: 1,
       version: `${LM.VERSION}+${LM.BUILD_HASH}`,
       open: () => LM.renderer.open(),
       close: () => LM.renderer.close(),
+      /** 切到指定聊天档；chatId 就是聊天文件名（带不带 .jsonl 都行）。 */
+      openChat: (chatId, opts) => openChatByFile(chatId, opts),
+      /** 当前聊天档文件名；没开聊天返回空串。 */
+      currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
+      isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),
       registerTheme: (def) => LM.themeEngine.registerTheme(def),
       setTheme: (id) => LM.themeEngine.setTheme(id),
       listThemes: () => LM.themeEngine.listThemes(),
