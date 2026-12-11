@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.19+71df3521e3
- * Built: 2026-12-11T17:37:13.990Z
+ * ST LogManager v1.26.20+b4d4c4125e
+ * Built: 2026-12-11T17:55:08.039Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.19",
-    BUILD_HASH: "71df3521e3",
-    BUILD_TIME: "2026-12-11T17:37:13.990Z",
+    VERSION: "1.26.20",
+    BUILD_HASH: "b4d4c4125e",
+    BUILD_TIME: "2026-12-11T17:55:08.039Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -12766,7 +12766,10 @@
 
       // The tavern prints its own "persona auto-selected" toast on every load. When the
       // user keeps the merge on, we mute it and report the same fact inside our own one.
-      const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
+      // 同上：以活上下文为准。sessionCtx 可能是旧的，旧的会让我们误判“角色已经选中了”
+      // 从而跳过 selectCharacterById，直接在别的角色上调 openCharacterChat。
+      const liveNow = bridge.getActiveContext();
+      const sameEntity = Boolean(liveNow.valid && entity.key === liveNow.key);
       const wantChat = bridge.normalizeChatId(fileName);
       const personaBefore = bridge.personaState();
       if (s.mergeTavernNotices) bridge.mutePersonaNotice();
@@ -12851,8 +12854,11 @@
       const fileName = bridge.normalizeChatId(chatId);
       if (!fileName) return false;
       const avatar = String(opts.avatar || '').trim();
-      const current = store.state?.sessionCtx;
-      if (current?.valid && bridge.normalizeChatId(current.currentChat) === fileName) return true;
+      // 这里必须问活上下文，不能读 store.state.sessionCtx：sessionCtx 是面板缓存，
+      // 只在开面板/刷新列表时同步。用户手动切过档之后它是旧的，会在这里直接 return true
+      // —— 既不弹切档卡片，也不真的切档，调用方还以为跳成功了。
+      const live = bridge.getActiveContext();
+      if (live.valid && bridge.normalizeChatId(live.currentChat) === fileName) return true;
       const entities = bridge.listEntities();
       const entity =
         (avatar && entities.find((e) => e.avatarId === avatar)) ||

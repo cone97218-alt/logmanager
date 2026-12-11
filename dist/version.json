@@ -1,7 +1,7 @@
 {
-  "version": "1.26.19",
-  "buildHash": "71df3521e3",
-  "buildTime": "2026-12-11T17:37:13.990Z",
+  "version": "1.26.20",
+  "buildHash": "b4d4c4125e",
+  "buildTime": "2026-12-11T17:55:08.039Z",
   "bundle": "dist/logmanager.bundle.js",
-  "size": 539946
+  "size": 540513
 }

@@ -3,6 +3,18 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.20
+
+**修外部跳档的两个误判**（相册「画卷 → 跳到某聊天档/楼层」会撞上）：
+
+1. `jumpToChatFile` 判断“是不是已经在目标档”读的是 `store.state.sessionCtx`——那是面板缓存，
+   只在开面板/刷新列表时同步。用户手动切过档之后它是旧的，于是外部请求会在这里
+   直接 `return true`：**不弹切档卡片、也不切档**，调用方还以为跳成功了。改用 `bridge.getActiveContext()`。
+2. `jumpToViewed` 的 `sameEntity` 同样读 `sessionCtx`，旧缓存会让我们误判“角色已选中”，
+   跳过 `selectCharacterById`，直接在别的角色上调 `openCharacterChat`。同样改成活上下文。
+
+对外接口与面板内行为都没变，只是把“缓存判断”换成“实时判断”。
+
 ## 1.26.19
 
 **推倒重做切档卡片**：回到 1.26.8 的干净基线，放弃独立浮层 + 选择器扩展 + 变量复制那套
