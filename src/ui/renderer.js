@@ -71,6 +71,21 @@ LM.renderer = (() => {
   };
 
   let rootEl = null;
+
+  /** 外部脚本请求时，切档卡片挂到独立浮层，不唤起整个面板。 */
+  let standaloneSwitch = false;
+  let standaloneRoot = null;
+
+  function ensureStandaloneSwitchRoot() {
+    if (standaloneRoot?.isConnected) return standaloneRoot;
+    standaloneRoot = host.document.getElementById('st-lm-switch-overlay');
+    if (!standaloneRoot) {
+      standaloneRoot = host.document.createElement('div');
+      standaloneRoot.id = 'st-lm-switch-overlay';
+      host.document.body.appendChild(standaloneRoot);
+    }
+    return standaloneRoot;
+  }
   let fileInputEl = null;
   let coverInputEl = null;
   let coverTargetFile = null;
@@ -1334,10 +1349,14 @@ LM.renderer = (() => {
       entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
       null;
     if (!entity) return false;
-    // 外部请求等价于「用户在面板里点了一下」：先把面板叫出来，
-    // 否则 switching 遮罩挂在隐藏的根节点里，动画就白做了。
-    await open();
-    return jumpToViewed(fileName, { confirmed: true, entity });
+    // 外部请求只要那张切档卡片，不要面板和它的全屏底。
+    // 卡片改挂到 body 下的独立浮层，面板保持关闭。
+    standaloneSwitch = true;
+    try {
+      return await jumpToViewed(fileName, { confirmed: true, entity });
+    } finally {
+      standaloneSwitch = false;
+    }
   }
 
   /**
@@ -1431,13 +1450,22 @@ LM.renderer = (() => {
    * own raw loading screen and cannot queue a second switch by tapping again.
    */
   function renderSwitchOverlay() {
-    const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+    const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+    const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
     if (!slot) return;
     const sw = store.state.switching;
     if (!sw) {
-      slot.classList.remove('is-on');
-      slot.innerHTML = '';
+      for (const target of [slot, inPanel]) {
+        if (!target) continue;
+        target.classList.remove('is-on');
+        target.innerHTML = '';
+      }
       return;
+    }
+    // 独立模式下面板里的那份永远不显示，避免两张卡同时出现。
+    if (inPanel && inPanel !== slot) {
+      inPanel.classList.remove('is-on');
+      inPanel.innerHTML = '';
     }
     slot.classList.add('is-on');
     const existing = slot.querySelector('.lm-switch-card');
@@ -2892,6 +2920,8 @@ LM.renderer = (() => {
     triggerDeepSearch.cancel();
     rootEl?.remove();
     rootEl = null;
+    standaloneRoot?.remove();
+    standaloneRoot = null;
     fileInputEl = null;
   }
 

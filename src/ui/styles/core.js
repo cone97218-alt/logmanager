@@ -1,7 +1,7 @@
 // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
 LM.styles = LM.styles || [];
 LM.styles.push(`
-#st-lm-root {
+#st-lm-root, #st-lm-switch-overlay {
   --lm-ink: var(--SmartThemeBodyColor, #18181b);
   --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
   --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);

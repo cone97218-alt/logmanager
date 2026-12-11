@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.9+1d61180918
- * Built: 2026-12-11T16:32:07.282Z
+ * ST LogManager v1.26.10+5d838fe1ae
+ * Built: 2026-12-11T16:44:04.080Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.9",
-    BUILD_HASH: "1d61180918",
-    BUILD_TIME: "2026-12-11T16:32:07.282Z",
+    VERSION: "1.26.10",
+    BUILD_HASH: "5d838fe1ae",
+    BUILD_TIME: "2026-12-11T16:44:04.080Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2723,7 +2723,7 @@
   // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
   LM.styles = LM.styles || [];
   LM.styles.push(`
-  #st-lm-root {
+  #st-lm-root, #st-lm-switch-overlay {
     --lm-ink: var(--SmartThemeBodyColor, #18181b);
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
     --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -2752,7 +2752,7 @@
     --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
     --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  
+
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
@@ -2774,7 +2774,7 @@
     transition: opacity 0.22s var(--lm-ease);
     -webkit-tap-highlight-color: transparent;
   }
-  
+
   @supports (color: rgb(from #000 r g b / 1)) {
     #st-lm-root {
       /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
@@ -2785,52 +2785,52 @@
       --lm-card-hover: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.96) 84%, var(--lm-ink) 6%);
     }
   }
-  
+
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
     #st-lm-root {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
   }
-  
+
   #st-lm-root.is-open {
     opacity: 1;
     pointer-events: auto;
   }
-  
+
   #st-lm-root *,
   #st-lm-root *::before,
   #st-lm-root *::after {
     box-sizing: border-box;
   }
-  
+
   /* Global optional scrollbar hiding (default ON, toggleable in Studio) */
   #st-lm-root[data-lm-scrollbar="hidden"],
   #st-lm-root[data-lm-scrollbar="hidden"] * {
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
   }
-  
+
   #st-lm-root[data-lm-scrollbar="hidden"]::-webkit-scrollbar,
   #st-lm-root[data-lm-scrollbar="hidden"] *::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
   }
-  
+
   /* Force true Font Awesome 6 Free thin-line Regular (400) vs Solid (900) so ST theme weights never turn outlines into solid blobs */
   #st-lm-root i.fa-regular {
     font-family: "Font Awesome 6 Free" !important;
     font-weight: 400 !important;
     font-style: normal !important;
   }
-  
+
   #st-lm-root i.fa-solid {
     font-family: "Font Awesome 6 Free" !important;
     font-weight: 900 !important;
     font-style: normal !important;
   }
-  
+
   #st-lm-root [data-lm-part="backdrop"] {
     position: fixed;
     inset: 0;
@@ -2838,7 +2838,7 @@
     backdrop-filter: blur(16px) saturate(1.12);
     -webkit-backdrop-filter: blur(16px) saturate(1.12);
   }
-  
+
   #st-lm-root [data-lm-part="shell"] {
     position: relative;
     z-index: 1;
@@ -2860,15 +2860,15 @@
     transform: translateY(10px) scale(0.985);
     transition: transform 0.28s var(--lm-ease);
   }
-  
+
   #st-lm-root.is-open [data-lm-part="shell"] {
     transform: translateY(0) scale(1);
   }
-  
+
   #st-lm-root.is-split [data-lm-part="shell"] {
     width: min(1140px, 100%);
   }
-  
+
   /* Designer Icon Buttons & Tinted Squircle Medallions */
   #st-lm-root .lm-icon-btn {
     display: inline-flex;
@@ -2886,43 +2886,43 @@
     flex-shrink: 0;
     transition: transform 0.16s var(--lm-ease), color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
   }
-  
+
   #st-lm-root .lm-icon-btn i {
     transition: transform 0.2s var(--lm-ease);
   }
-  
+
   #st-lm-root .lm-icon-btn:hover {
     color: var(--lm-ink);
     background: var(--lm-pill);
     border-color: var(--lm-line);
     transform: translateY(-1px);
   }
-  
+
   #st-lm-root .lm-icon-btn:active {
     transform: scale(0.91);
   }
-  
+
   #st-lm-root .lm-icon-btn.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
     box-shadow: 0 4px 12px -4px var(--lm-shadow-deep);
   }
-  
+
   #st-lm-root .lm-icon-btn.is-pinned-active i {
     transform: rotate(35deg);
   }
-  
+
   #st-lm-root .lm-icon-btn.is-danger:hover {
     background: var(--lm-danger-bg);
     border-color: rgba(239, 68, 68, 0.34);
     color: var(--lm-danger);
   }
-  
+
   #st-lm-root .lm-icon-btn.is-spinning i {
     animation: lmSpin 0.8s linear infinite;
   }
-  
+
   #st-lm-root .lm-icon-medallion {
     width: 34px;
     height: 34px;
@@ -2938,7 +2938,7 @@
     flex-shrink: 0;
     transition: transform 0.2s var(--lm-ease), background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
   }
-  
+
   #st-lm-root .lm-tool-group {
     position: relative;
     display: inline-flex;
@@ -2952,7 +2952,7 @@
     flex-shrink: 0;
     z-index: 25;
   }
-  
+
   /* Pure GPU-composited floating tool pill (zero header reflow, 120fps silky on mobile) */
   #st-lm-root .lm-tool-extras {
     position: absolute;
@@ -2972,37 +2972,37 @@
     transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1), opacity 0.11s ease;
     will-change: transform, opacity;
   }
-  
+
   #st-lm-root .lm-tool-extras-inner {
     display: inline-flex;
     align-items: center;
     gap: 2px;
   }
-  
+
   #st-lm-root .lm-tool-extras .lm-icon-btn {
     color: var(--lm-ink) !important;
   }
-  
+
   #st-lm-root .lm-tool-extras .lm-icon-btn.is-active {
     background: var(--lm-solid) !important;
     color: var(--lm-solid-ink) !important;
     border-color: var(--lm-solid) !important;
   }
-  
+
   #st-lm-root [data-lm-part="toolbar"].is-collapsed .lm-tool-extras {
     transform: translate3d(10px, -50%, 0) scale(0.94);
     opacity: 0;
     pointer-events: none;
   }
-  
+
   #st-lm-root .lm-tool-toggle i {
     transition: transform 0.13s cubic-bezier(0.2, 0, 0, 1);
   }
-  
+
   #st-lm-root [data-lm-part="toolbar"]:not(.is-collapsed) .lm-tool-toggle i {
     transform: rotate(180deg);
   }
-  
+
   /* Universal Shared Compact Timeline Strip (themed via --lm-accent / --lm-solid across all themes) */
   #st-lm-root [data-lm-part="timeline"] {
     display: flex;
@@ -3016,11 +3016,11 @@
     scrollbar-width: none;
     max-width: 100%;
   }
-  
+
   #st-lm-root [data-lm-part="timeline"]::-webkit-scrollbar {
     display: none;
   }
-  
+
   #st-lm-root .lm-pulse-btn {
     display: inline-flex;
     flex-direction: column;
@@ -3035,7 +3035,7 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-pulse-bar {
     width: 5px;
     min-height: 4px;
@@ -3043,29 +3043,29 @@
     background: color-mix(in srgb, var(--lm-ink) 26%, transparent);
     transition: height 0.26s var(--lm-ease), background-color 0.16s ease, transform 0.16s ease;
   }
-  
+
   #st-lm-root .lm-pulse-btn:hover .lm-pulse-bar {
     background: color-mix(in srgb, var(--lm-accent) 72%, var(--lm-ink));
     transform: scaleX(1.25);
   }
-  
+
   #st-lm-root .lm-pulse-btn.is-active .lm-pulse-bar {
     background: var(--lm-solid);
     transform: scaleX(1.3);
   }
-  
+
   #st-lm-root .lm-pulse-lbl {
     font-family: var(--lm-mono);
     font-size: 8.5px;
     color: var(--lm-faint);
     line-height: 1;
   }
-  
+
   #st-lm-root .lm-pulse-btn.is-active .lm-pulse-lbl {
     color: var(--lm-ink);
     font-weight: 700;
   }
-  
+
   /* Organic Horizontal Date/Issue Tab Timeline (styled natively by each theme) */
   #st-lm-root [data-lm-part="timeline"].is-tabs {
     display: flex;
@@ -3078,7 +3078,7 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-  
+
   #st-lm-root .lm-tl-tab {
     display: inline-flex;
     align-items: center;
@@ -3097,23 +3097,23 @@
     flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
-  
+
   #st-lm-root .lm-tl-tab:hover {
     color: var(--lm-ink);
     border-color: var(--lm-line-strong);
   }
-  
+
   #st-lm-root .lm-tl-tab.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-  
+
   #st-lm-root .lm-tl-tab-n {
     font-size: 9.5px;
     opacity: 0.72;
   }
-  
+
   /* Controls Row */
   #st-lm-root [data-lm-part="controls"] {
     display: flex;
@@ -3124,7 +3124,7 @@
     flex-wrap: wrap;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-search-box {
     position: relative;
     flex: 1 1 200px;
@@ -3138,20 +3138,20 @@
     border: 1px solid var(--lm-line);
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
   }
-  
+
   #st-lm-root .lm-search-box:focus-within {
     border-color: var(--lm-line-strong);
     background: var(--lm-card-hover);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--lm-ink) 6%, transparent);
   }
-  
+
   #st-lm-root .lm-search-icon {
     color: var(--lm-faint);
     font-size: 12px;
     margin-right: 8px;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-search-input {
     flex: 1;
     min-width: 0;
@@ -3166,17 +3166,17 @@
     margin: 0;
     box-shadow: none !important;
   }
-  
+
   #st-lm-root .lm-search-input::placeholder {
     color: var(--lm-faint);
   }
-  
+
   #st-lm-root .lm-search-box .lm-icon-btn {
     width: 28px;
     height: 28px;
     font-size: 12px;
   }
-  
+
   #st-lm-root .lm-controls-right {
     display: flex;
     align-items: center;
@@ -3186,11 +3186,11 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-  
+
   #st-lm-root .lm-controls-right::-webkit-scrollbar {
     display: none;
   }
-  
+
   #st-lm-root .lm-filter-chips {
     display: inline-flex;
     align-items: center;
@@ -3201,7 +3201,7 @@
     border: 1px solid var(--lm-line);
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-chip {
     display: inline-flex;
     align-items: center;
@@ -3219,22 +3219,22 @@
     flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
   }
-  
+
   #st-lm-root .lm-chip:hover {
     color: var(--lm-ink);
   }
-  
+
   #st-lm-root .lm-chip.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
   }
-  
+
   #st-lm-root .lm-chip-count {
     font-size: 10px;
     opacity: 0.8;
     font-variant-numeric: tabular-nums;
   }
-  
+
   /* Main Workspace */
   #st-lm-root [data-lm-part="workspace"] {
     position: relative;
@@ -3243,7 +3243,7 @@
     display: flex;
     overflow: hidden;
   }
-  
+
   #st-lm-root [data-lm-part="feed-scroll"] {
     flex: 1 1 auto;
     min-width: 0;
@@ -3253,28 +3253,28 @@
     scrollbar-width: thin;
     scrollbar-color: var(--lm-line-strong) transparent;
   }
-  
+
   #st-lm-root [data-lm-part="feed-scroll"]::-webkit-scrollbar {
     width: 5px;
   }
-  
+
   #st-lm-root [data-lm-part="feed-scroll"]::-webkit-scrollbar-thumb {
     background: var(--lm-line-strong);
     border-radius: 999px;
   }
-  
+
   #st-lm-root [data-lm-part="feed"] {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  
+
   #st-lm-root [data-lm-part="feed"].is-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 10px;
   }
-  
+
   `);
 
   // === MODULE: ui/styles/cards.js ===
@@ -4311,7 +4311,7 @@
   #st-lm-root [data-lm-part="session-banner"] {
     display: none;
   }
-  
+
   #st-lm-root [data-lm-part="session-banner"].is-on {
     display: flex;
     align-items: center;
@@ -4322,13 +4322,13 @@
     border-bottom: 1px solid var(--lm-line);
     animation: lmFadeIn 0.18s ease;
   }
-  
+
   #st-lm-root .lm-sb-eye {
     color: var(--lm-accent);
     font-size: 11px;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-sb-text {
     flex: 1;
     min-width: 0;
@@ -4339,12 +4339,12 @@
     line-height: 1.35;
     color: var(--lm-muted);
   }
-  
+
   #st-lm-root .lm-sb-text b {
     color: var(--lm-ink);
     font-weight: 600;
   }
-  
+
   #st-lm-root .lm-sb-back {
     flex-shrink: 0;
     padding: 4px 10px;
@@ -4361,11 +4361,26 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  
+
   #st-lm-root .lm-sb-back:active {
     background: var(--lm-pill-hover);
   }
-  
+
+  /* ── Standalone jump card for requests coming from other scripts.
+     No panel, no scrim, no backdrop-filter: the card just floats over the chat. ── */
+  #st-lm-switch-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #st-lm-switch-overlay.is-on {
+    display: flex;
+  }
+
   /* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
   #st-lm-root [data-lm-part="switch-slot"] {
     position: absolute;
@@ -4373,7 +4388,7 @@
     z-index: 58;
     display: none;
   }
-  
+
   #st-lm-root [data-lm-part="switch-slot"].is-on {
     display: flex;
     align-items: center;
@@ -4382,8 +4397,8 @@
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
   }
-  
-  #st-lm-root .lm-switch-card {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4397,8 +4412,8 @@
     box-shadow: 0 24px 60px -20px var(--lm-shadow-deep);
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
-  
-  #st-lm-root .lm-switch-av {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-av {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4411,26 +4426,26 @@
     font-size: 22px;
     animation: lmPulse 1.7s ease-in-out infinite;
   }
-  
-  #st-lm-root .lm-switch-av img {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-  
-  #st-lm-root .lm-switch-title {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
-  
-  #st-lm-root .lm-switch-title b {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
-  
-  #st-lm-root .lm-switch-bar {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-bar {
     position: relative;
     width: 100%;
     height: 3px;
@@ -4438,8 +4453,8 @@
     background: var(--lm-pill);
     overflow: hidden;
   }
-  
-  #st-lm-root .lm-switch-bar i {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
@@ -4447,16 +4462,16 @@
     background: var(--lm-ink);
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
-  
-  #st-lm-root .lm-switch-hint {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
     color: var(--lm-faint);
   }
-  
+
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-  #st-lm-root .lm-switch-hint.is-note {
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint.is-note {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4471,8 +4486,8 @@
     background: var(--lm-pill);
     animation: lmFadeIn 0.18s ease;
   }
-  
-  #st-lm-root .lm-switch-hint.is-note img {
+
+  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint.is-note img {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -4480,17 +4495,17 @@
     display: block;
     flex-shrink: 0;
   }
-  
+
   @keyframes lmSwitchBar {
     0% { transform: translateX(-110%); }
     100% { transform: translateX(260%); }
   }
-  
+
   @keyframes lmPulse {
     0%, 100% { box-shadow: 0 0 0 2px var(--lm-line-strong); }
     50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lm-ink) 9%, transparent); }
   }
-  
+
   /* ── Cross-entity switcher: a full page inside the shell (mobile-first) ── */
   #st-lm-root [data-lm-part="picker-slot"] {
     position: absolute;
@@ -4498,18 +4513,18 @@
     z-index: 55;
     display: none;
   }
-  
+
   #st-lm-root [data-lm-part="picker-slot"].is-open {
     display: block;
   }
-  
+
   #st-lm-root .lm-picker-scrim {
     position: absolute;
     inset: 0;
     background: color-mix(in srgb, var(--lm-ink) 12%, transparent);
     animation: lmFadeIn 0.16s ease;
   }
-  
+
   #st-lm-root [data-lm-part="picker"] {
     position: absolute;
     inset: 0;
@@ -4522,7 +4537,7 @@
     overflow: hidden;
     animation: lmPickerIn 0.2s var(--lm-ease);
   }
-  
+
   #st-lm-root .lm-picker-head {
     display: flex;
     align-items: flex-start;
@@ -4530,14 +4545,14 @@
     gap: 10px;
     padding: 16px 16px 10px;
   }
-  
+
   #st-lm-root .lm-picker-heading {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
-  
+
   #st-lm-root .lm-picker-eyebrow {
     font-family: var(--lm-mono);
     font-size: 9px;
@@ -4549,7 +4564,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  
+
   #st-lm-root .lm-picker-title {
     font-family: var(--lm-serif);
     font-size: 21px;
@@ -4558,7 +4573,7 @@
     color: var(--lm-ink);
     line-height: 1.2;
   }
-  
+
   #st-lm-root .lm-picker-search {
     display: flex;
     align-items: center;
@@ -4572,7 +4587,7 @@
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-input {
     flex: 1;
     min-width: 0;
@@ -4586,11 +4601,11 @@
     font-size: 13px;
     color: var(--lm-ink);
   }
-  
+
   #st-lm-root .lm-picker-input::placeholder {
     color: var(--lm-faint);
   }
-  
+
   #st-lm-root .lm-picker-return {
     display: flex;
     align-items: center;
@@ -4606,11 +4621,11 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-return:active {
     background: var(--lm-recessed);
   }
-  
+
   #st-lm-root .lm-picker-return-text {
     flex: 1;
     min-width: 0;
@@ -4621,12 +4636,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  
+
   #st-lm-root .lm-picker-return-go {
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -4634,7 +4649,7 @@
     overscroll-behavior: contain;
     padding: 0 8px 8px;
   }
-  
+
   /* Entrance cascade for a freshly opened picker: rows and their portraits arrive one after
      another instead of all at once. The class only exists during that transition, and the
      per-row delay is set inline by picker.js, so filtering never replays it. */
@@ -4642,7 +4657,7 @@
   #st-lm-root .lm-picker-list.is-fresh button {
     animation: lmPickRise 0.32s var(--lm-ease) both;
   }
-  
+
   @keyframes lmPickRise {
     from {
       opacity: 0;
@@ -4653,14 +4668,14 @@
       transform: none;
     }
   }
-  
+
   @media (prefers-reduced-motion: reduce) {
     #st-lm-root .lm-picker-list.is-fresh > *,
     #st-lm-root .lm-picker-list.is-fresh button {
       animation: none;
     }
   }
-  
+
   #st-lm-root .lm-pick-row {
     position: relative;
     display: grid;
@@ -4680,20 +4695,20 @@
     contain-intrinsic-size: auto 68px;
     transition: background-color 0.14s ease;
   }
-  
+
   #st-lm-root .lm-pick-row:last-of-type {
     border-bottom: none;
   }
-  
+
   #st-lm-root .lm-pick-row:active,
   #st-lm-root .lm-pick-row:hover {
     background: var(--lm-card-hover);
   }
-  
+
   #st-lm-root .lm-pick-row.is-viewing {
     background: linear-gradient(90deg, color-mix(in srgb, var(--lm-accent) 10%, transparent), transparent 72%);
   }
-  
+
   #st-lm-root .lm-pick-row.is-viewing::before {
     content: "";
     position: absolute;
@@ -4704,7 +4719,7 @@
     border-radius: 2px;
     background: var(--lm-ink);
   }
-  
+
   #st-lm-root .lm-pick-idx {
     font-family: var(--lm-mono);
     font-size: 9.5px;
@@ -4712,7 +4727,7 @@
     color: var(--lm-faint);
     font-variant-numeric: tabular-nums;
   }
-  
+
   #st-lm-root .lm-pick-portrait {
     display: flex;
     align-items: center;
@@ -4727,7 +4742,7 @@
     font-size: 15px;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-pick-portrait img {
     width: 100%;
     height: 100%;
@@ -4735,34 +4750,34 @@
     object-position: 50% 22%;
     display: block;
   }
-  
+
   #st-lm-root .lm-pick-portrait.is-tiny {
     width: 22px;
     height: 22px;
     border-radius: 7px;
   }
-  
+
   #st-lm-root .lm-pick-main {
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
   }
-  
+
   #st-lm-root .lm-pick-name-row {
     display: flex;
     align-items: center;
     gap: 5px;
     min-width: 0;
   }
-  
+
   #st-lm-root .lm-pick-star {
     flex-shrink: 0;
     font-size: 8px;
     color: color-mix(in srgb, #e0b162 76%, var(--lm-ink));
     opacity: 0.95;
   }
-  
+
   /* Favourites filter — only rendered when the tavern actually has favourites */
   #st-lm-root .lm-picker-chips {
     display: flex;
@@ -4770,11 +4785,11 @@
     padding: 0 16px 9px;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-chips:empty {
     display: none;
   }
-  
+
   #st-lm-root .lm-pick-chip {
     display: inline-flex;
     align-items: center;
@@ -4791,28 +4806,28 @@
     cursor: pointer;
     transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   }
-  
+
   #st-lm-root .lm-pick-chip b {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     font-weight: 700;
     opacity: 0.7;
   }
-  
+
   #st-lm-root .lm-pick-chip i {
     font-size: 9px;
   }
-  
+
   #st-lm-root .lm-pick-chip.is-active {
     background: var(--lm-solid);
     color: var(--lm-solid-ink);
     border-color: var(--lm-solid);
   }
-  
+
   #st-lm-root .lm-pick-chip.is-active b {
     opacity: 0.6;
   }
-  
+
   #st-lm-root .lm-pick-name {
     flex: 0 1 auto;
     min-width: 0;
@@ -4825,7 +4840,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  
+
   #st-lm-root .lm-pick-sub {
     font-family: var(--lm-mono);
     font-size: 9.5px;
@@ -4835,7 +4850,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  
+
   #st-lm-root .lm-pick-badge {
     font-family: var(--lm-mono);
     font-size: 8.5px;
@@ -4848,19 +4863,19 @@
     color: var(--lm-solid-ink);
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-pick-badge.is-soft {
     background: transparent;
     border: 1px solid var(--lm-line-strong);
     color: var(--lm-muted);
   }
-  
+
   #st-lm-root .lm-pick-go {
     color: var(--lm-faint);
     font-size: 11px;
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-empty {
     display: flex;
     flex-direction: column;
@@ -4871,7 +4886,7 @@
     color: var(--lm-faint);
     font-size: 12px;
   }
-  
+
   #st-lm-root .lm-picker-foot {
     display: flex;
     align-items: center;
@@ -4885,18 +4900,18 @@
     color: var(--lm-faint);
     flex-shrink: 0;
   }
-  
+
   #st-lm-root .lm-picker-tip {
     text-align: right;
     opacity: 0.85;
   }
-  
+
   /* Away-from-home indicator on the always-visible toolbar switch */
   #st-lm-root .lm-char-switch.is-previewing {
     border-color: color-mix(in srgb, var(--lm-accent) 46%, var(--lm-line-strong));
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--lm-accent) 16%, transparent);
   }
-  
+
   #st-lm-root .lm-char-switch.is-previewing img {
     width: 19px;
     height: 19px;
@@ -4904,12 +4919,12 @@
     object-fit: cover;
     display: block;
   }
-  
+
   @keyframes lmPickerIn {
     from { opacity: 0; transform: translateY(10px) scale(0.992); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
-  
+
   `);
 
   // === MODULE: ui/styles/overlays.js ===
@@ -11565,6 +11580,21 @@
     };
 
     let rootEl = null;
+
+    /** 外部脚本请求时，切档卡片挂到独立浮层，不唤起整个面板。 */
+    let standaloneSwitch = false;
+    let standaloneRoot = null;
+
+    function ensureStandaloneSwitchRoot() {
+      if (standaloneRoot?.isConnected) return standaloneRoot;
+      standaloneRoot = host.document.getElementById('st-lm-switch-overlay');
+      if (!standaloneRoot) {
+        standaloneRoot = host.document.createElement('div');
+        standaloneRoot.id = 'st-lm-switch-overlay';
+        host.document.body.appendChild(standaloneRoot);
+      }
+      return standaloneRoot;
+    }
     let fileInputEl = null;
     let coverInputEl = null;
     let coverTargetFile = null;
@@ -12828,10 +12858,14 @@
         entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
         null;
       if (!entity) return false;
-      // 外部请求等价于「用户在面板里点了一下」：先把面板叫出来，
-      // 否则 switching 遮罩挂在隐藏的根节点里，动画就白做了。
-      await open();
-      return jumpToViewed(fileName, { confirmed: true, entity });
+      // 外部请求只要那张切档卡片，不要面板和它的全屏底。
+      // 卡片改挂到 body 下的独立浮层，面板保持关闭。
+      standaloneSwitch = true;
+      try {
+        return await jumpToViewed(fileName, { confirmed: true, entity });
+      } finally {
+        standaloneSwitch = false;
+      }
     }
 
     /**
@@ -12925,13 +12959,22 @@
      * own raw loading screen and cannot queue a second switch by tapping again.
      */
     function renderSwitchOverlay() {
-      const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+      const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
+      const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
       if (!slot) return;
       const sw = store.state.switching;
       if (!sw) {
-        slot.classList.remove('is-on');
-        slot.innerHTML = '';
+        for (const target of [slot, inPanel]) {
+          if (!target) continue;
+          target.classList.remove('is-on');
+          target.innerHTML = '';
+        }
         return;
+      }
+      // 独立模式下面板里的那份永远不显示，避免两张卡同时出现。
+      if (inPanel && inPanel !== slot) {
+        inPanel.classList.remove('is-on');
+        inPanel.innerHTML = '';
       }
       slot.classList.add('is-on');
       const existing = slot.querySelector('.lm-switch-card');
@@ -14386,6 +14429,8 @@
       triggerDeepSearch.cancel();
       rootEl?.remove();
       rootEl = null;
+      standaloneRoot?.remove();
+      standaloneRoot = null;
       fileInputEl = null;
     }
 
