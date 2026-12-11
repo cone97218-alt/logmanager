@@ -84,11 +84,40 @@ LM.renderer = (() => {
       standaloneRoot.id = 'st-lm-switch-overlay';
       host.document.body.appendChild(standaloneRoot);
     }
+    syncStandaloneTheme();
     return standaloneRoot;
+  }
+
+  /**
+   * 主题（ao3-archive 等）把真正的 --lm-card-solid 定义在
+   * `#st-lm-root[data-lm-theme=...][data-lm-mode=...]` 上——选择器写死了 root 的 id，
+   * 浮层不是它的后代，加 data 属性也没用，永远匹配不到那些规则。
+   * 所以这里把 root 上「已经计算完成」的变量值原样复制到浮层内联样式：
+   * 拿到的就是当前主题的实际颜色，不做任何猜测或兜底。
+   */
+  const SWITCH_THEME_VARS = [
+    '--lm-ink', '--lm-muted', '--lm-faint', '--lm-accent', '--lm-bg', '--lm-glass',
+    '--lm-drawer-bg', '--lm-card', '--lm-card-solid', '--lm-card-hover', '--lm-recessed',
+    '--lm-pill', '--lm-pill-hover', '--lm-line', '--lm-line-strong',
+    '--lm-shadow', '--lm-shadow-deep', '--lm-solid', '--lm-solid-ink',
+    '--lm-radius-card', '--lm-serif', '--lm-mono', '--lm-sans', '--lm-ease',
+  ];
+
+  function syncStandaloneTheme() {
+    if (!standaloneRoot) return;
+    const root = rootEl || host.document.getElementById('st-lm-root');
+    if (!root) return;
+    const computed = host.getComputedStyle(root);
+    for (const name of SWITCH_THEME_VARS) {
+      const value = computed.getPropertyValue(name).trim();
+      if (value) standaloneRoot.style.setProperty(name, value);
+      else standaloneRoot.style.removeProperty(name);
+    }
   }
 
   function showStandaloneSwitchCard(entity) {
     const root = ensureStandaloneSwitchRoot();
+    syncStandaloneTheme();
     if (!root.querySelector('.lm-switch-card')) {
       root.innerHTML = `
         <div class="lm-switch-card" role="status" aria-live="polite">
@@ -1394,6 +1423,34 @@ LM.renderer = (() => {
     return jumped;
   }
 
+  /**
+   * 同一角色下换聊天档：面板里的「打开聊天记录」走的是 bridge.openChat，
+   * 以前不经过 jumpToViewed，所以完全没有切档卡片。这里统一包一层：显示卡片 → 切档 → 收起。
+   */
+  async function switchChatWithCard(fileName) {
+    if (!fileName) return;
+    const ctx = store.state.ctx;
+    const entity = (store.state.entities || []).find((e) => e.key === ctx?.key) || null;
+    store.update({
+      switching: {
+        name: entity?.name || ctx?.name || '',
+        avatarUrl: entity?.avatarUrl || '',
+        isGroup: Boolean(entity?.kind === 'group'),
+      },
+    }, 'switching');
+    showStandaloneCardNow(entity);
+    try {
+      await bridge.openChat(ctx, fileName);
+      await settleJump(entity?.name || ctx?.name || '', bridge.personaState());
+    } catch (err) {
+      console.error('[LogManager:switchChat]', err);
+      toast('error', `切换失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      store.update({ switching: null }, 'switching');
+      hideStandaloneCardNow();
+    }
+  }
+
   /** 给外部脚本用：按聊天档名 + 角色头像切档，走和面板点击完全相同的流程
    *  （遮罩动画、20s 看门狗、落地校验、失败提示），只吃一次请求。 */
   async function jumpToChatFile(chatId, opts = {}) {
@@ -1520,11 +1577,8 @@ LM.renderer = (() => {
       }
       return;
     }
-    // 独立模式下面板里的那份永远不显示，避免两张卡同时出现。
-    if (inPanel && inPanel !== slot) {
-      inPanel.classList.remove('is-on');
-      inPanel.innerHTML = '';
-    }
+    // 不再清空面板内的那份：以前这里会把面板卡片 innerHTML 清掉，
+    // 之后面板内再跳转就永远没弹窗了。两条路径各管各的显示状态。
     slot.classList.add('is-on');
     const existing = slot.querySelector('.lm-switch-card');
     if (existing) {
@@ -2491,7 +2545,7 @@ LM.renderer = (() => {
               if (!ok) break;
             }
             close();
-            await bridge.openChat(s.ctx, file);
+            await switchChatWithCard(file);
             break;
           case 'pin':
             store.togglePin(file);
@@ -2653,7 +2707,7 @@ LM.renderer = (() => {
         }
 
         close();
-        await bridge.openChat(s.ctx, fileName);
+        await switchChatWithCard(fileName);
       }
     }, { signal });
 
@@ -2820,12 +2874,12 @@ LM.renderer = (() => {
           }).then((ok) => {
             if (!ok) return;
             close();
-            void bridge.openChat(s.ctx, targetFile);
+            void switchChatWithCard(targetFile);
           });
           return;
         }
         close();
-        void bridge.openChat(s.ctx, targetFile);
+        void switchChatWithCard(targetFile);
       }
     }, { signal });
   }

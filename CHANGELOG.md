@@ -3,6 +3,20 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.16
+
+两个确定的代码 bug，解释「相册弹窗透出 ST 背景」+「面板内跳转没弹窗」：
+
+1. **浮层拿不到主题色**：主题把真实 `--lm-card-solid: #ffffff` 定义在
+   `#st-lm-root[data-lm-theme=...][data-lm-mode=...]` 上，选择器写死了 root 的 id；
+   浮层不是它的后代，加 data 属性也没用，只能拿到 core.js 的半透明 color-mix，
+   于是透出 ST 聊天背景。修法：`syncStandaloneTheme()` 把 root 上计算完成的真实变量值
+   原样复制到浮层内联样式（就是当前主题的实际颜色，不是兜底、不是猜）。
+2. **面板内跳转没弹窗**：同一角色换档走的是 `bridge.openChat(s.ctx, file)`，
+   4 处调用点全都不经过 `jumpToViewed`，所以 `showStandaloneCardNow()` 从没被调用。
+   修法：统一封装 `switchChatWithCard()`（显示卡片 → 切档 → settleJump → 收起），4 处改走它。
+   同时不再清空面板内的 switch-slot，避免互相破坏。
+
 ## 1.26.15
 
 **真正的透明原因**：`--lm-card-solid` 在基础块里是 `color-mix(... var(--lm-bg) ...)`，
