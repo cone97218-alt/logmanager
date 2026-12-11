@@ -3,6 +3,18 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.15
+
+**真正的透明原因**：`--lm-card-solid` 在基础块里是 `color-mix(... var(--lm-bg) ...)`，
+而 `--lm-bg` 来自半透明的 SmartTheme 底色，混完仍是半透明。面板卡片之所以不透明，
+是靠 `@supports (rgb(from ...))` 块把 `--lm-card-solid` 重定义成 `rgb(from --lm-bg ... / 1)`
+强制 alpha=1——但那个块的选择器只有 `#st-lm-root`，独立浮层没被覆盖，于是两个场景的卡片都透明。
+
+- 把两个 `@supports` 块的选择器都扩成 `#st-lm-root, #st-lm-switch-overlay`。
+- **删掉 1.26.14 加的 SmartTheme 兜底**（不该用兜底掩盖问题）。
+- 删掉 `syncSwitchTheme()` 的逐个内联拷贝：浮层现在和面板共享同一套 CSS 变量，
+  颜色不再取决于面板是否打开。
+
 ## 1.26.14
 
 把面板内跳转和外部请求的弹窗统一成同一张浮层卡片，并修掉透明色。

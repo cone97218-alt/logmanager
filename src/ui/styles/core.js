@@ -59,9 +59,11 @@ LM.styles.push(`
 }
 
 @supports (color: rgb(from #000 r g b / 1)) {
-  #st-lm-root {
+  #st-lm-root, #st-lm-switch-overlay {
     /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
-       every drawer and preview, which reads as cheap frosted plastic on a phone. */
+       every drawer and preview, which reads as cheap frosted plastic on a phone.
+       独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
+       漏掉的话就会沿用上面 color-mix 的半透明值，看起来「弹窗是透明的」。 */
     --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 1);
     --lm-card-solid: rgb(from var(--lm-bg) r g b / 1);
     --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
@@ -70,7 +72,7 @@ LM.styles.push(`
 }
 
 @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-  #st-lm-root {
+  #st-lm-root, #st-lm-switch-overlay {
     --lm-solid: rgb(from var(--lm-ink) r g b / 1);
     --lm-solid-ink: contrast-color(var(--lm-solid));
   }

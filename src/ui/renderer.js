@@ -89,7 +89,6 @@ LM.renderer = (() => {
 
   function showStandaloneSwitchCard(entity) {
     const root = ensureStandaloneSwitchRoot();
-    syncSwitchTheme();
     if (!root.querySelector('.lm-switch-card')) {
       root.innerHTML = `
         <div class="lm-switch-card" role="status" aria-live="polite">
@@ -112,39 +111,17 @@ LM.renderer = (() => {
   }
   /**
    * 所有跳转（面板内点击 / 外部脚本请求）统一用这一张浮层卡片。
-   * 主题变量从面板根节点拷贝过来，保证它的配色和面板里那张一模一样，
-   * 又不继承面板的 opacity:0 / z-index 等全屏布局。
+   * 配色靠 CSS：浮层和面板根节点共享同一套 `--lm-*` 变量定义（含 @supports 里的不透明覆盖），
+   * 不需要 JS 逐个拷贝计算样式——那反而会让浮层的颜色取决于面板是否打开。
    */
-  function syncSwitchTheme() {
-    const dst = ensureStandaloneSwitchRoot();
-    if (!rootEl) return;
-    const src = host.getComputedStyle(rootEl);
-    for (const name of [
-      '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
-      '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
-      '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
-    ]) {
-      const value = src.getPropertyValue(name);
-      if (value) dst.style.setProperty(name, value);
-    }
-  }
-
   function showStandaloneCardNow(entity) {
     standaloneSwitch = true;
-    syncSwitchTheme();
     showStandaloneSwitchCard(entity);
   }
 
   function hideStandaloneCardNow() {
     standaloneSwitch = false;
     hideStandaloneSwitchCard();
-    if (standaloneRoot) {
-      for (const name of [
-        '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
-        '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
-        '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
-      ]) standaloneRoot.style.removeProperty(name);
-    }
   }
 
   let switchRenderCount = 0;

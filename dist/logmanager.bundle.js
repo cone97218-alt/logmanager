@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.14+a537614007
- * Built: 2026-12-11T17:02:36.059Z
+ * ST LogManager v1.26.15+7e29b6e15b
+ * Built: 2026-12-11T17:12:01.407Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.14",
-    BUILD_HASH: "a537614007",
-    BUILD_TIME: "2026-12-11T17:02:36.059Z",
+    VERSION: "1.26.15",
+    BUILD_HASH: "7e29b6e15b",
+    BUILD_TIME: "2026-12-11T17:12:01.407Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2781,9 +2781,11 @@
   }
 
   @supports (color: rgb(from #000 r g b / 1)) {
-    #st-lm-root {
+    #st-lm-root, #st-lm-switch-overlay {
       /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
-         every drawer and preview, which reads as cheap frosted plastic on a phone. */
+         every drawer and preview, which reads as cheap frosted plastic on a phone.
+         独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
+         漏掉的话就会沿用上面 color-mix 的半透明值，看起来「弹窗是透明的」。 */
       --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 1);
       --lm-card-solid: rgb(from var(--lm-bg) r g b / 1);
       --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
@@ -2792,7 +2794,7 @@
   }
 
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-    #st-lm-root {
+    #st-lm-root, #st-lm-switch-overlay {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
@@ -4416,20 +4418,6 @@
     background-image: linear-gradient(var(--lm-card-solid), var(--lm-card-solid));
     box-shadow: 0 24px 60px -20px var(--lm-shadow-deep);
     animation: lmConfirmPop 0.22s var(--lm-ease);
-  }
-
-  /* 独立浮层不依赖 color-mix / rgb(from) 主题派生色：Android WebView 上可能整个声明失效，
-     结果就是「有弹窗但透明」。直接用酒馆原生主题变量兜一个不透明底色。 */
-  #st-lm-switch-overlay .lm-switch-card {
-    background: var(--SmartThemeChatTintColor, rgba(32, 32, 34, 0.97));
-    border: 1px solid var(--SmartThemeQuoteColor, rgba(150, 150, 160, 0.55));
-    color: var(--SmartThemeBodyColor, #f4f4f5);
-    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
-  }
-  #st-lm-switch-overlay .lm-switch-title,
-  #st-lm-switch-overlay .lm-switch-title b,
-  #st-lm-switch-overlay .lm-switch-hint {
-    color: var(--SmartThemeBodyColor, #f4f4f5);
   }
 
   #st-lm-root .lm-switch-av, #st-lm-switch-overlay .lm-switch-av {
@@ -11617,7 +11605,6 @@
 
     function showStandaloneSwitchCard(entity) {
       const root = ensureStandaloneSwitchRoot();
-      syncSwitchTheme();
       if (!root.querySelector('.lm-switch-card')) {
         root.innerHTML = `
           <div class="lm-switch-card" role="status" aria-live="polite">
@@ -11640,39 +11627,17 @@
     }
     /**
      * 所有跳转（面板内点击 / 外部脚本请求）统一用这一张浮层卡片。
-     * 主题变量从面板根节点拷贝过来，保证它的配色和面板里那张一模一样，
-     * 又不继承面板的 opacity:0 / z-index 等全屏布局。
+     * 配色靠 CSS：浮层和面板根节点共享同一套 `--lm-*` 变量定义（含 @supports 里的不透明覆盖），
+     * 不需要 JS 逐个拷贝计算样式——那反而会让浮层的颜色取决于面板是否打开。
      */
-    function syncSwitchTheme() {
-      const dst = ensureStandaloneSwitchRoot();
-      if (!rootEl) return;
-      const src = host.getComputedStyle(rootEl);
-      for (const name of [
-        '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
-        '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
-        '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
-      ]) {
-        const value = src.getPropertyValue(name);
-        if (value) dst.style.setProperty(name, value);
-      }
-    }
-
     function showStandaloneCardNow(entity) {
       standaloneSwitch = true;
-      syncSwitchTheme();
       showStandaloneSwitchCard(entity);
     }
 
     function hideStandaloneCardNow() {
       standaloneSwitch = false;
       hideStandaloneSwitchCard();
-      if (standaloneRoot) {
-        for (const name of [
-          '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
-          '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
-          '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
-        ]) standaloneRoot.style.removeProperty(name);
-      }
     }
 
     let switchRenderCount = 0;

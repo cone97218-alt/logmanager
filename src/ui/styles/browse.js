@@ -107,20 +107,6 @@ LM.styles.push(`
   animation: lmConfirmPop 0.22s var(--lm-ease);
 }
 
-/* 独立浮层不依赖 color-mix / rgb(from) 主题派生色：Android WebView 上可能整个声明失效，
-   结果就是「有弹窗但透明」。直接用酒馆原生主题变量兜一个不透明底色。 */
-#st-lm-switch-overlay .lm-switch-card {
-  background: var(--SmartThemeChatTintColor, rgba(32, 32, 34, 0.97));
-  border: 1px solid var(--SmartThemeQuoteColor, rgba(150, 150, 160, 0.55));
-  color: var(--SmartThemeBodyColor, #f4f4f5);
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
-}
-#st-lm-switch-overlay .lm-switch-title,
-#st-lm-switch-overlay .lm-switch-title b,
-#st-lm-switch-overlay .lm-switch-hint {
-  color: var(--SmartThemeBodyColor, #f4f4f5);
-}
-
 #st-lm-root .lm-switch-av, #st-lm-switch-overlay .lm-switch-av {
   display: flex;
   align-items: center;
