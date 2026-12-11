@@ -86,6 +86,25 @@ LM.renderer = (() => {
     }
     return standaloneRoot;
   }
+  let switchRenderCount = 0;
+  let switchLastRenderAt = 0;
+
+  /** 只读诊断：手机没有控制台时，由相册的「复制诊断信息」带出来。 */
+  function switchDebug() {
+    const overlay = host.document?.getElementById('st-lm-switch-overlay');
+    return {
+      standaloneSwitch,
+      renderCount: switchRenderCount,
+      lastRenderAt: switchLastRenderAt,
+      switching: store.state.switching ? JSON.parse(JSON.stringify(store.state.switching)) : null,
+      overlayExists: Boolean(overlay),
+      isOn: Boolean(overlay?.classList.contains('is-on')),
+      cardExists: Boolean(overlay?.querySelector('.lm-switch-card')),
+      display: overlay ? host.getComputedStyle(overlay).display : '',
+      zIndex: overlay ? host.getComputedStyle(overlay).zIndex : '',
+    };
+  }
+
   let fileInputEl = null;
   let coverInputEl = null;
   let coverTargetFile = null;
@@ -1450,6 +1469,8 @@ LM.renderer = (() => {
    * own raw loading screen and cannot queue a second switch by tapping again.
    */
   function renderSwitchOverlay() {
+    switchRenderCount += 1;
+    switchLastRenderAt = Date.now();
     const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
     const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
     if (!slot) return;
@@ -2936,6 +2957,7 @@ LM.renderer = (() => {
     close,
     refreshChats,
     jumpToChatFile,
+    switchDebug,
     destroy,
   };
 })();

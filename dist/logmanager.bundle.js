@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.11+4cc0e58660
- * Built: 2026-12-11T16:48:37.304Z
+ * ST LogManager v1.26.12+a6a55bfc31
+ * Built: 2026-12-11T16:55:35.066Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.11",
-    BUILD_HASH: "4cc0e58660",
-    BUILD_TIME: "2026-12-11T16:48:37.304Z",
+    VERSION: "1.26.12",
+    BUILD_HASH: "a6a55bfc31",
+    BUILD_TIME: "2026-12-11T16:55:35.066Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -11595,6 +11595,25 @@
       }
       return standaloneRoot;
     }
+    let switchRenderCount = 0;
+    let switchLastRenderAt = 0;
+
+    /** 只读诊断：手机没有控制台时，由相册的「复制诊断信息」带出来。 */
+    function switchDebug() {
+      const overlay = host.document?.getElementById('st-lm-switch-overlay');
+      return {
+        standaloneSwitch,
+        renderCount: switchRenderCount,
+        lastRenderAt: switchLastRenderAt,
+        switching: store.state.switching ? JSON.parse(JSON.stringify(store.state.switching)) : null,
+        overlayExists: Boolean(overlay),
+        isOn: Boolean(overlay?.classList.contains('is-on')),
+        cardExists: Boolean(overlay?.querySelector('.lm-switch-card')),
+        display: overlay ? host.getComputedStyle(overlay).display : '',
+        zIndex: overlay ? host.getComputedStyle(overlay).zIndex : '',
+      };
+    }
+
     let fileInputEl = null;
     let coverInputEl = null;
     let coverTargetFile = null;
@@ -12959,6 +12978,8 @@
      * own raw loading screen and cannot queue a second switch by tapping again.
      */
     function renderSwitchOverlay() {
+      switchRenderCount += 1;
+      switchLastRenderAt = Date.now();
       const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
       const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
       if (!slot) return;
@@ -14445,6 +14466,7 @@
       close,
       refreshChats,
       jumpToChatFile,
+      switchDebug,
       destroy,
     };
   })();
@@ -14600,6 +14622,8 @@
        * 外部脚本只发这一个请求就行，不要自己再调 ST 的接口。
        */
       jumpToChat: (chatId, opts) => LM.renderer.jumpToChatFile?.(chatId, opts),
+      /** 只读诊断：相册的「复制诊断信息」会带上它。 */
+      debugSwitch: () => LM.renderer.switchDebug?.() ?? null,
       /** 当前聊天档文件名；没开聊天返回空串。 */
       currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
       isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),
