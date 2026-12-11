@@ -3,6 +3,16 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.11
+
+修掉 1.26.10 引入的三处回归：
+
+- **CSS 选择器写坏**：字符串替换时把 `#st-lm-root .lm-switch-card` 误写成 `#st-lm-root .lm-switch`，
+  导致工坊里所有 `.lm-switch` 开关被套上卡片样式。已全部恢复为完整类名，两边浮层各自匹配。
+- **卡片根本没渲染**：面板关闭时 `renderAll` 在 `!rootEl` 处直接 return，独立的切档卡片没有渲染入口。
+  现在 store 订阅在 `switching` 且处于独立模式时直接调 `renderSwitchOverlay()`。
+- **不必要的提前关面板**：独立卡片挂在宿主最高层，盖得住相册，切档失败时相册不再被白关。
+
 ## 1.26.10
 
 外部脚本触发的跳转不再唤起整个 LogManager 面板。

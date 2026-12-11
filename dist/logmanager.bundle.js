@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.10+5d838fe1ae
- * Built: 2026-12-11T16:44:04.080Z
+ * ST LogManager v1.26.11+4cc0e58660
+ * Built: 2026-12-11T16:48:37.304Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.10",
-    BUILD_HASH: "5d838fe1ae",
-    BUILD_TIME: "2026-12-11T16:44:04.080Z",
+    VERSION: "1.26.11",
+    BUILD_HASH: "4cc0e58660",
+    BUILD_TIME: "2026-12-11T16:48:37.304Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -4398,7 +4398,7 @@
     -webkit-backdrop-filter: blur(3px);
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-card {
+  #st-lm-root .lm-switch-card, #st-lm-switch-overlay .lm-switch-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4413,7 +4413,7 @@
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-av {
+  #st-lm-root .lm-switch-av, #st-lm-switch-overlay .lm-switch-av {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4427,25 +4427,25 @@
     animation: lmPulse 1.7s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-av img {
+  #st-lm-root .lm-switch-av img, #st-lm-switch-overlay .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-title {
+  #st-lm-root .lm-switch-title, #st-lm-switch-overlay .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-title b {
+  #st-lm-root .lm-switch-title b, #st-lm-switch-overlay .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-bar {
+  #st-lm-root .lm-switch-bar, #st-lm-switch-overlay .lm-switch-bar {
     position: relative;
     width: 100%;
     height: 3px;
@@ -4454,7 +4454,7 @@
     overflow: hidden;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-bar i {
+  #st-lm-root .lm-switch-bar i, #st-lm-switch-overlay .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
@@ -4463,7 +4463,7 @@
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint {
+  #st-lm-root .lm-switch-hint, #st-lm-switch-overlay .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
@@ -4471,7 +4471,7 @@
   }
 
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint.is-note {
+  #st-lm-root .lm-switch-hint.is-note, #st-lm-switch-overlay .lm-switch-hint.is-note {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4487,7 +4487,7 @@
     animation: lmFadeIn 0.18s ease;
   }
 
-  #st-lm-root .lm-switch, #st-lm-switch-overlay .lm-switch-hint.is-note img {
+  #st-lm-root .lm-switch-hint.is-note img, #st-lm-switch-overlay .lm-switch-hint.is-note img {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -14411,6 +14411,12 @@
     }
 
     const unsubStore = store.subscribe((_, reason) => {
+      // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
+      // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
+      if (standaloneSwitch && reason === 'switching') {
+        renderSwitchOverlay();
+        return;
+      }
       if (store.state.open || reason === 'open') {
         renderAll(reason);
       }

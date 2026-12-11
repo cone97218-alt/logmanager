@@ -2902,6 +2902,12 @@ LM.renderer = (() => {
   }
 
   const unsubStore = store.subscribe((_, reason) => {
+    // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
+    // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
+    if (standaloneSwitch && reason === 'switching') {
+      renderSwitchOverlay();
+      return;
+    }
     if (store.state.open || reason === 'open') {
       renderAll(reason);
     }
