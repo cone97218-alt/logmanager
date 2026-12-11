@@ -28,28 +28,6 @@ LM.themeEngine = (() => {
     }
   }
 
-  /**
-   * 让切档浮层共享面板的全部主题样式。
-   *
-   * 主题（含用户自定义补丁）把颜色、圆角、字体等定义在 `#st-lm-root[...]` 上。
-   * 浮层是 body 的独立子节点，不是 root 的后代，那些规则一条都命中不了。
-   * 以前靠「读 root 的计算值复制给浮层」——那是快照，主题一换就失效，
-   * 而且头像/文字/进度条的主题样式也全都拿不到。
-   *
-   * 注入时把选择器复制一份指向浮层，浮层就真正成为主题的一个宿主：
-   * 主题切换、明暗切换、自定义补丁全部自动生效，不需要任何 JS 变量同步。
-   * 只替换选择器开头（#st-lm-root），不改声明体。
-   */
-  function scopeThemeToSwitchOverlay(cssText) {
-    if (!cssText) return cssText;
-    // 用 :is() 包住两个 id，保持后面的属性/后代选择器仍作用于两者。
-    // 不能用逗号（那会拆成两条独立规则，丢掉 [data-lm-theme] 等限定）。
-    return String(cssText).replace(
-      /#st-lm-root(?=[\[.:\s,{>~+])/g,
-      ':is(#st-lm-root, #st-lm-switch-overlay)',
-    );
-  }
-
   function injectStyle(id, cssText) {
     let el = doc.getElementById(id);
     if (!el) {
@@ -57,12 +35,7 @@ LM.themeEngine = (() => {
       el.id = id;
       doc.head.appendChild(el);
     }
-    // 只扩展主题与用户补丁；base styles 里有 root 专属的 opacity:0 / position:fixed，
-    // 一旦套到浮层（浮层用 is-on 不是 is-open）就会永久透明。
-    const scoped = (id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
-      ? scopeThemeToSwitchOverlay(cssText)
-      : cssText;
-    el.textContent = scoped || '';
+    el.textContent = cssText || '';
     appliedStyleIds.add(id);
     return el;
   }

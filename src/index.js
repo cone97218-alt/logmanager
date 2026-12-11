@@ -77,8 +77,6 @@
      * 外部脚本只发这一个请求就行，不要自己再调 ST 的接口。
      */
     jumpToChat: (chatId, opts) => LM.renderer.jumpToChatFile?.(chatId, opts),
-    /** 只读诊断：相册的「复制诊断信息」会带上它。 */
-    debugSwitch: () => LM.renderer.switchDebug?.() ?? null,
     /** 当前聊天档文件名；没开聊天返回空串。 */
     currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
     isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),

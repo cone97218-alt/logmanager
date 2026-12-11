@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.18+1583e6f27f
- * Built: 2026-12-11T17:31:08.367Z
+ * ST LogManager v1.26.19+71df3521e3
+ * Built: 2026-12-11T17:37:13.990Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.18",
-    BUILD_HASH: "1583e6f27f",
-    BUILD_TIME: "2026-12-11T17:31:08.367Z",
+    VERSION: "1.26.19",
+    BUILD_HASH: "71df3521e3",
+    BUILD_TIME: "2026-12-11T17:37:13.990Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2723,7 +2723,7 @@
   // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
   LM.styles = LM.styles || [];
   LM.styles.push(`
-  :is(#st-lm-root, #st-lm-switch-overlay) {
+  #st-lm-root {
     --lm-ink: var(--SmartThemeBodyColor, #18181b);
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
     --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -2752,12 +2752,7 @@
     --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
     --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  }
 
-  /* 面板专有的全屏布局：不能套到独立切档浮层上。
-     以前这段和上面的 token 共用一个选择器，把 opacity:0 !important 也给了浮层，
-     结果卡片渲染了却永远不可见。 */
-  #st-lm-root {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
@@ -2781,11 +2776,9 @@
   }
 
   @supports (color: rgb(from #000 r g b / 1)) {
-    :is(#st-lm-root, #st-lm-switch-overlay) {
+    #st-lm-root {
       /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
-         every drawer and preview, which reads as cheap frosted plastic on a phone.
-         独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
-         漏掉的话就会沿用上面 color-mix 的半透明值，看起来「弹窗是透明的」。 */
+         every drawer and preview, which reads as cheap frosted plastic on a phone. */
       --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 1);
       --lm-card-solid: rgb(from var(--lm-bg) r g b / 1);
       --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
@@ -2794,7 +2787,7 @@
   }
 
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-    :is(#st-lm-root, #st-lm-switch-overlay) {
+    #st-lm-root {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
@@ -3282,6 +3275,25 @@
     gap: 10px;
   }
 
+  /* -- Switch-only: show just the switch card, no panel backdrop/shell.
+     The card stays inside #st-lm-root so it inherits all current theme vars. -- */
+  #st-lm-root.is-switch-only {
+    opacity: 1;
+    pointer-events: none;
+  }
+  #st-lm-root.is-switch-only [data-lm-part="backdrop"],
+  #st-lm-root.is-switch-only [data-lm-part="shell"] > :not([data-lm-part="switch-slot"]) {
+    display: none !important;
+  }
+  #st-lm-root.is-switch-only [data-lm-part="shell"] {
+    width: 100%;
+    height: 100%;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    transform: none;
+    pointer-events: none;
+  }
   `);
 
   // === MODULE: ui/styles/cards.js ===
@@ -4373,21 +4385,6 @@
     background: var(--lm-pill-hover);
   }
 
-  /* ── Standalone jump card for requests coming from other scripts.
-     No panel, no scrim, no backdrop-filter: the card just floats over the chat. ── */
-  #st-lm-switch-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2147483000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-  }
-  #st-lm-switch-overlay.is-on {
-    display: flex;
-  }
-
   /* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
   #st-lm-root [data-lm-part="switch-slot"] {
     position: absolute;
@@ -4405,7 +4402,14 @@
     -webkit-backdrop-filter: blur(3px);
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-card {
+  /* switch-only 下卡片浮在聊天上，不要遮罩底 */
+  #st-lm-root.is-switch-only [data-lm-part="switch-slot"].is-on {
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #st-lm-root .lm-switch-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4420,7 +4424,7 @@
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av {
+  #st-lm-root .lm-switch-av {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4434,25 +4438,25 @@
     animation: lmPulse 1.7s ease-in-out infinite;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av img {
+  #st-lm-root .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title {
+  #st-lm-root .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title b {
+  #st-lm-root .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar {
+  #st-lm-root .lm-switch-bar {
     position: relative;
     width: 100%;
     height: 3px;
@@ -4461,7 +4465,7 @@
     overflow: hidden;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar i {
+  #st-lm-root .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
@@ -4470,7 +4474,7 @@
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint {
+  #st-lm-root .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
@@ -4478,7 +4482,7 @@
   }
 
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note {
+  #st-lm-root .lm-switch-hint.is-note {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4494,7 +4498,7 @@
     animation: lmFadeIn 0.18s ease;
   }
 
-  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note img {
+  #st-lm-root .lm-switch-hint.is-note img {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5586,28 +5590,6 @@
       }
     }
 
-    /**
-     * 让切档浮层共享面板的全部主题样式。
-     *
-     * 主题（含用户自定义补丁）把颜色、圆角、字体等定义在 `#st-lm-root[...]` 上。
-     * 浮层是 body 的独立子节点，不是 root 的后代，那些规则一条都命中不了。
-     * 以前靠「读 root 的计算值复制给浮层」——那是快照，主题一换就失效，
-     * 而且头像/文字/进度条的主题样式也全都拿不到。
-     *
-     * 注入时把选择器复制一份指向浮层，浮层就真正成为主题的一个宿主：
-     * 主题切换、明暗切换、自定义补丁全部自动生效，不需要任何 JS 变量同步。
-     * 只替换选择器开头（#st-lm-root），不改声明体。
-     */
-    function scopeThemeToSwitchOverlay(cssText) {
-      if (!cssText) return cssText;
-      // 用 :is() 包住两个 id，保持后面的属性/后代选择器仍作用于两者。
-      // 不能用逗号（那会拆成两条独立规则，丢掉 [data-lm-theme] 等限定）。
-      return String(cssText).replace(
-        /#st-lm-root(?=[\[.:\s,{>~+])/g,
-        ':is(#st-lm-root, #st-lm-switch-overlay)',
-      );
-    }
-
     function injectStyle(id, cssText) {
       let el = doc.getElementById(id);
       if (!el) {
@@ -5615,12 +5597,7 @@
         el.id = id;
         doc.head.appendChild(el);
       }
-      // 只扩展主题与用户补丁；base styles 里有 root 专属的 opacity:0 / position:fixed，
-      // 一旦套到浮层（浮层用 is-on 不是 is-open）就会永久透明。
-      const scoped = (id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
-        ? scopeThemeToSwitchOverlay(cssText)
-        : cssText;
-      el.textContent = scoped || '';
+      el.textContent = cssText || '';
       appliedStyleIds.add(id);
       return el;
     }
@@ -11614,84 +11591,6 @@
     };
 
     let rootEl = null;
-
-    /** 外部脚本请求时，切档卡片挂到独立浮层，不唤起整个面板。 */
-    let standaloneSwitch = false;
-    let standaloneRoot = null;
-
-    function ensureStandaloneSwitchRoot() {
-      if (standaloneRoot?.isConnected) return standaloneRoot;
-      standaloneRoot = host.document.getElementById('st-lm-switch-overlay');
-      if (!standaloneRoot) {
-        standaloneRoot = host.document.createElement('div');
-        standaloneRoot.id = 'st-lm-switch-overlay';
-        host.document.body.appendChild(standaloneRoot);
-      }
-      syncStandaloneThemeAttrs();
-      return standaloneRoot;
-    }
-
-    /**
-     * 主题（ao3-archive 等）把真正的 --lm-card-solid 定义在
-     * `#st-lm-root[data-lm-theme=...][data-lm-mode=...]` 上——选择器写死了 root 的 id，
-     * 浮层不是它的后代，加 data 属性也没用，永远匹配不到那些规则。
-     * 所以这里把 root 上「已经计算完成」的变量值原样复制到浮层内联样式：
-     * 拿到的就是当前主题的实际颜色，不做任何猜测或兜底。
-     */
-    function syncStandaloneThemeAttrs() {
-      if (!standaloneRoot) return;
-      const root = rootEl || host.document.getElementById('st-lm-root');
-      if (!root) return;
-      for (const key of ['lmTheme', 'lmMode']) {
-        const value = root.dataset?.[key];
-        if (value) standaloneRoot.dataset[key] = value;
-        else delete standaloneRoot.dataset[key];
-      }
-    }
-
-    function ensureStandaloneSwitchCardAttrs() {
-      syncStandaloneThemeAttrs();
-    }
-
-    function hideStandaloneSwitchCard() {
-      if (!standaloneRoot) return;
-      standaloneRoot.classList.remove('is-on');
-      standaloneRoot.innerHTML = '';
-    }
-    /**
-     * 所有跳转（面板内点击 / 外部脚本请求）统一用这一张浮层卡片。
-     * 配色靠 CSS：浮层和面板根节点共享同一套 `--lm-*` 变量定义（含 @supports 里的不透明覆盖），
-     * 不需要 JS 逐个拷贝计算样式——那反而会让浮层的颜色取决于面板是否打开。
-     */
-    function showStandaloneCardNow(entity) {
-      standaloneSwitch = true;
-      showStandaloneSwitchCard(entity);
-    }
-
-    function hideStandaloneCardNow() {
-      standaloneSwitch = false;
-      hideStandaloneSwitchCard();
-    }
-
-    let switchRenderCount = 0;
-    let switchLastRenderAt = 0;
-
-    /** 只读诊断：手机没有控制台时，由相册的「复制诊断信息」带出来。 */
-    function switchDebug() {
-      const overlay = host.document?.getElementById('st-lm-switch-overlay');
-      return {
-        standaloneSwitch,
-        renderCount: switchRenderCount,
-        lastRenderAt: switchLastRenderAt,
-        switching: store.state.switching ? JSON.parse(JSON.stringify(store.state.switching)) : null,
-        overlayExists: Boolean(overlay),
-        isOn: Boolean(overlay?.classList.contains('is-on')),
-        cardExists: Boolean(overlay?.querySelector('.lm-switch-card')),
-        display: overlay ? host.getComputedStyle(overlay).display : '',
-        zIndex: overlay ? host.getComputedStyle(overlay).zIndex : '',
-      };
-    }
-
     let fileInputEl = null;
     let coverInputEl = null;
     let coverTargetFile = null;
@@ -12839,10 +12738,16 @@
     }
 
     /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
-    async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null } = {}) {
+    async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null, external = false } = {}) {
       const s = store.state;
       const entity = entityOverride || (s.entities || []).find((e) => e.key === s.ctx.key);
       if (!entity) return false;
+      // 外部（相册）请求：面板本来是关的。让 root 进入 switch-only 状态——
+      // 只显示切档卡片，不显示 backdrop/shell。卡片仍在 root 内，主题样式天然生效。
+      if (external) {
+        ensureRoot();
+        rootEl.classList.add('is-switch-only');
+      }
       const tSwitch = performance.now();
       const tMark = {};
       let jumped = false;
@@ -12865,9 +12770,6 @@
       const wantChat = bridge.normalizeChatId(fileName);
       const personaBefore = bridge.personaState();
       if (s.mergeTavernNotices) bridge.mutePersonaNotice();
-
-      // 面板内点击和外部脚本请求走同一张浮层卡片，不再有「面板里那套」和「独立那套」之分。
-      showStandaloneCardNow(entity);
 
       store.update({
         pickerOpen: false,
@@ -12938,28 +12840,9 @@
           toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
         }
         store.update({ switching: null }, 'switching');
-        hideStandaloneCardNow();
+        rootEl?.classList.remove('is-switch-only');
       }
       return jumped;
-    }
-
-    /**
-     * 同一角色下换聊天档：面板里的「打开聊天记录」走的是 bridge.openChat，
-     * 以前不经过 jumpToViewed，所以完全没有切档卡片。这里统一包一层：显示卡片 → 切档 → 收起。
-     */
-    async function switchChatWithCard(fileName) {
-      if (!fileName) return;
-      const ctx = store.state.ctx;
-      const entity = (store.state.entities || []).find((e) => e.key === ctx?.key) || null;
-      // 只做「显示卡片 → 执行和原来完全一样的切档 → 收起卡片」。
-      // 不要在这里调 settleJump：它内部会再次 close() 和改 sessionCtx，
-      // 而调用方已经 close() 过了，叠加起来会把这次跳转搞坏。
-      showStandaloneCardNow(entity);
-      try {
-        await bridge.openChat(ctx, fileName);
-      } finally {
-        hideStandaloneCardNow();
-      }
     }
 
     /** 给外部脚本用：按聊天档名 + 角色头像切档，走和面板点击完全相同的流程
@@ -12978,9 +12861,7 @@
         entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
         null;
       if (!entity) return false;
-      // 外部请求只要那张切档卡片，不要面板和它的全屏底。
-      // 卡片改挂到 body 下的独立浮层，面板保持关闭。
-      return jumpToViewed(fileName, { confirmed: true, entity });
+      return jumpToViewed(fileName, { confirmed: true, entity, external: true });
     }
 
     /**
@@ -13074,22 +12955,14 @@
      * own raw loading screen and cannot queue a second switch by tapping again.
      */
     function renderSwitchOverlay() {
-      switchRenderCount += 1;
-      switchLastRenderAt = Date.now();
-      const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
-      const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
+      const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
       if (!slot) return;
       const sw = store.state.switching;
       if (!sw) {
-        for (const target of [slot, inPanel]) {
-          if (!target) continue;
-          target.classList.remove('is-on');
-          target.innerHTML = '';
-        }
+        slot.classList.remove('is-on');
+        slot.innerHTML = '';
         return;
       }
-      // 不再清空面板内的那份：以前这里会把面板卡片 innerHTML 清掉，
-      // 之后面板内再跳转就永远没弹窗了。两条路径各管各的显示状态。
       slot.classList.add('is-on');
       const existing = slot.querySelector('.lm-switch-card');
       if (existing) {
@@ -14056,7 +13929,7 @@
                 if (!ok) break;
               }
               close();
-              await switchChatWithCard(file);
+              await bridge.openChat(s.ctx, file);
               break;
             case 'pin':
               store.togglePin(file);
@@ -14218,7 +14091,7 @@
           }
 
           close();
-          await switchChatWithCard(fileName);
+          await bridge.openChat(s.ctx, fileName);
         }
       }, { signal });
 
@@ -14385,12 +14258,12 @@
             }).then((ok) => {
               if (!ok) return;
               close();
-              void switchChatWithCard(targetFile);
+              void bridge.openChat(s.ctx, targetFile);
             });
             return;
           }
           close();
-          void switchChatWithCard(targetFile);
+          void bridge.openChat(s.ctx, targetFile);
         }
       }, { signal });
     }
@@ -14524,23 +14397,14 @@
       restoreFocus();
     }
 
-    // 主题/明暗切换时同步浮层的 data 属性，让 :is(#st-lm-root, #st-lm-switch-overlay)[data-lm-theme=...]
-    // 这类主题规则继续命中浮层。回调在浮层创建前注册，所以内部要判空。
-    const unsubTheme = LM.themeEngine.onChange(() => syncStandaloneThemeAttrs());
     const unsubStore = store.subscribe((_, reason) => {
-      // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
-      // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
-      if (standaloneSwitch && reason === 'switching') {
-        renderSwitchOverlay();
-        return;
-      }
-      if (store.state.open || reason === 'open') {
+      // switch-only 状态下 root 可见，需要渲染 switch-slot 里的卡片
+      if (store.state.open || reason === 'open' || rootEl?.classList.contains('is-switch-only')) {
         renderAll(reason);
       }
     });
 
     function destroy() {
-      unsubTheme();
       unsubStore();
       feedObserver?.disconnect();
       feedObserver = null;
@@ -14553,8 +14417,6 @@
       triggerDeepSearch.cancel();
       rootEl?.remove();
       rootEl = null;
-      standaloneRoot?.remove();
-      standaloneRoot = null;
       fileInputEl = null;
     }
 
@@ -14563,7 +14425,6 @@
       close,
       refreshChats,
       jumpToChatFile,
-      switchDebug,
       destroy,
     };
   })();
@@ -14719,8 +14580,6 @@
        * 外部脚本只发这一个请求就行，不要自己再调 ST 的接口。
        */
       jumpToChat: (chatId, opts) => LM.renderer.jumpToChatFile?.(chatId, opts),
-      /** 只读诊断：相册的「复制诊断信息」会带上它。 */
-      debugSwitch: () => LM.renderer.switchDebug?.() ?? null,
       /** 当前聊天档文件名；没开聊天返回空串。 */
       currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
       isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),

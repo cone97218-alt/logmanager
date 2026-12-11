@@ -71,84 +71,6 @@ LM.renderer = (() => {
   };
 
   let rootEl = null;
-
-  /** 外部脚本请求时，切档卡片挂到独立浮层，不唤起整个面板。 */
-  let standaloneSwitch = false;
-  let standaloneRoot = null;
-
-  function ensureStandaloneSwitchRoot() {
-    if (standaloneRoot?.isConnected) return standaloneRoot;
-    standaloneRoot = host.document.getElementById('st-lm-switch-overlay');
-    if (!standaloneRoot) {
-      standaloneRoot = host.document.createElement('div');
-      standaloneRoot.id = 'st-lm-switch-overlay';
-      host.document.body.appendChild(standaloneRoot);
-    }
-    syncStandaloneThemeAttrs();
-    return standaloneRoot;
-  }
-
-  /**
-   * 主题（ao3-archive 等）把真正的 --lm-card-solid 定义在
-   * `#st-lm-root[data-lm-theme=...][data-lm-mode=...]` 上——选择器写死了 root 的 id，
-   * 浮层不是它的后代，加 data 属性也没用，永远匹配不到那些规则。
-   * 所以这里把 root 上「已经计算完成」的变量值原样复制到浮层内联样式：
-   * 拿到的就是当前主题的实际颜色，不做任何猜测或兜底。
-   */
-  function syncStandaloneThemeAttrs() {
-    if (!standaloneRoot) return;
-    const root = rootEl || host.document.getElementById('st-lm-root');
-    if (!root) return;
-    for (const key of ['lmTheme', 'lmMode']) {
-      const value = root.dataset?.[key];
-      if (value) standaloneRoot.dataset[key] = value;
-      else delete standaloneRoot.dataset[key];
-    }
-  }
-
-  function ensureStandaloneSwitchCardAttrs() {
-    syncStandaloneThemeAttrs();
-  }
-
-  function hideStandaloneSwitchCard() {
-    if (!standaloneRoot) return;
-    standaloneRoot.classList.remove('is-on');
-    standaloneRoot.innerHTML = '';
-  }
-  /**
-   * 所有跳转（面板内点击 / 外部脚本请求）统一用这一张浮层卡片。
-   * 配色靠 CSS：浮层和面板根节点共享同一套 `--lm-*` 变量定义（含 @supports 里的不透明覆盖），
-   * 不需要 JS 逐个拷贝计算样式——那反而会让浮层的颜色取决于面板是否打开。
-   */
-  function showStandaloneCardNow(entity) {
-    standaloneSwitch = true;
-    showStandaloneSwitchCard(entity);
-  }
-
-  function hideStandaloneCardNow() {
-    standaloneSwitch = false;
-    hideStandaloneSwitchCard();
-  }
-
-  let switchRenderCount = 0;
-  let switchLastRenderAt = 0;
-
-  /** 只读诊断：手机没有控制台时，由相册的「复制诊断信息」带出来。 */
-  function switchDebug() {
-    const overlay = host.document?.getElementById('st-lm-switch-overlay');
-    return {
-      standaloneSwitch,
-      renderCount: switchRenderCount,
-      lastRenderAt: switchLastRenderAt,
-      switching: store.state.switching ? JSON.parse(JSON.stringify(store.state.switching)) : null,
-      overlayExists: Boolean(overlay),
-      isOn: Boolean(overlay?.classList.contains('is-on')),
-      cardExists: Boolean(overlay?.querySelector('.lm-switch-card')),
-      display: overlay ? host.getComputedStyle(overlay).display : '',
-      zIndex: overlay ? host.getComputedStyle(overlay).zIndex : '',
-    };
-  }
-
   let fileInputEl = null;
   let coverInputEl = null;
   let coverTargetFile = null;
@@ -1296,10 +1218,16 @@ LM.renderer = (() => {
   }
 
   /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
-  async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null } = {}) {
+  async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null, external = false } = {}) {
     const s = store.state;
     const entity = entityOverride || (s.entities || []).find((e) => e.key === s.ctx.key);
     if (!entity) return false;
+    // 外部（相册）请求：面板本来是关的。让 root 进入 switch-only 状态——
+    // 只显示切档卡片，不显示 backdrop/shell。卡片仍在 root 内，主题样式天然生效。
+    if (external) {
+      ensureRoot();
+      rootEl.classList.add('is-switch-only');
+    }
     const tSwitch = performance.now();
     const tMark = {};
     let jumped = false;
@@ -1322,9 +1250,6 @@ LM.renderer = (() => {
     const wantChat = bridge.normalizeChatId(fileName);
     const personaBefore = bridge.personaState();
     if (s.mergeTavernNotices) bridge.mutePersonaNotice();
-
-    // 面板内点击和外部脚本请求走同一张浮层卡片，不再有「面板里那套」和「独立那套」之分。
-    showStandaloneCardNow(entity);
 
     store.update({
       pickerOpen: false,
@@ -1395,28 +1320,9 @@ LM.renderer = (() => {
         toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
       }
       store.update({ switching: null }, 'switching');
-      hideStandaloneCardNow();
+      rootEl?.classList.remove('is-switch-only');
     }
     return jumped;
-  }
-
-  /**
-   * 同一角色下换聊天档：面板里的「打开聊天记录」走的是 bridge.openChat，
-   * 以前不经过 jumpToViewed，所以完全没有切档卡片。这里统一包一层：显示卡片 → 切档 → 收起。
-   */
-  async function switchChatWithCard(fileName) {
-    if (!fileName) return;
-    const ctx = store.state.ctx;
-    const entity = (store.state.entities || []).find((e) => e.key === ctx?.key) || null;
-    // 只做「显示卡片 → 执行和原来完全一样的切档 → 收起卡片」。
-    // 不要在这里调 settleJump：它内部会再次 close() 和改 sessionCtx，
-    // 而调用方已经 close() 过了，叠加起来会把这次跳转搞坏。
-    showStandaloneCardNow(entity);
-    try {
-      await bridge.openChat(ctx, fileName);
-    } finally {
-      hideStandaloneCardNow();
-    }
   }
 
   /** 给外部脚本用：按聊天档名 + 角色头像切档，走和面板点击完全相同的流程
@@ -1435,9 +1341,7 @@ LM.renderer = (() => {
       entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
       null;
     if (!entity) return false;
-    // 外部请求只要那张切档卡片，不要面板和它的全屏底。
-    // 卡片改挂到 body 下的独立浮层，面板保持关闭。
-    return jumpToViewed(fileName, { confirmed: true, entity });
+    return jumpToViewed(fileName, { confirmed: true, entity, external: true });
   }
 
   /**
@@ -1531,22 +1435,14 @@ LM.renderer = (() => {
    * own raw loading screen and cannot queue a second switch by tapping again.
    */
   function renderSwitchOverlay() {
-    switchRenderCount += 1;
-    switchLastRenderAt = Date.now();
-    const inPanel = rootEl?.querySelector('[data-lm-part="switch-slot"]');
-    const slot = standaloneSwitch ? ensureStandaloneSwitchRoot() : inPanel;
+    const slot = rootEl?.querySelector('[data-lm-part="switch-slot"]');
     if (!slot) return;
     const sw = store.state.switching;
     if (!sw) {
-      for (const target of [slot, inPanel]) {
-        if (!target) continue;
-        target.classList.remove('is-on');
-        target.innerHTML = '';
-      }
+      slot.classList.remove('is-on');
+      slot.innerHTML = '';
       return;
     }
-    // 不再清空面板内的那份：以前这里会把面板卡片 innerHTML 清掉，
-    // 之后面板内再跳转就永远没弹窗了。两条路径各管各的显示状态。
     slot.classList.add('is-on');
     const existing = slot.querySelector('.lm-switch-card');
     if (existing) {
@@ -2513,7 +2409,7 @@ LM.renderer = (() => {
               if (!ok) break;
             }
             close();
-            await switchChatWithCard(file);
+            await bridge.openChat(s.ctx, file);
             break;
           case 'pin':
             store.togglePin(file);
@@ -2675,7 +2571,7 @@ LM.renderer = (() => {
         }
 
         close();
-        await switchChatWithCard(fileName);
+        await bridge.openChat(s.ctx, fileName);
       }
     }, { signal });
 
@@ -2842,12 +2738,12 @@ LM.renderer = (() => {
           }).then((ok) => {
             if (!ok) return;
             close();
-            void switchChatWithCard(targetFile);
+            void bridge.openChat(s.ctx, targetFile);
           });
           return;
         }
         close();
-        void switchChatWithCard(targetFile);
+        void bridge.openChat(s.ctx, targetFile);
       }
     }, { signal });
   }
@@ -2981,23 +2877,14 @@ LM.renderer = (() => {
     restoreFocus();
   }
 
-  // 主题/明暗切换时同步浮层的 data 属性，让 :is(#st-lm-root, #st-lm-switch-overlay)[data-lm-theme=...]
-  // 这类主题规则继续命中浮层。回调在浮层创建前注册，所以内部要判空。
-  const unsubTheme = LM.themeEngine.onChange(() => syncStandaloneThemeAttrs());
   const unsubStore = store.subscribe((_, reason) => {
-    // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
-    // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
-    if (standaloneSwitch && reason === 'switching') {
-      renderSwitchOverlay();
-      return;
-    }
-    if (store.state.open || reason === 'open') {
+    // switch-only 状态下 root 可见，需要渲染 switch-slot 里的卡片
+    if (store.state.open || reason === 'open' || rootEl?.classList.contains('is-switch-only')) {
       renderAll(reason);
     }
   });
 
   function destroy() {
-    unsubTheme();
     unsubStore();
     feedObserver?.disconnect();
     feedObserver = null;
@@ -3010,8 +2897,6 @@ LM.renderer = (() => {
     triggerDeepSearch.cancel();
     rootEl?.remove();
     rootEl = null;
-    standaloneRoot?.remove();
-    standaloneRoot = null;
     fileInputEl = null;
   }
 
@@ -3020,7 +2905,6 @@ LM.renderer = (() => {
     close,
     refreshChats,
     jumpToChatFile,
-    switchDebug,
     destroy,
   };
 })();

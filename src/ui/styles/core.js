@@ -1,7 +1,7 @@
 // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
 LM.styles = LM.styles || [];
 LM.styles.push(`
-:is(#st-lm-root, #st-lm-switch-overlay) {
+#st-lm-root {
   --lm-ink: var(--SmartThemeBodyColor, #18181b);
   --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
   --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -30,12 +30,7 @@ LM.styles.push(`
   --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
   --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
 
-/* 面板专有的全屏布局：不能套到独立切档浮层上。
-   以前这段和上面的 token 共用一个选择器，把 opacity:0 !important 也给了浮层，
-   结果卡片渲染了却永远不可见。 */
-#st-lm-root {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
@@ -59,11 +54,9 @@ LM.styles.push(`
 }
 
 @supports (color: rgb(from #000 r g b / 1)) {
-  :is(#st-lm-root, #st-lm-switch-overlay) {
+  #st-lm-root {
     /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
-       every drawer and preview, which reads as cheap frosted plastic on a phone.
-       独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
-       漏掉的话就会沿用上面 color-mix 的半透明值，看起来「弹窗是透明的」。 */
+       every drawer and preview, which reads as cheap frosted plastic on a phone. */
     --lm-drawer-bg: rgb(from var(--lm-bg) r g b / 1);
     --lm-card-solid: rgb(from var(--lm-bg) r g b / 1);
     --lm-card: color-mix(in srgb, rgb(from var(--lm-bg) r g b / 0.92) 88%, var(--lm-ink) 3%);
@@ -72,7 +65,7 @@ LM.styles.push(`
 }
 
 @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-  :is(#st-lm-root, #st-lm-switch-overlay) {
+  #st-lm-root {
     --lm-solid: rgb(from var(--lm-ink) r g b / 1);
     --lm-solid-ink: contrast-color(var(--lm-solid));
   }
@@ -560,4 +553,23 @@ LM.styles.push(`
   gap: 10px;
 }
 
+/* -- Switch-only: show just the switch card, no panel backdrop/shell.
+   The card stays inside #st-lm-root so it inherits all current theme vars. -- */
+#st-lm-root.is-switch-only {
+  opacity: 1;
+  pointer-events: none;
+}
+#st-lm-root.is-switch-only [data-lm-part="backdrop"],
+#st-lm-root.is-switch-only [data-lm-part="shell"] > :not([data-lm-part="switch-slot"]) {
+  display: none !important;
+}
+#st-lm-root.is-switch-only [data-lm-part="shell"] {
+  width: 100%;
+  height: 100%;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  pointer-events: none;
+}
 `);

@@ -60,21 +60,6 @@ LM.styles.push(`
   background: var(--lm-pill-hover);
 }
 
-/* ── Standalone jump card for requests coming from other scripts.
-   No panel, no scrim, no backdrop-filter: the card just floats over the chat. ── */
-#st-lm-switch-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-#st-lm-switch-overlay.is-on {
-  display: flex;
-}
-
 /* ── Jump-in-progress layer: hides the tavern's raw loading screen ── */
 #st-lm-root [data-lm-part="switch-slot"] {
   position: absolute;
@@ -92,7 +77,14 @@ LM.styles.push(`
   -webkit-backdrop-filter: blur(3px);
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-card {
+/* switch-only 下卡片浮在聊天上，不要遮罩底 */
+#st-lm-root.is-switch-only [data-lm-part="switch-slot"].is-on {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#st-lm-root .lm-switch-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -107,7 +99,7 @@ LM.styles.push(`
   animation: lmConfirmPop 0.22s var(--lm-ease);
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av {
+#st-lm-root .lm-switch-av {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -121,25 +113,25 @@ LM.styles.push(`
   animation: lmPulse 1.7s ease-in-out infinite;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av img {
+#st-lm-root .lm-switch-av img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title {
+#st-lm-root .lm-switch-title {
   font-size: 13px;
   color: var(--lm-muted);
   text-align: center;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title b {
+#st-lm-root .lm-switch-title b {
   color: var(--lm-ink);
   font-weight: 700;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar {
+#st-lm-root .lm-switch-bar {
   position: relative;
   width: 100%;
   height: 3px;
@@ -148,7 +140,7 @@ LM.styles.push(`
   overflow: hidden;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar i {
+#st-lm-root .lm-switch-bar i {
   position: absolute;
   inset: 0 auto 0 0;
   width: 40%;
@@ -157,7 +149,7 @@ LM.styles.push(`
   animation: lmSwitchBar 1.05s ease-in-out infinite;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint {
+#st-lm-root .lm-switch-hint {
   font-family: var(--lm-mono);
   font-size: 9.5px;
   letter-spacing: 0.04em;
@@ -165,7 +157,7 @@ LM.styles.push(`
 }
 
 /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note {
+#st-lm-root .lm-switch-hint.is-note {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -181,7 +173,7 @@ LM.styles.push(`
   animation: lmFadeIn 0.18s ease;
 }
 
-:is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note img {
+#st-lm-root .lm-switch-hint.is-note img {
   width: 18px;
   height: 18px;
   border-radius: 50%;
