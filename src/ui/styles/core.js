@@ -1,7 +1,7 @@
 // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
 LM.styles = LM.styles || [];
 LM.styles.push(`
-#st-lm-root, #st-lm-switch-overlay {
+#st-lm-root {
   --lm-ink: var(--SmartThemeBodyColor, #18181b);
   --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
   --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -59,7 +59,7 @@ LM.styles.push(`
 }
 
 @supports (color: rgb(from #000 r g b / 1)) {
-  #st-lm-root, #st-lm-switch-overlay {
+  #st-lm-root {
     /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
        every drawer and preview, which reads as cheap frosted plastic on a phone.
        独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
@@ -72,7 +72,7 @@ LM.styles.push(`
 }
 
 @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-  #st-lm-root, #st-lm-switch-overlay {
+  #st-lm-root {
     --lm-solid: rgb(from var(--lm-ink) r g b / 1);
     --lm-solid-ink: contrast-color(var(--lm-solid));
   }

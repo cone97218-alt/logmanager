@@ -84,7 +84,7 @@ LM.renderer = (() => {
       standaloneRoot.id = 'st-lm-switch-overlay';
       host.document.body.appendChild(standaloneRoot);
     }
-    syncStandaloneTheme();
+    syncStandaloneThemeAttrs();
     return standaloneRoot;
   }
 
@@ -95,42 +95,19 @@ LM.renderer = (() => {
    * 所以这里把 root 上「已经计算完成」的变量值原样复制到浮层内联样式：
    * 拿到的就是当前主题的实际颜色，不做任何猜测或兜底。
    */
-  const SWITCH_THEME_VARS = [
-    '--lm-ink', '--lm-muted', '--lm-faint', '--lm-accent', '--lm-bg', '--lm-glass',
-    '--lm-drawer-bg', '--lm-card', '--lm-card-solid', '--lm-card-hover', '--lm-recessed',
-    '--lm-pill', '--lm-pill-hover', '--lm-line', '--lm-line-strong',
-    '--lm-shadow', '--lm-shadow-deep', '--lm-solid', '--lm-solid-ink',
-    '--lm-radius-card', '--lm-serif', '--lm-mono', '--lm-sans', '--lm-ease',
-  ];
-
-  function syncStandaloneTheme() {
+  function syncStandaloneThemeAttrs() {
     if (!standaloneRoot) return;
     const root = rootEl || host.document.getElementById('st-lm-root');
     if (!root) return;
-    const computed = host.getComputedStyle(root);
-    for (const name of SWITCH_THEME_VARS) {
-      const value = computed.getPropertyValue(name).trim();
-      if (value) standaloneRoot.style.setProperty(name, value);
-      else standaloneRoot.style.removeProperty(name);
+    for (const key of ['lmTheme', 'lmMode']) {
+      const value = root.dataset?.[key];
+      if (value) standaloneRoot.dataset[key] = value;
+      else delete standaloneRoot.dataset[key];
     }
   }
 
-  function showStandaloneSwitchCard(entity) {
-    const root = ensureStandaloneSwitchRoot();
-    syncStandaloneTheme();
-    if (!root.querySelector('.lm-switch-card')) {
-      root.innerHTML = `
-        <div class="lm-switch-card" role="status" aria-live="polite">
-          <span class="lm-switch-av">${entity?.avatarUrl
-            ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="">`
-            : icons.render(entity?.kind === 'group' ? 'group' : 'character')}</span>
-          <span class="lm-switch-title">正在切换… <b>${escapeHtml(entity?.name || '')}</b></span>
-          <span class="lm-switch-bar"><i></i></span>
-          <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
-        </div>
-      `;
-    }
-    root.classList.add('is-on');
+  function ensureStandaloneSwitchCardAttrs() {
+    syncStandaloneThemeAttrs();
   }
 
   function hideStandaloneSwitchCard() {
@@ -3013,6 +2990,9 @@ LM.renderer = (() => {
     restoreFocus();
   }
 
+  // 主题/明暗切换时同步浮层的 data 属性，让 :is(#st-lm-root, #st-lm-switch-overlay)[data-lm-theme=...]
+  // 这类主题规则继续命中浮层。回调在浮层创建前注册，所以内部要判空。
+  const unsubTheme = LM.themeEngine.onChange(() => syncStandaloneThemeAttrs());
   const unsubStore = store.subscribe((_, reason) => {
     // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
     // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
@@ -3026,6 +3006,7 @@ LM.renderer = (() => {
   });
 
   function destroy() {
+    unsubTheme();
     unsubStore();
     feedObserver?.disconnect();
     feedObserver = null;

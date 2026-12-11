@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.16+73576d3e28
- * Built: 2026-12-11T17:21:07.176Z
+ * ST LogManager v1.26.17+87ab8089be
+ * Built: 2026-12-11T17:23:54.776Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.16",
-    BUILD_HASH: "73576d3e28",
-    BUILD_TIME: "2026-12-11T17:21:07.176Z",
+    VERSION: "1.26.17",
+    BUILD_HASH: "87ab8089be",
+    BUILD_TIME: "2026-12-11T17:23:54.776Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2723,7 +2723,7 @@
   // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
   LM.styles = LM.styles || [];
   LM.styles.push(`
-  #st-lm-root, #st-lm-switch-overlay {
+  #st-lm-root {
     --lm-ink: var(--SmartThemeBodyColor, #18181b);
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
     --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -2781,7 +2781,7 @@
   }
 
   @supports (color: rgb(from #000 r g b / 1)) {
-    #st-lm-root, #st-lm-switch-overlay {
+    #st-lm-root {
       /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
          every drawer and preview, which reads as cheap frosted plastic on a phone.
          独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
@@ -2794,7 +2794,7 @@
   }
 
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-    #st-lm-root, #st-lm-switch-overlay {
+    #st-lm-root {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
@@ -4405,7 +4405,7 @@
     -webkit-backdrop-filter: blur(3px);
   }
 
-  #st-lm-root .lm-switch-card, #st-lm-switch-overlay .lm-switch-card {
+  #st-lm-root .lm-switch-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4420,7 +4420,7 @@
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
 
-  #st-lm-root .lm-switch-av, #st-lm-switch-overlay .lm-switch-av {
+  #st-lm-root .lm-switch-av {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4434,25 +4434,25 @@
     animation: lmPulse 1.7s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch-av img, #st-lm-switch-overlay .lm-switch-av img {
+  #st-lm-root .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
 
-  #st-lm-root .lm-switch-title, #st-lm-switch-overlay .lm-switch-title {
+  #st-lm-root .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
 
-  #st-lm-root .lm-switch-title b, #st-lm-switch-overlay .lm-switch-title b {
+  #st-lm-root .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
 
-  #st-lm-root .lm-switch-bar, #st-lm-switch-overlay .lm-switch-bar {
+  #st-lm-root .lm-switch-bar {
     position: relative;
     width: 100%;
     height: 3px;
@@ -4461,7 +4461,7 @@
     overflow: hidden;
   }
 
-  #st-lm-root .lm-switch-bar i, #st-lm-switch-overlay .lm-switch-bar i {
+  #st-lm-root .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
@@ -4470,7 +4470,7 @@
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch-hint, #st-lm-switch-overlay .lm-switch-hint {
+  #st-lm-root .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
@@ -4478,7 +4478,7 @@
   }
 
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-  #st-lm-root .lm-switch-hint.is-note, #st-lm-switch-overlay .lm-switch-hint.is-note {
+  #st-lm-root .lm-switch-hint.is-note {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4494,7 +4494,7 @@
     animation: lmFadeIn 0.18s ease;
   }
 
-  #st-lm-root .lm-switch-hint.is-note img, #st-lm-switch-overlay .lm-switch-hint.is-note img {
+  #st-lm-root .lm-switch-hint.is-note img {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5586,6 +5586,28 @@
       }
     }
 
+    /**
+     * 让切档浮层共享面板的全部主题样式。
+     *
+     * 主题（含用户自定义补丁）把颜色、圆角、字体等定义在 `#st-lm-root[...]` 上。
+     * 浮层是 body 的独立子节点，不是 root 的后代，那些规则一条都命中不了。
+     * 以前靠「读 root 的计算值复制给浮层」——那是快照，主题一换就失效，
+     * 而且头像/文字/进度条的主题样式也全都拿不到。
+     *
+     * 注入时把选择器复制一份指向浮层，浮层就真正成为主题的一个宿主：
+     * 主题切换、明暗切换、自定义补丁全部自动生效，不需要任何 JS 变量同步。
+     * 只替换选择器开头（#st-lm-root），不改声明体。
+     */
+    function scopeThemeToSwitchOverlay(cssText) {
+      if (!cssText) return cssText;
+      // 用 :is() 包住两个 id，保持后面的属性/后代选择器仍作用于两者。
+      // 不能用逗号（那会拆成两条独立规则，丢掉 [data-lm-theme] 等限定）。
+      return String(cssText).replace(
+        /#st-lm-root(?=[\[.:\s,{>~+])/g,
+        ':is(#st-lm-root, #st-lm-switch-overlay)',
+      );
+    }
+
     function injectStyle(id, cssText) {
       let el = doc.getElementById(id);
       if (!el) {
@@ -5593,7 +5615,10 @@
         el.id = id;
         doc.head.appendChild(el);
       }
-      el.textContent = cssText || '';
+      const scoped = (id === BASE_STYLE_ID || id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
+        ? scopeThemeToSwitchOverlay(cssText)
+        : cssText;
+      el.textContent = scoped || '';
       appliedStyleIds.add(id);
       return el;
     }
@@ -11600,7 +11625,7 @@
         standaloneRoot.id = 'st-lm-switch-overlay';
         host.document.body.appendChild(standaloneRoot);
       }
-      syncStandaloneTheme();
+      syncStandaloneThemeAttrs();
       return standaloneRoot;
     }
 
@@ -11611,42 +11636,19 @@
      * 所以这里把 root 上「已经计算完成」的变量值原样复制到浮层内联样式：
      * 拿到的就是当前主题的实际颜色，不做任何猜测或兜底。
      */
-    const SWITCH_THEME_VARS = [
-      '--lm-ink', '--lm-muted', '--lm-faint', '--lm-accent', '--lm-bg', '--lm-glass',
-      '--lm-drawer-bg', '--lm-card', '--lm-card-solid', '--lm-card-hover', '--lm-recessed',
-      '--lm-pill', '--lm-pill-hover', '--lm-line', '--lm-line-strong',
-      '--lm-shadow', '--lm-shadow-deep', '--lm-solid', '--lm-solid-ink',
-      '--lm-radius-card', '--lm-serif', '--lm-mono', '--lm-sans', '--lm-ease',
-    ];
-
-    function syncStandaloneTheme() {
+    function syncStandaloneThemeAttrs() {
       if (!standaloneRoot) return;
       const root = rootEl || host.document.getElementById('st-lm-root');
       if (!root) return;
-      const computed = host.getComputedStyle(root);
-      for (const name of SWITCH_THEME_VARS) {
-        const value = computed.getPropertyValue(name).trim();
-        if (value) standaloneRoot.style.setProperty(name, value);
-        else standaloneRoot.style.removeProperty(name);
+      for (const key of ['lmTheme', 'lmMode']) {
+        const value = root.dataset?.[key];
+        if (value) standaloneRoot.dataset[key] = value;
+        else delete standaloneRoot.dataset[key];
       }
     }
 
-    function showStandaloneSwitchCard(entity) {
-      const root = ensureStandaloneSwitchRoot();
-      syncStandaloneTheme();
-      if (!root.querySelector('.lm-switch-card')) {
-        root.innerHTML = `
-          <div class="lm-switch-card" role="status" aria-live="polite">
-            <span class="lm-switch-av">${entity?.avatarUrl
-              ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="">`
-              : icons.render(entity?.kind === 'group' ? 'group' : 'character')}</span>
-            <span class="lm-switch-title">正在切换… <b>${escapeHtml(entity?.name || '')}</b></span>
-            <span class="lm-switch-bar"><i></i></span>
-            <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
-          </div>
-        `;
-      }
-      root.classList.add('is-on');
+    function ensureStandaloneSwitchCardAttrs() {
+      syncStandaloneThemeAttrs();
     }
 
     function hideStandaloneSwitchCard() {
@@ -14529,6 +14531,9 @@
       restoreFocus();
     }
 
+    // 主题/明暗切换时同步浮层的 data 属性，让 :is(#st-lm-root, #st-lm-switch-overlay)[data-lm-theme=...]
+    // 这类主题规则继续命中浮层。回调在浮层创建前注册，所以内部要判空。
+    const unsubTheme = LM.themeEngine.onChange(() => syncStandaloneThemeAttrs());
     const unsubStore = store.subscribe((_, reason) => {
       // 外部脚本触发的切档：面板是关着的，renderAll 会在 `!rootEl` 处直接 return，
       // 所以独立卡片必须在这里单独渲染，不能只靠面板的 renderAll。
@@ -14542,6 +14547,7 @@
     });
 
     function destroy() {
+      unsubTheme();
       unsubStore();
       feedObserver?.disconnect();
       feedObserver = null;

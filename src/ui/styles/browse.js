@@ -92,7 +92,7 @@ LM.styles.push(`
   -webkit-backdrop-filter: blur(3px);
 }
 
-#st-lm-root .lm-switch-card, #st-lm-switch-overlay .lm-switch-card {
+#st-lm-root .lm-switch-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -107,7 +107,7 @@ LM.styles.push(`
   animation: lmConfirmPop 0.22s var(--lm-ease);
 }
 
-#st-lm-root .lm-switch-av, #st-lm-switch-overlay .lm-switch-av {
+#st-lm-root .lm-switch-av {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -121,25 +121,25 @@ LM.styles.push(`
   animation: lmPulse 1.7s ease-in-out infinite;
 }
 
-#st-lm-root .lm-switch-av img, #st-lm-switch-overlay .lm-switch-av img {
+#st-lm-root .lm-switch-av img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-#st-lm-root .lm-switch-title, #st-lm-switch-overlay .lm-switch-title {
+#st-lm-root .lm-switch-title {
   font-size: 13px;
   color: var(--lm-muted);
   text-align: center;
 }
 
-#st-lm-root .lm-switch-title b, #st-lm-switch-overlay .lm-switch-title b {
+#st-lm-root .lm-switch-title b {
   color: var(--lm-ink);
   font-weight: 700;
 }
 
-#st-lm-root .lm-switch-bar, #st-lm-switch-overlay .lm-switch-bar {
+#st-lm-root .lm-switch-bar {
   position: relative;
   width: 100%;
   height: 3px;
@@ -148,7 +148,7 @@ LM.styles.push(`
   overflow: hidden;
 }
 
-#st-lm-root .lm-switch-bar i, #st-lm-switch-overlay .lm-switch-bar i {
+#st-lm-root .lm-switch-bar i {
   position: absolute;
   inset: 0 auto 0 0;
   width: 40%;
@@ -157,7 +157,7 @@ LM.styles.push(`
   animation: lmSwitchBar 1.05s ease-in-out infinite;
 }
 
-#st-lm-root .lm-switch-hint, #st-lm-switch-overlay .lm-switch-hint {
+#st-lm-root .lm-switch-hint {
   font-family: var(--lm-mono);
   font-size: 9.5px;
   letter-spacing: 0.04em;
@@ -165,7 +165,7 @@ LM.styles.push(`
 }
 
 /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-#st-lm-root .lm-switch-hint.is-note, #st-lm-switch-overlay .lm-switch-hint.is-note {
+#st-lm-root .lm-switch-hint.is-note {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -181,7 +181,7 @@ LM.styles.push(`
   animation: lmFadeIn 0.18s ease;
 }
 
-#st-lm-root .lm-switch-hint.is-note img, #st-lm-switch-overlay .lm-switch-hint.is-note img {
+#st-lm-root .lm-switch-hint.is-note img {
   width: 18px;
   height: 18px;
   border-radius: 50%;
