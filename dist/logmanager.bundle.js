@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.7+85feff6a35
- * Built: 2026-12-11T15:57:03.976Z
+ * ST LogManager v1.26.8+30d8881015
+ * Built: 2026-12-11T16:24:36.636Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.7",
-    BUILD_HASH: "85feff6a35",
-    BUILD_TIME: "2026-12-11T15:57:03.976Z",
+    VERSION: "1.26.8",
+    BUILD_HASH: "30d8881015",
+    BUILD_TIME: "2026-12-11T16:24:36.636Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -11498,13 +11498,13 @@
       host, doc, escapeHtml, formatCompactDate, formatBytes, formatCompactNumber, debounce, toast,
     } = LM.env;
     const { icons, store, bridge, themeEngine, hotReload } = LM;
-  
+
     // The studio drawer lives in its own module; it only needs a way back to the live root
     const studio = LM.studioPanel({
       getRoot: () => rootEl,
       deps: { store, themeEngine, icons, escapeHtml, version: LM.VERSION, buildHash: LM.BUILD_HASH },
     });
-  
+
     const dialogs = LM.dialogs({ getRoot: () => rootEl, deps: { escapeHtml } });
     // The guard answers other scripts' rename/delete requests with these same dialogs, and
     // performs the rename through our own path so the result looks like one of ours.
@@ -11518,7 +11518,7 @@
       getRoot: () => rootEl,
       deps: { store, host, icons, escapeHtml, formatCompactDate, isAway, parseTimestamp: LM.env.parseTimestamp },
     });
-  
+
     const ROOT_ID = 'st-lm-root';
     const LAST_VIEW_KEY = 'last-view-v1';
     const SORT_ORDER = ['recent', 'messages', 'size', 'name'];
@@ -11531,18 +11531,18 @@
     const darkMedia = typeof host.matchMedia === 'function'
       ? host.matchMedia('(prefers-color-scheme: dark)')
       : null;
-  
+
     function resolveEffectiveMode(pref = store.state.colorMode) {
       if (pref === 'dark') return 'dark';
       if (pref === 'light') return 'light';
       return darkMedia?.matches ? 'dark' : 'light';
     }
-  
+
     /** True when the panel is showing an entity other than the live chat session (or the tavern is on its home screen). */
     function isAway(s = store.state) {
       return Boolean(s.ctx?.valid && (!s.sessionCtx?.valid || s.ctx.key !== s.sessionCtx.key));
     }
-  
+
     /** True when this file is the very chat the tavern is currently sitting in. */
     function isCurrentChatOf(s, fileName) {
       return Boolean(
@@ -11552,7 +11552,7 @@
         && fileName === s.sessionCtx.currentChat,
       );
     }
-  
+
     function syncColorModeAttr() {
       if (!rootEl) return;
       rootEl.dataset.lmMode = resolveEffectiveMode();
@@ -11563,7 +11563,7 @@
       size: { icon: 'sortSize', title: '排序：文件大小（点击切换）' },
       name: { icon: 'sortName', title: '排序：文件名称（点击切换）' },
     };
-  
+
     let rootEl = null;
     let fileInputEl = null;
     let coverInputEl = null;
@@ -11581,7 +11581,7 @@
     let pendingBackupDelete = null;
     let sheetConfirmDelete = false;
     let dragDepth = 0;
-  
+
     const triggerDeepSearch = debounce(async (query) => {
       const s = store.state;
       if (!s.open || !s.deepSearch || !query.trim()) {
@@ -11591,7 +11591,7 @@
       deepAbort?.abort();
       deepAbort = new host.AbortController();
       const { signal } = deepAbort;
-  
+
       // The tavern's own endpoint re-parses every chat file on every query (seconds, and
       // worst when nothing matches). Scan a local text index instead, built once per chat.
       const items = store.state.items;
@@ -11611,12 +11611,12 @@
           return;
         }
       }
-  
+
       const indexed = LM.searchIndex.stats(items);
       const matched = LM.searchIndex.search(items, query);
       const byName = new Map(items.map((it) => [it.fileName, it]));
       const results = matched.map((f) => byName.get(f)).filter(Boolean);
-  
+
       // A build that read no text at all (or failed on most chats) cannot answer for the
       // bodies it never saw — its "no results" would really mean "only titles matched".
       // Ask the tavern in that case instead of returning a confidently wrong empty list.
@@ -11645,7 +11645,7 @@
       });
       store.update({ deepResults: results, deepSearching: false }, 'deep');
     }, 180);
-  
+
     // Typing waits until the user pauses: filtering on every keystroke makes the list jump
     // around mid-word (and, in deep mode, started a scan per letter).
     const applySearchQuery = debounce((value) => {
@@ -11654,12 +11654,12 @@
       store.update({ query: value, focusedIndex: -1 }, 'search');
       if (store.state.deepSearch) triggerDeepSearch(value);
     }, 350);
-  
+
     // Full-text index progress, shown as a strip under the search row instead of a toast:
     // the user needs to see how far along it is and whether it finished.
     let indexStatus = { state: 'idle' };
     let indexReadyTimer = 0;
-  
+
     function renderIndexStrip() {
       const el = rootEl?.querySelector('[data-lm-part="index-strip"]');
       if (!el) return;
@@ -11703,7 +11703,7 @@
         <span class="lm-idx-label">${icons.render('check')}<span>全文索引已就绪 · ${st.total} 个存档 · 正文 ${size}${bad}</span></span>
       `;
     }
-  
+
     function setIndexStatus(next) {
       indexStatus = next;
       if (indexReadyTimer) {
@@ -11719,7 +11719,7 @@
       }
       renderIndexStrip();
     }
-  
+
     function ensureRoot() {
       if (rootEl && rootEl.isConnected) return rootEl;
       doc.getElementById(ROOT_ID)?.remove();
@@ -11727,11 +11727,11 @@
       heroSigCache = '';
       feedSig = '';
       feedLimit = FEED_PAGE;
-  
+
       uiAbort?.abort();
       uiAbort = new host.AbortController();
       const { signal } = uiAbort;
-  
+
       rootEl = doc.createElement('div');
       rootEl.id = ROOT_ID;
       rootEl.dataset.lmTheme = themeEngine.getActiveTheme()?.id || 'veil-atelier';
@@ -11771,9 +11771,9 @@
       doc.body.appendChild(rootEl);
       fileInputEl = rootEl.querySelector('#st-lm-file-input');
       coverInputEl = rootEl.querySelector('#st-lm-cover-input');
-  
+
       bindEvents(signal);
-  
+
       // Auto-append the next page of cards as the user approaches the bottom
       if (typeof host.IntersectionObserver === 'function') {
         feedObserver?.disconnect();
@@ -11785,10 +11785,10 @@
           }
         }, { root: rootEl.querySelector('[data-lm-part="feed-scroll"]'), rootMargin: '800px' });
       }
-  
+
       return rootEl;
     }
-  
+
     function buildToolbarHtml(s) {
       const collapsed = !s.toolbarExpanded;
       const cm = COLOR_MODE_META[s.colorMode] || COLOR_MODE_META.auto;
@@ -11813,7 +11813,7 @@
         </div>
       `;
     }
-  
+
     function buildTimelineHtml(buckets, activeKey, variant = 'pulse') {
       if (!buckets.length) return '';
       if (variant === 'tabs') {
@@ -11840,7 +11840,7 @@
       }).join('');
       return `<div data-lm-part="timeline" aria-label="归档时间脉搏">${bars}</div>`;
     }
-  
+
     /** True on phones/tablets where the hover action row is hidden by CSS. */
     function isTouchUi() {
       try {
@@ -11849,7 +11849,7 @@
         return host.innerWidth <= 720;
       }
     }
-  
+
     function renderHero() {
       const heroEl = rootEl.querySelector('[data-lm-part="hero"]');
       if (!heroEl) return;
@@ -11857,10 +11857,10 @@
       const ctx = s.ctx;
       const stats = store.getStats();
       const activeTheme = themeEngine.getActiveTheme();
-  
+
       rootEl.dataset.insSub = s.insSubMode || 'ins';
       syncColorModeAttr();
-  
+
       // The hero carries a big avatar image; rebuilding it for a pin toggle re-decodes
       // that image and can flash. Skip the rebuild when nothing it shows has changed.
       const heroSig = [
@@ -11870,13 +11870,13 @@
       ].join('|');
       if (heroSig === heroSigCache) return;
       heroSigCache = heroSig;
-  
+
       const buckets = store.getTimelineBuckets();
       const toolbarHtml = buildToolbarHtml(s);
       const timelineHtml = typeof activeTheme?.slots?.renderTimeline === 'function'
         ? activeTheme.slots.renderTimeline({ buckets, activeKey: s.timelineBucket, escapeHtml, icons })
         : buildTimelineHtml(buckets, s.timelineBucket, activeTheme?.timelineVariant || 'pulse');
-  
+
       if (typeof activeTheme?.slots?.renderHero === 'function') {
         heroEl.innerHTML = activeTheme.slots.renderHero({
           ctx, stats, buckets, state: s, toolbarHtml, timelineHtml,
@@ -11893,7 +11893,7 @@
         }
         return;
       }
-  
+
       // Default Editorial Hero (Veil Atelier)
       const now = new Date();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -11902,7 +11902,7 @@
       const kickerIcon = icons.render(ctx.isGroup ? 'group' : 'character');
       const kickerText = ctx.isGroup ? `GROUP ARCHIVE · ${mm}.${dd}` : `ARCHIVE · ${mm}.${dd}`;
       const sizeParts = formatBytes(stats.totalBytes).split(' ');
-  
+
       heroEl.innerHTML = `
         <div class="lm-hero-media">
           ${coverSrc ? `<img class="lm-hero-bg" src="${escapeHtml(coverSrc)}" alt="">` : ''}
@@ -11933,7 +11933,7 @@
           ${timelineHtml}
         </div>
       `;
-  
+
       const img = heroEl.querySelector('.lm-hero-bg');
       if (img && ctx.avatarUrl && ctx.hdAvatarUrl !== ctx.avatarUrl) {
         img.onerror = () => {
@@ -11942,28 +11942,28 @@
         };
       }
     }
-  
+
     function renderControls() {
       const el = rootEl.querySelector('[data-lm-part="controls"]');
       if (!el) return;
       const s = store.state;
       const activeTheme = themeEngine.getActiveTheme();
-  
+
       // A pack that ships its own stats board replaces the controls while it is showing
       if (activeTheme?.capabilities?.statsBoard && s.insTab === 'stats') {
         el.style.display = 'none';
         return;
       }
       el.style.display = '';
-  
+
       const stats = store.getStats();
       const sortInfo = SORT_META[s.sort] || SORT_META.recent;
-  
+
       const existingInput = el.querySelector('.lm-search-input');
       const keepFocus = existingInput && doc.activeElement === existingInput;
       const selStart = keepFocus ? existingInput.selectionStart : null;
       const selEnd = keepFocus ? existingInput.selectionEnd : null;
-  
+
       if (typeof activeTheme?.slots?.renderControls === 'function') {
         el.innerHTML = activeTheme.slots.renderControls({
           state: s, stats, sortInfo, escapeHtml, icons,
@@ -11976,7 +11976,7 @@
           ${s.query ? `<button type="button" class="lm-icon-btn" data-action="clear-search" title="清空搜索" aria-label="清空搜索">${icons.render('clear')}</button>` : ''}
           <button type="button" class="lm-icon-btn ${s.deepSearch ? 'is-active' : ''}" data-action="toggle-deep" title="${s.deepSearch ? '当前：正文搜索（点击切回标题搜索）' : '切换为正文搜索'}" aria-label="切换正文搜索">${icons.render('deepSearch')}</button>
         </div>
-  
+
         <div class="lm-controls-right">
           <div class="lm-filter-chips" role="tablist" aria-label="筛选">
             <button type="button" class="lm-chip ${s.filter === 'all' ? 'is-active' : ''}" data-action="filter" data-filter="all" title="全部存档">
@@ -11989,7 +11989,7 @@
               ${icons.render('filterLong')}<span class="lm-chip-count">${stats.longCount}</span>
             </button>
           </div>
-  
+
           <div class="lm-tool-group">
             <button type="button" class="lm-icon-btn" data-action="cycle-sort" title="${sortInfo.title}" aria-label="${sortInfo.title}">${icons.render(sortInfo.icon)}</button>
             <button type="button" class="lm-icon-btn ${s.layout === 'grid' ? 'is-active' : ''}" data-action="layout" data-layout="${s.layout === 'grid' ? 'list' : 'grid'}" title="${s.layout === 'grid' ? '当前：网格视图（点击切回列表）' : '当前：列表视图（点击切换网格）'}" aria-label="切换列表与网格视图">${icons.render(s.layout === 'grid' ? 'viewGrid' : 'viewList')}</button>
@@ -11998,7 +11998,7 @@
         </div>
       `;
       }
-  
+
       if (keepFocus) {
         const nextInput = el.querySelector('.lm-search-input');
         if (nextInput) {
@@ -12009,7 +12009,7 @@
         }
       }
     }
-  
+
     /** The input and the clear button are the only parts of the controls that follow typing. */
     function syncSearchChrome() {
       const s = store.state;
@@ -12022,7 +12022,7 @@
         const ph = s.deepSearch ? '搜索全部聊天正文…' : '搜索聊天记录…';
         if (input.getAttribute('placeholder') !== ph) input.setAttribute('placeholder', ph);
       }
-  
+
       const existing = box.querySelector('[data-action="clear-search"]');
       const want = Boolean(s.query);
       if (want && !existing) {
@@ -12037,12 +12037,12 @@
       } else if (!want && existing) {
         existing.remove();
       }
-  
+
       // Search/deep mode state is patched in place: rebuilding the row would drop focus
       // and collapse the on-screen keyboard after a single character.
       const icon = box.querySelector('.lm-search-icon');
       if (icon) icon.innerHTML = icons.render(s.deepSearching ? 'refresh' : 'search', s.deepSearching ? 'fa-spin' : '');
-  
+
       const deepBtn = box.querySelector('[data-action="toggle-deep"]');
       if (deepBtn && deepBtn.classList.contains('lm-icon-btn')) {
         deepBtn.classList.toggle('is-active', Boolean(s.deepSearch));
@@ -12053,7 +12053,7 @@
         }
       }
     }
-  
+
     // ── Matched context for full-text hits ────────────────────────────────────
     // A deep-search card can be expanded in place to show the floor that matched plus its
     // neighbours. The windows are fetched on demand (one worker parse of that single chat),
@@ -12063,7 +12063,7 @@
     // Windows are small, but a long session can visit hundreds of distinct queries; an
     // unbounded map would keep every one of them alive until the panel is closed.
     const CTX_CACHE_MAX = 24;
-  
+
     function ctxSet(key, value) {
       ctxCache.delete(key);
       ctxCache.set(key, value);
@@ -12074,16 +12074,16 @@
         ctxOpen.delete(oldest.value);
       }
     }
-  
+
     function contextKey(fileName, query = store.state.query.trim()) {
       return `${query}\u0000${fileName}`;
     }
-  
+
     function clearContext() {
       ctxCache.clear();
       ctxOpen.clear();
     }
-  
+
     /** Escape first, then wrap the escaped fragments — both sides match the same way. */
     function highlightHtml(text, query) {
       const safe = escapeHtml(text);
@@ -12096,7 +12096,7 @@
         return safe;
       }
     }
-  
+
     function contextPanelHtml(entry, query) {
       if (!entry || entry.status === 'loading') {
         return `<div class="lm-ctx-body is-loading">${icons.render('refresh', 'fa-spin')}<span>读取上下文…</span></div>`;
@@ -12126,7 +12126,7 @@
         </div>
       `;
     }
-  
+
     function contextHtml(fileName, query) {
       const key = contextKey(fileName, query);
       const open = ctxOpen.has(key);
@@ -12138,14 +12138,14 @@
         ${open ? contextPanelHtml(entry, query) : ''}
       `;
     }
-  
+
     function paintContextCard(fileName) {
       const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
       const slot = cardEl?.querySelector(':scope > .lm-ctx');
       if (!slot) return;
       slot.innerHTML = contextHtml(fileName, store.state.query.trim());
     }
-  
+
     /** Deep results are the only place a hit can be inspected, so only they get the chip. */
     function decorateDeepCards(feedEl, s) {
       if (!s.deepSearch || !Array.isArray(s.deepResults) || !s.query.trim()) return;
@@ -12157,7 +12157,7 @@
         card.appendChild(wrap);
       }
     }
-  
+
     async function loadContext(fileName) {
       const query = store.state.query.trim();
       const key = contextKey(fileName, query);
@@ -12175,7 +12175,7 @@
       }
       paintContextCard(fileName);
     }
-  
+
     // Changing which tags are hidden invalidates every derived text: previews, the snippet
     // cache, the full-text index and any running search. Rebuilding those is instant
     // (previews are re-derived from the raw string), so no refetch is needed.
@@ -12195,19 +12195,19 @@
       if (store.state.deepSearch && store.state.query.trim()) triggerDeepSearch(store.state.query.trim());
     }
     const applyHiddenTagsDebounced = debounce(applyHiddenTags, 500);
-  
+
     // ── Keyboard & focus ──────────────────────────────────────────────────────
     // The panel is a modal dialog, so focus must not wander into the tavern behind it,
     // and closing must give focus back where it came from.
     let returnFocusEl = null;
-  
+
     function focusablesIn(root) {
       const nodes = root.querySelectorAll(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       return [...nodes].filter((el) => el.getClientRects().length > 0);
     }
-  
+
     function trapFocus(e) {
       if (e.key !== 'Tab' || !store.state.open || !rootEl) return;
       const list = focusablesIn(rootEl);
@@ -12224,7 +12224,7 @@
         first.focus();
       }
     }
-  
+
     /** Show the panel (reflow trick + class + initial focus), used by both open paths. */
     function showPanel() {
       returnFocusEl = doc.activeElement && typeof doc.activeElement.focus === 'function'
@@ -12237,7 +12237,7 @@
       // input here would pop the mobile keyboard before the user asked for a search.
       rootEl.querySelector('[data-lm-part="shell"]')?.focus({ preventScroll: true });
     }
-  
+
     function restoreFocus() {
       const el = returnFocusEl;
       returnFocusEl = null;
@@ -12252,7 +12252,7 @@
       if (!target) return;
       try { target.focus({ preventScroll: true }); } catch {}
     }
-  
+
     function renderCardHtml(item, idx, s) {
       // "Current chat" only means something for the entity you are actually chatting in
       const isHomeEntity = !s.sessionCtx?.valid || s.ctx.key === s.sessionCtx.key;
@@ -12263,7 +12263,7 @@
       const isConfirmDel = pendingDeleteFile === item.fileName;
       const isFocused = s.focusedIndex === idx;
       const isPeeking = s.peekFile === item.fileName;
-  
+
       const activeTheme = themeEngine.getActiveTheme();
       const customCover = LM.covers.get(s.ctx.key, item.fileName);
       const coverUrl = customCover || s.ctx.avatarUrl || '';
@@ -12274,7 +12274,7 @@
           state: s, escapeHtml, formatCompactDate, icons,
         });
       }
-  
+
       const classes = [
         isCurrent ? 'is-current' : '',
         isPinned ? 'is-pinned' : '',
@@ -12282,11 +12282,11 @@
         isEditing ? 'is-editing' : '',
         isFocused ? 'is-focused' : '',
       ].filter(Boolean).join(' ');
-  
+
       const titleHtml = isEditing
         ? `<input type="text" class="lm-inline-input" data-inline-rename="${escapeHtml(item.fileName)}" value="${escapeHtml(item.fileName)}">`
         : `<span class="lm-card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span>`;
-  
+
       // On touch screens these seven buttons are display:none and the sheet does the job.
       // Building them anyway meant 7 dead buttons per card — ~560 nodes for one screen.
       const touchUi = isTouchUi();
@@ -12313,7 +12313,7 @@
             <button type="button" class="lm-icon-btn" data-action="export-txt" data-file="${escapeHtml(item.fileName)}" title="导出 TXT">${icons.render('exportTxt')}</button>
             <button type="button" class="lm-icon-btn is-danger" data-action="delete" data-file="${escapeHtml(item.fileName)}" title="删除存档">${icons.render('delete')}</button>
           `;
-  
+
       return `
         <article data-lm-part="card" class="${classes}" data-file="${escapeHtml(item.fileName)}" data-idx="${idx}">
           <div class="lm-card-top">
@@ -12337,7 +12337,7 @@
         </article>
       `;
     }
-  
+
     /** Same idea as paintContextCard: change only what changed. */
     function patchCoverImages(entityKey) {
       const feedEl = rootEl?.querySelector('[data-lm-part="feed"]');
@@ -12350,14 +12350,14 @@
         img.setAttribute('src', cover);
       }
     }
-  
+
     function renderInsStatsBoard() {
       const s = store.state;
       const stats = store.getStats();
       const buckets = store.getTimelineBuckets();
       const sizeParts = formatBytes(stats.totalBytes).split(' ');
       const topLongest = [...s.items].sort((a, b) => b.messageCount - a.messageCount).slice(0, 5);
-  
+
       const ticksHtml = buckets.map((b) => {
         const h = Math.max(5, Math.round(5 + b.ratio * 22));
         return `
@@ -12366,9 +12366,9 @@
           </button>
         `;
       }).join('');
-  
+
       const topHtml = topLongest.map((item, i) => renderCardHtml(item, i, s)).join('');
-  
+
       return `
         <div class="lm-ins-board">
           <div class="lm-ins-board-hero">
@@ -12387,29 +12387,29 @@
         </div>
       `;
     }
-  
+
     function renderFeed() {
       const feedEl = rootEl.querySelector('[data-lm-part="feed"]');
       if (!feedEl) return;
       const s = store.state;
       const activeTheme = themeEngine.getActiveTheme();
-  
+
       if (activeTheme?.capabilities?.statsBoard && s.insTab === 'stats') {
         feedEl.classList.remove('is-grid');
         rootEl.classList.toggle('is-split', Boolean(s.peekFile));
         feedEl.innerHTML = renderInsStatsBoard();
         return;
       }
-  
+
       const useGrid = s.layout === 'grid' && activeTheme?.supportsGrid !== false;
       feedEl.classList.toggle('is-grid', useGrid);
       rootEl.classList.toggle('is-split', s.layout === 'split' || Boolean(s.peekFile));
-  
+
       if (s.loading && !s.items.length) {
         feedEl.innerHTML = Array.from({ length: 5 }, () => '<div class="lm-skeleton"></div>').join('');
         return;
       }
-  
+
       const visible = store.getVisibleItems();
       if (!visible.length) {
         const msg = s.query
@@ -12431,7 +12431,7 @@
         `;
         return;
       }
-  
+
       // Windowed feed: bound the cost per keystroke no matter how many chats exist
       const sig = [s.ctx?.key, s.query, s.filter, s.sort, s.timelineBucket, s.deepSearch, s.deepResults ? 1 : 0, visible.length].join('|');
       if (sig !== feedSig) {
@@ -12439,18 +12439,18 @@
         feedLimit = FEED_PAGE;
       }
       const shown = visible.length > feedLimit ? visible.slice(0, feedLimit) : visible;
-  
+
       feedEl.innerHTML = shown.map((item, idx) => renderCardHtml(item, idx, s)).join('')
         + (visible.length > shown.length
           ? `<div class="lm-feed-more" data-action="feed-more">继续加载 ${visible.length - shown.length} 条 · 共 ${visible.length}</div>`
           : '');
-  
+
       if (feedObserver) {
         feedObserver.disconnect();
         const more = feedEl.querySelector('.lm-feed-more');
         if (more) feedObserver.observe(more);
       }
-  
+
       if (s.editingFile) {
         const input = feedEl.querySelector('.lm-inline-input');
         if (input) {
@@ -12458,20 +12458,20 @@
           input.select();
         }
       }
-  
+
       // Full-text hits get an inline context expander (last child of the card, so every
       // theme's own card markup still applies)
       decorateDeepCards(feedEl, s);
       syncCardTabStops(feedEl);
     }
-  
+
     /** Keyboard focus is a class swap, never a re-render. */
     function ensureFeedWindow(index) {
       if (index < feedLimit) return;
       feedLimit = Math.ceil((index + 1) / FEED_PAGE) * FEED_PAGE;
       renderFeed();
     }
-  
+
     function paintFocus() {
       const feedEl = rootEl?.querySelector('[data-lm-part="feed"]');
       if (!feedEl) return;
@@ -12482,7 +12482,7 @@
       feedEl.querySelector(`[data-lm-part="card"][data-idx="${idx}"]`)?.classList.add('is-focused');
       syncCardTabStops(feedEl);
     }
-  
+
     /**
      * Roving tabindex: exactly one card is a tab stop, so Tab from the dialog lands on the
      * list instead of walking 80 rows. Arrow keys move the stop along with the focus ring.
@@ -12495,14 +12495,14 @@
         card.tabIndex = (idx === current || (current < 0 && idx === 0)) ? 0 : -1;
       });
     }
-  
+
     function moveCardFocus(index) {
       store.update({ focusedIndex: index }, 'nav');
       const card = rootEl?.querySelector(`[data-lm-part="card"][data-idx="${index}"]`);
       card?.scrollIntoView({ block: 'nearest' });
       card?.focus({ preventScroll: true });
     }
-  
+
     function renderActionSheet() {
       const slot = rootEl.querySelector('[data-lm-part="sheet-slot"]');
       if (!slot) return;
@@ -12520,7 +12520,7 @@
       const customCover = LM.covers.get(store.state.ctx.key, file);
       const coverSrc = customCover || store.state.ctx.avatarUrl || '';
       const metaText = `${formatCompactDate(item.timestamp)} · ${item.messageCount} msg · ${item.fileSizeStr}`;
-  
+
       const coverRowHtml = `
         ${coverSrc ? `<img class="lm-sheet-cover-preview" src="${escapeHtml(coverSrc)}" alt="">` : ''}
         <div style="flex:1;min-width:0;font-size:11.5px;color:var(--lm-muted)">
@@ -12531,7 +12531,7 @@
         <button type="button" class="lm-icon-btn" data-action="set-cover-url" data-file="${escapeHtml(file)}" title="粘贴图片链接">${icons.render('import')}</button>
         ${customCover ? `<button type="button" class="lm-icon-btn is-danger" data-action="reset-cover" data-file="${escapeHtml(file)}" title="恢复默认头像">${icons.render('restore')}</button>` : ''}
       `;
-  
+
       const gridHtml = `
         <button type="button" class="lm-sheet-tile" data-action="sheet-peek" data-file="${escapeHtml(file)}">
           <span class="lm-icon-medallion">${icons.render('peek')}</span>
@@ -12558,7 +12558,7 @@
           <span>${sheetConfirmDelete ? '确认删除' : '删除'}</span>
         </button>
       `;
-  
+
       // Update in-place when sheet is already open for the same file (zero slide-down/slide-up flash!)
       const existingSheet = slot.querySelector('[data-lm-part="sheet"]');
       if (existingSheet && existingSheet.dataset.sheetFile === file) {
@@ -12568,7 +12568,7 @@
         if (gridEl) gridEl.innerHTML = gridHtml;
         return;
       }
-  
+
       slot.innerHTML = `
         <div data-lm-part="sheet-backdrop" data-action="close-sheet"></div>
         <div data-lm-part="sheet" data-sheet-file="${escapeHtml(file)}" role="dialog" aria-label="存档操作">
@@ -12585,7 +12585,7 @@
         </div>
       `;
     }
-  
+
     function renderBackupsDrawer() {
       const slot = rootEl.querySelector('[data-lm-part="backups-slot"]');
       if (!slot) return;
@@ -12594,13 +12594,13 @@
         slot.innerHTML = '';
         return;
       }
-  
+
       const scopeName = s.ctx?.name || '当前角色';
       const q = s.backupsQuery.trim().toLowerCase();
       const list = q
         ? s.backups.filter((b) => b.fileName.toLowerCase().includes(q))
         : s.backups;
-  
+
       const listHtml = (s.backupsLoading && !s.backups.length)
         ? '<div class="lm-skeleton"></div><div class="lm-skeleton"></div><div class="lm-skeleton"></div>'
         : (list.length
@@ -12628,7 +12628,7 @@
             `;
           }).join('')
           : `<div class="lm-empty">${icons.render('empty')}<span>「${escapeHtml(scopeName)}」还没有备份</span></div>`);
-  
+
       // Mount the drawer ONCE, then only patch its list — a re-mount replays the slide-in and reads as a flash
       let aside = slot.querySelector('[data-lm-part="backups"]');
       if (!aside) {
@@ -12653,16 +12653,16 @@
         `;
         aside = slot.querySelector('[data-lm-part="backups"]');
       }
-  
+
       const titleEl = aside.querySelector('.lm-backups-title');
       if (titleEl) titleEl.textContent = `聊天备份 (${list.length})`;
-  
+
       const listEl = aside.querySelector('.lm-backup-list');
       if (listEl) listEl.innerHTML = listHtml;
-  
+
       const refreshBtn = aside.querySelector('[data-action="backups-refresh"]');
       if (refreshBtn) refreshBtn.classList.toggle('is-spinning', Boolean(s.backupsLoading));
-  
+
       const search = aside.querySelector('.lm-backup-search');
       if (search && doc.activeElement !== search) search.value = s.backupsQuery;
     }
@@ -12689,7 +12689,7 @@
       }, 'character');
       void refreshChats({ force: false, ctx });
     }
-  
+
     // ═══════════════════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════════════════
     // 切换耗时记录（设置里可开关，默认关闭）
@@ -12710,16 +12710,17 @@
       if (window.__LM_SWITCH_LOG__.length > 200) window.__LM_SWITCH_LOG__.shift();
       console.log('[LM-SWITCH]', row.phase, row.sinceStart + 'ms', (extra && extra.detail) || '');
     }
-  
+
     /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
-    async function jumpToViewed(fileName, { confirmed = false } = {}) {
+    async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null } = {}) {
       const s = store.state;
-      const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
-      if (!entity) return;
+      const entity = entityOverride || (s.entities || []).find((e) => e.key === s.ctx.key);
+      if (!entity) return false;
       const tSwitch = performance.now();
       const tMark = {};
+      let jumped = false;
       switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
-  
+
       if (s.confirmBeforeCharacterSwitch && !confirmed) {
         const ok = await dialogs.confirm({
           title: '切换角色并加载',
@@ -12730,14 +12731,14 @@
         });
         if (!ok) return;
       }
-  
+
       // The tavern prints its own "persona auto-selected" toast on every load. When the
       // user keeps the merge on, we mute it and report the same fact inside our own one.
       const sameEntity = Boolean(s.sessionCtx?.valid && entity.key === s.sessionCtx.key);
       const wantChat = bridge.normalizeChatId(fileName);
       const personaBefore = bridge.personaState();
       if (s.mergeTavernNotices) bridge.mutePersonaNotice();
-  
+
       store.update({
         pickerOpen: false,
         pickerQuery: '',
@@ -12748,7 +12749,7 @@
           isGroup: entity.kind === 'group',
         },
       }, 'switching');
-  
+
       // Which persona will this jump use? A chat-level lock beats a character binding, and
       // it only lives inside that chat's file header, so it may need a (worker) read.
       if (s.mergeTavernNotices) {
@@ -12757,7 +12758,7 @@
           store.update({ switching: { ...store.state.switching, ...noteInfo } }, 'switching');
         }
       }
-  
+
       let timeoutId = null;
       try {
         // Never let a stuck tavern call keep the panel locked on the switching overlay
@@ -12786,6 +12787,7 @@
           }),
         ]);
         await settleJump(entity.name, personaBefore);
+        jumped = true;
       } catch (err) {
         // A slow tavern often finishes the jump after our watchdog fired — never blame the
         // user for a switch that actually happened.
@@ -12794,6 +12796,7 @@
           && (!wantChat || live.currentChat === wantChat);
         if (arrived) {
           await settleJump(entity.name, personaBefore);
+          jumped = true;
         } else {
           console.error('[LogManager:jump]', err);
           toast('error', `切换失败：${err.message}`);
@@ -12806,8 +12809,28 @@
         }
         store.update({ switching: null }, 'switching');
       }
+      return jumped;
     }
-  
+
+    /** 给外部脚本用：按聊天档名 + 角色头像切档，走和面板点击完全相同的流程
+     *  （遮罩动画、20s 看门狗、落地校验、失败提示），只吃一次请求。 */
+    async function jumpToChatFile(chatId, opts = {}) {
+      const fileName = bridge.normalizeChatId(chatId);
+      if (!fileName) return false;
+      const avatar = String(opts.avatar || '').trim();
+      const current = store.state?.sessionCtx;
+      if (current?.valid && bridge.normalizeChatId(current.currentChat) === fileName) return true;
+      const entities = bridge.listEntities();
+      const entity =
+        (avatar && entities.find((e) => e.avatarId === avatar)) ||
+        (opts.name && entities.find((e) => e.name === opts.name)) ||
+        entities.find((e) => e.kind === 'char' && bridge.normalizeChatId(e.lastChat) === fileName) ||
+        entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
+        null;
+      if (!entity) return false;
+      return jumpToViewed(fileName, { confirmed: true, entity });
+    }
+
     /**
      * Work out which persona the upcoming jump will use.
      * Priority: chat-level lock (only readable from the chat file header) → character binding.
@@ -12832,7 +12855,7 @@
         noteAvatar: bridge.personaAvatarUrl(avatar),
       };
     }
-  
+
     /** Close the panel and say exactly one thing: where we are, and who we now speak as. */
     async function settleJump(entityName, personaBefore) {
       const live = bridge.getActiveContext();
@@ -12849,7 +12872,7 @@
         && personaAfter.name
         && personaAfter.name !== personaBefore.name
       );
-  
+
       // The card may already advertise the persona (predicted up front); only add a late
       // strip when the change is visible only after the fact.
       if (avatarChanged && !noteShown) {
@@ -12872,7 +12895,7 @@
         ? `已切换到「${entityName}」· 用户设定：${personaAfter.name}`
         : `已切换到「${entityName}」`);
     }
-  
+
     /**
      * Slim, theme-agnostic strip that makes the "browsing someone else" state impossible to miss.
      * Hidden entirely in normal mode, so the default UI is untouched.
@@ -12893,7 +12916,7 @@
         <button type="button" class="lm-sb-back" data-action="back-to-session">回到「${escapeHtml(s.sessionCtx.name || '')}」</button>
       `;
     }
-  
+
     /**
      * Cover the panel while a jump is loading, so the user never sees the tavern's
      * own raw loading screen and cannot queue a second switch by tapping again.
@@ -12935,7 +12958,7 @@
         </div>
       `;
     }
-  
+
     function renderChrome() {
       const slot = rootEl.querySelector('[data-lm-part="chrome-slot"]');
       if (!slot) return;
@@ -12951,7 +12974,7 @@
         slot.innerHTML = '';
       }
     }
-  
+
     function renderBatchDock() {
       const slot = rootEl.querySelector('[data-lm-part="batch-slot"]');
       if (!slot) return;
@@ -12981,7 +13004,7 @@
       dock.querySelectorAll('[data-action="batch-export"], [data-action="batch-delete"]')
         .forEach((btn) => { btn.disabled = count === 0; });
     }
-  
+
     /** Repaint only the selection decoration of the visible cards (no list rebuild, no scroll jump). */
     function paintSelection() {
       const selected = store.state.selectedFiles;
@@ -12994,17 +13017,17 @@
         if (check) check.innerHTML = on ? icons.render('check') : '';
       });
     }
-  
+
     function safeCall(fn, label) {
       try { fn(); } catch (err) { console.error(`[LogManager:render:${label}]`, err); }
     }
-  
+
     // Reasons that only ever change the list area — never the drawers, peek or overlays.
     const LIST_REASONS = new Set([
       'pin', 'sort', 'filter', 'layout', 'theme', 'renamed', 'deleted',
       'batch', 'batch-deleted', 'timeline', 'ins-sub', 'ins-tab', 'loaded', 'cache-hit',
     ]);
-  
+
     function renderAll(reason = 'update') {
       if (!rootEl) return;
       // A different entity means every cached context window belongs to another character
@@ -13126,7 +13149,7 @@
       safeCall(renderSessionBanner, 'banner');
       safeCall(renderSwitchOverlay, 'switch');
     }
-  
+
     /** Cheap check: would repainting the list change anything the user can see? */
     function sameChatList(a, b) {
       if (a === b) return true;
@@ -13139,7 +13162,7 @@
       }
       return true;
     }
-  
+
     /** A phone on a flaky link drops a request now and then; one silent retry beats an error
      *  the user has to notice and re-trigger by hand. Aborts are never retried. */
     async function fetchChatsWithRetry(ctx, signal) {
@@ -13152,14 +13175,14 @@
         return bridge.fetchChats(ctx, { signal });
       }
     }
-  
+
     async function refreshChats({ force = false, ctx = store.state.ctx } = {}) {
       const s = store.state;
       if (!ctx?.valid) return;
-  
+
       fetchAbort?.abort();
       fetchAbort = new host.AbortController();
-  
+
       const cached = store.getCached(ctx.key);
       if (!force && cached?.items?.length) {
         // open() seeds the feed straight from this same cache object, so when the arrays are
@@ -13173,7 +13196,7 @@
       } else {
         store.update({ ctx, loading: !s.items.length, revalidating: true, error: null }, 'loading');
       }
-  
+
       try {
         const fresh = await fetchChatsWithRetry(ctx, fetchAbort.signal);
         if (fetchAbort.signal.aborted) return;
@@ -13199,7 +13222,7 @@
         toast('error', `无法读取聊天列表：${err.message}`);
       }
     }
-  
+
     async function loadBackups() {
       backupsAbort?.abort();
       backupsAbort = new host.AbortController();
@@ -13215,7 +13238,7 @@
         toast('error', '无法读取聊天备份列表');
       }
     }
-  
+
     async function openPeek(fileName, { isBackup = false } = {}) {
       const s = store.state;
       if (!fileName) return;
@@ -13243,7 +13266,7 @@
         store.update({ peekData: { total: 0, messages: [] }, peekSeed: '', peekLoading: false }, 'peek');
       }
     }
-  
+
     /** Rename one archive and keep everything derived from it in sync. Shared by our own inline
      *  rename and by requests that other scripts send through the tavern's public API. */
     async function applyRename(oldFileName, newFileName) {
@@ -13263,14 +13286,25 @@
         items: nextItems,
         peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
       }, 'renamed');
+      // 告诉联动脚本（相册的画卷作品记的是聊天文件名）：这个档改名了，自己换绑。
+      try {
+        host.dispatchEvent(new CustomEvent('st-logmanager:chat-renamed', {
+          detail: {
+            oldName: oldFileName,
+            newName: finalName,
+            avatar: String(s.ctx?.avatarId || ''),
+            key: s.ctx?.key || '',
+          },
+        }));
+      } catch {}
       return res;
     }
-  
+
     async function commitInlineRename(oldFileName, newFileName) {
       const trimmed = String(newFileName || '').trim();
       store.update({ editingFile: null }, 'rename-end');
       if (!trimmed || trimmed === oldFileName) return;
-  
+
       try {
         const res = await applyRename(oldFileName, trimmed);
         if (!res.ok) return;
@@ -13280,14 +13314,14 @@
         toast('error', `重命名失败：${err.message}`);
       }
     }
-  
+
     async function executeDelete(fileName) {
       const s = store.state;
       pendingDeleteFile = null;
       sheetConfirmDelete = false;
       const cardEl = rootEl?.querySelector(`[data-lm-part="card"][data-file="${CSS.escape(fileName)}"]`);
       cardEl?.classList.add('is-removing');
-  
+
       try {
         await bridge.deleteChat(s.ctx, fileName);
         store.removePin(fileName);
@@ -13311,19 +13345,19 @@
         toast('error', `删除失败：${err.message}`);
       }
     }
-  
+
     async function executeBatchDelete() {
       const rawCtx = store.state.ctx;
       if (!rawCtx?.valid) return;
       const rawFiles = [...store.state.selectedFiles];
       if (!rawFiles.length) return;
-  
+
       // The stored ctx can be one render behind; the live tavern is the truth for the active chat id
       const live = bridge.getActiveContext();
       const sameEntity = live.valid && live.key === rawCtx.key;
       const ctx = sameEntity ? live : rawCtx;
       if (sameEntity) store.update({ ctx, sessionCtx: live }, 'batch');
-  
+
       const currentFile = rawFiles.includes(ctx.currentChat) ? ctx.currentChat : '';
       const choice = await dialogs.confirm({
         title: '批量删除存档',
@@ -13336,7 +13370,7 @@
         danger: true,
       });
       if (!choice) return;
-  
+
       const files = (choice === 'extra' && currentFile)
         ? rawFiles.filter((f) => f !== currentFile)
         : rawFiles;
@@ -13344,7 +13378,7 @@
         store.update({ batchMode: false, selectedFiles: new Set() }, 'batch');
         return;
       }
-  
+
       let res = { succeeded: [], failed: [] };
       try {
         res = await bridge.deleteChatsBatch(ctx, files);
@@ -13353,13 +13387,13 @@
         toast('error', `批量删除失败：${err.message}`);
         return;
       }
-  
+
       const deletedSet = new Set(res.succeeded);
       for (const f of res.succeeded) {
         store.removePin(f);
         void LM.covers.remove(ctx.key, f);
       }
-  
+
       const nextItems = store.state.items.filter((it) => !deletedSet.has(it.fileName));
       const liveAfter = bridge.getActiveContext();
       store.setCached(ctx.key, nextItems);
@@ -13371,7 +13405,7 @@
         batchMode: false,
         peekFile: deletedSet.has(store.state.peekFile) ? null : store.state.peekFile,
       }, 'batch-deleted');
-  
+
       if (res.failed.length) {
         console.warn('[LogManager:batchDelete] partial failures:', res.failed);
         toast('warning', `已删除 ${res.succeeded.length} 个，${res.failed.length} 个删除失败`);
@@ -13382,7 +13416,7 @@
           : `已删除 ${res.succeeded.length} 个聊天记录`);
       }
     }
-  
+
     async function executeBatchExport() {
       const files = [...store.state.selectedFiles];
       if (!files.length) return;
@@ -13395,7 +13429,7 @@
       }
       toast('success', `已导出 ${files.length} 个聊天记录`);
     }
-  
+
     async function handleImportFiles(fileList) {
       if (!fileList?.length) return;
       try {
@@ -13407,19 +13441,19 @@
         toast('error', `导入失败：${err.message}`);
       }
     }
-  
+
     function bindEvents(signal) {
       rootEl.addEventListener('click', async (e) => {
         if (e.target.matches('[data-lm-part="backdrop"]')) {
           close();
           return;
         }
-  
+
         // Auto-collapse expanded top toolbar when clicking anywhere outside the toolbar pill
         if (store.state.toolbarExpanded && !e.target.closest('[data-lm-part="toolbar"]')) {
           store.update({ toolbarExpanded: false }, 'toolbar');
         }
-  
+
         const btn = e.target.closest('[data-action]');
         if (btn && rootEl.contains(btn)) {
           e.stopPropagation();
@@ -13427,7 +13461,7 @@
           const file = btn.dataset.file;
           const backupName = btn.dataset.backup;
           const s = store.state;
-  
+
           switch (action) {
             case 'close':
               close();
@@ -13967,20 +14001,20 @@
           }
           return;
         }
-  
+
         const card = e.target.closest('[data-lm-part="card"]');
         if (card && rootEl.contains(card)) {
           if (e.target.closest('.lm-inline-input')) return;
           const fileName = card.dataset.file;
           const s = store.state;
           if (s.editingFile === fileName) return;
-  
+
           // Previewing another character: a tap only peeks, it never hijacks the live session
           if (isAway(s)) {
             void openPeek(fileName);
             return;
           }
-  
+
           if (s.batchMode) {
             const nextSet = new Set(s.selectedFiles);
             if (nextSet.has(fileName)) nextSet.delete(fileName);
@@ -13988,7 +14022,7 @@
             store.update({ selectedFiles: nextSet }, 'select');
             return;
           }
-  
+
           if (s.layout === 'split') {
             if (s.peekFile !== fileName) {
               void openPeek(fileName);
@@ -14000,7 +14034,7 @@
               return;
             }
           }
-  
+
           // Tapping the chat you are already in must never reload it:
           // a reload would reset the reading position and the composer.
           if (isCurrentChatOf(s, fileName)) {
@@ -14013,7 +14047,7 @@
             if (ok) close();
             return;
           }
-  
+
           if (s.confirmBeforeSwitch && fileName !== s.ctx.currentChat) {
             const ok = await dialogs.confirm({
               title: '切换聊天记录',
@@ -14022,12 +14056,12 @@
             });
             if (!ok) return;
           }
-  
+
           close();
           await bridge.openChat(s.ctx, fileName);
         }
       }, { signal });
-  
+
       rootEl.addEventListener('dblclick', (e) => {
         const title = e.target.closest('.lm-card-title');
         if (!title) return;
@@ -14036,7 +14070,7 @@
         e.stopPropagation();
         store.update({ editingFile: card.dataset.file }, 'rename-start');
       }, { signal });
-  
+
       rootEl.addEventListener('input', (e) => {
         if (e.target.classList.contains('lm-search-input')) {
           // Buffer until the user stops typing, then filter/search once
@@ -14049,7 +14083,7 @@
           applyHiddenTagsDebounced(e.target.value);
         }
       }, { signal });
-  
+
       rootEl.addEventListener('submit', async (e) => {
         const form = e.target.closest('[data-form="add-patch"]');
         if (!form) return;
@@ -14070,7 +14104,7 @@
         toast('success', '补丁已添加并实时生效');
         studio.render();
       }, { signal });
-  
+
       rootEl.addEventListener('keydown', (e) => {
         if (e.target.classList.contains('lm-inline-input')) {
           if (e.key === 'Enter') {
@@ -14084,13 +14118,13 @@
           }
         }
       }, { signal });
-  
+
       fileInputEl.addEventListener('change', (e) => {
         const files = e.target.files;
         if (files?.length) void handleImportFiles(files);
         fileInputEl.value = '';
       }, { signal });
-  
+
       coverInputEl.addEventListener('change', async (e) => {
         const imgFile = e.target.files?.[0];
         coverInputEl.value = '';
@@ -14107,7 +14141,7 @@
           toast('error', `设置封面失败：${err.message}`);
         }
       }, { signal });
-  
+
       rootEl.addEventListener('dragenter', (e) => {
         e.preventDefault();
         dragDepth++;
@@ -14126,18 +14160,18 @@
         const files = e.dataTransfer?.files;
         if (files?.length) void handleImportFiles(files);
       }, { signal });
-  
+
       if (darkMedia && typeof darkMedia.addEventListener === 'function') {
         darkMedia.addEventListener('change', () => {
           if (store.state.colorMode === 'auto') syncColorModeAttr();
         }, { signal });
       }
-  
+
       doc.addEventListener('keydown', (e) => {
         const s = store.state;
         if (!s.open) return;
         trapFocus(e);
-  
+
         const inInput = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -14153,18 +14187,18 @@
           close();
           return;
         }
-  
+
         if (inInput) return;
-  
+
         if (e.key === '/') {
           e.preventDefault();
           rootEl.querySelector('.lm-search-input')?.focus();
           return;
         }
-  
+
         const visible = store.getVisibleItems();
         if (!visible.length) return;
-  
+
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           moveCardFocus(Math.min(visible.length - 1, s.focusedIndex + 1));
@@ -14200,15 +14234,15 @@
         }
       }, { signal });
     }
-  
+
     async function open() {
       const sessionCtx = bridge.getActiveContext();
-  
+
       ensureRoot();
       pendingDeleteFile = null;
       pendingBackupDelete = null;
       sheetConfirmDelete = false;
-  
+
       // Tavern home screen (no character/group selected): go straight to the character switcher
       if (!sessionCtx.valid) {
         store.update({
@@ -14233,9 +14267,9 @@
         showPanel();
         return;
       }
-  
+
       const entities = bridge.listEntities();
-  
+
       // What should the panel display on open: the remembered browse target, or the live session?
       let viewCtx = sessionCtx;
       if (store.state.rememberBrowsed) {
@@ -14245,13 +14279,13 @@
           if (entity) viewCtx = bridge.contextForEntity(entity);
         }
       }
-  
+
       // Paint the right thing on the very first frame instead of inheriting the previous
       // entity's rows: the cached list when we have one, otherwise the shimmer skeleton.
       // (Leaving `items` untouched is what showed a bare "暂无聊天记录" until the fetch
       // landed, then the whole list at once.)
       const cachedItems = store.getCached(viewCtx.key)?.items || [];
-  
+
       store.update({
         open: true,
         sessionCtx,
@@ -14272,9 +14306,9 @@
         selectedFiles: new Set(),
         focusedIndex: -1,
       }, 'open');
-  
+
       showPanel();
-  
+
       // Covers come out of IndexedDB after the first paint. Patching the images in place
       // keeps the cards (and the avatars already loading inside them) alive; a full
       // re-render restarted every picture, so the whole list popped in at once.
@@ -14283,11 +14317,11 @@
       });
       void refreshChats({ force: false, ctx: viewCtx });
     }
-  
+
     function close() {
       if (!store.state.open) return;
       const s = store.state;
-  
+
       // Persist (or clear) the browsed entity for the next open
       if (s.rememberBrowsed) {
         if (s.ctx?.valid && s.sessionCtx?.valid && s.ctx.key !== s.sessionCtx.key) {
@@ -14296,7 +14330,7 @@
           LM.env.storage.remove(LAST_VIEW_KEY);
         }
       }
-  
+
       fetchAbort?.abort();
       deepAbort?.abort();
       backupsAbort?.abort();
@@ -14329,13 +14363,13 @@
       }, 'close');
       restoreFocus();
     }
-  
+
     const unsubStore = store.subscribe((_, reason) => {
       if (store.state.open || reason === 'open') {
         renderAll(reason);
       }
     });
-  
+
     function destroy() {
       unsubStore();
       feedObserver?.disconnect();
@@ -14351,11 +14385,12 @@
       rootEl = null;
       fileInputEl = null;
     }
-  
+
     return {
       open,
       close,
       refreshChats,
+      jumpToChatFile,
       destroy,
     };
   })();
@@ -14506,6 +14541,11 @@
       close: () => LM.renderer.close(),
       /** 切到指定聊天档；chatId 就是聊天文件名（带不带 .jsonl 都行）。 */
       openChat: (chatId, opts) => openChatByFile(chatId, opts),
+      /**
+       * 完整跳转：和面板里点卡片走同一条流程（遮罩动画 + 20s 看门狗 + 落地校验）。
+       * 外部脚本只发这一个请求就行，不要自己再调 ST 的接口。
+       */
+      jumpToChat: (chatId, opts) => LM.renderer.jumpToChatFile?.(chatId, opts),
       /** 当前聊天档文件名；没开聊天返回空串。 */
       currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
       isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),

@@ -72,6 +72,11 @@
     close: () => LM.renderer.close(),
     /** 切到指定聊天档；chatId 就是聊天文件名（带不带 .jsonl 都行）。 */
     openChat: (chatId, opts) => openChatByFile(chatId, opts),
+    /**
+     * 完整跳转：和面板里点卡片走同一条流程（遮罩动画 + 20s 看门狗 + 落地校验）。
+     * 外部脚本只发这一个请求就行，不要自己再调 ST 的接口。
+     */
+    jumpToChat: (chatId, opts) => LM.renderer.jumpToChatFile?.(chatId, opts),
     /** 当前聊天档文件名；没开聊天返回空串。 */
     currentChat: () => LM.bridge.normalizeChatId(LM.bridge.getContext()?.chatId),
     isOpen: () => Boolean(host.document?.getElementById('st-lm-root')),

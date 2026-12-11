@@ -1218,12 +1218,13 @@ LM.renderer = (() => {
   }
 
   /** Explicit, user-confirmed jump: select the character in SillyTavern and load the chat. */
-  async function jumpToViewed(fileName, { confirmed = false } = {}) {
+  async function jumpToViewed(fileName, { confirmed = false, entity: entityOverride = null } = {}) {
     const s = store.state;
-    const entity = (s.entities || []).find((e) => e.key === s.ctx.key);
-    if (!entity) return;
+    const entity = entityOverride || (s.entities || []).find((e) => e.key === s.ctx.key);
+    if (!entity) return false;
     const tSwitch = performance.now();
     const tMark = {};
+    let jumped = false;
     switchLog('开始切换', tSwitch, { detail: entity.name + ' / ' + fileName });
 
     if (s.confirmBeforeCharacterSwitch && !confirmed) {
@@ -1292,6 +1293,7 @@ LM.renderer = (() => {
         }),
       ]);
       await settleJump(entity.name, personaBefore);
+      jumped = true;
     } catch (err) {
       // A slow tavern often finishes the jump after our watchdog fired — never blame the
       // user for a switch that actually happened.
@@ -1300,6 +1302,7 @@ LM.renderer = (() => {
         && (!wantChat || live.currentChat === wantChat);
       if (arrived) {
         await settleJump(entity.name, personaBefore);
+        jumped = true;
       } else {
         console.error('[LogManager:jump]', err);
         toast('error', `切换失败：${err.message}`);
@@ -1312,6 +1315,26 @@ LM.renderer = (() => {
       }
       store.update({ switching: null }, 'switching');
     }
+    return jumped;
+  }
+
+  /** 给外部脚本用：按聊天档名 + 角色头像切档，走和面板点击完全相同的流程
+   *  （遮罩动画、20s 看门狗、落地校验、失败提示），只吃一次请求。 */
+  async function jumpToChatFile(chatId, opts = {}) {
+    const fileName = bridge.normalizeChatId(chatId);
+    if (!fileName) return false;
+    const avatar = String(opts.avatar || '').trim();
+    const current = store.state?.sessionCtx;
+    if (current?.valid && bridge.normalizeChatId(current.currentChat) === fileName) return true;
+    const entities = bridge.listEntities();
+    const entity =
+      (avatar && entities.find((e) => e.avatarId === avatar)) ||
+      (opts.name && entities.find((e) => e.name === opts.name)) ||
+      entities.find((e) => e.kind === 'char' && bridge.normalizeChatId(e.lastChat) === fileName) ||
+      entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
+      null;
+    if (!entity) return false;
+    return jumpToViewed(fileName, { confirmed: true, entity });
   }
 
   /**
@@ -1769,6 +1792,17 @@ LM.renderer = (() => {
       items: nextItems,
       peekFile: s.peekFile === oldFileName ? finalName : s.peekFile,
     }, 'renamed');
+    // 告诉联动脚本（相册的画卷作品记的是聊天文件名）：这个档改名了，自己换绑。
+    try {
+      host.dispatchEvent(new CustomEvent('st-logmanager:chat-renamed', {
+        detail: {
+          oldName: oldFileName,
+          newName: finalName,
+          avatar: String(s.ctx?.avatarId || ''),
+          key: s.ctx?.key || '',
+        },
+      }));
+    } catch {}
     return res;
   }
 
@@ -2862,6 +2896,7 @@ LM.renderer = (() => {
     open,
     close,
     refreshChats,
+    jumpToChatFile,
     destroy,
   };
 })();
