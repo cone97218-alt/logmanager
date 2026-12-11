@@ -1334,6 +1334,9 @@ LM.renderer = (() => {
       entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
       null;
     if (!entity) return false;
+    // 外部请求等价于「用户在面板里点了一下」：先把面板叫出来，
+    // 否则 switching 遮罩挂在隐藏的根节点里，动画就白做了。
+    await open();
     return jumpToViewed(fileName, { confirmed: true, entity });
   }
 

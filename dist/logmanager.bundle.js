@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.8+30d8881015
- * Built: 2026-12-11T16:24:36.636Z
+ * ST LogManager v1.26.9+1d61180918
+ * Built: 2026-12-11T16:32:07.282Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.8",
-    BUILD_HASH: "30d8881015",
-    BUILD_TIME: "2026-12-11T16:24:36.636Z",
+    VERSION: "1.26.9",
+    BUILD_HASH: "1d61180918",
+    BUILD_TIME: "2026-12-11T16:32:07.282Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -12828,6 +12828,9 @@
         entities.find((e) => e.kind === 'group' && bridge.normalizeChatId(e.lastChat) === fileName) ||
         null;
       if (!entity) return false;
+      // 外部请求等价于「用户在面板里点了一下」：先把面板叫出来，
+      // 否则 switching 遮罩挂在隐藏的根节点里，动画就白做了。
+      await open();
       return jumpToViewed(fileName, { confirmed: true, entity });
     }
 
