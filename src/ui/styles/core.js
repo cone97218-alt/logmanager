@@ -30,7 +30,12 @@ LM.styles.push(`
   --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
   --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
 
+/* 面板专有的全屏布局：不能套到独立切档浮层上。
+   以前这段和上面的 token 共用一个选择器，把 opacity:0 !important 也给了浮层，
+   结果卡片渲染了却永远不可见。 */
+#st-lm-root {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;

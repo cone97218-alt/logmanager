@@ -3,6 +3,17 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.13
+
+**修复切档卡片不显示**：1.26.10 起为让独立浮层拿到主题变量，把 `#st-lm-root` 的选择器扩成了
+`#st-lm-root, #st-lm-switch-overlay`；但那个规则块里除了 token 还有面板专有的
+`position/z-index:30000 !important/display:flex !important/opacity:0 !important`，
+于是独立浮层被设成完全透明——卡片渲染了、DOM 也在、但肉眼永远看不见。
+现在把 token 和面板布局拆成两个规则：变量两边共享，`opacity:0` 只属于面板。
+
+现场证据（相册诊断）：`renderCount:3`、`cardExists:true`、`isOn:false`、
+`display:"flex"`、`zIndex:"30000"` —— 正是被面板规则覆盖的特征。
+
 ## 1.26.12
 
 加上只读的切档诊断 `STLogManager.debugSwitch()`：报告独立卡片是否被渲染、是否挂上 DOM、

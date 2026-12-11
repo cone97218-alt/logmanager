@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.12+a6a55bfc31
- * Built: 2026-12-11T16:55:35.066Z
+ * ST LogManager v1.26.13+6fbc9cc627
+ * Built: 2026-12-11T16:58:59.677Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.12",
-    BUILD_HASH: "a6a55bfc31",
-    BUILD_TIME: "2026-12-11T16:55:35.066Z",
+    VERSION: "1.26.13",
+    BUILD_HASH: "6fbc9cc627",
+    BUILD_TIME: "2026-12-11T16:58:59.677Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2752,7 +2752,12 @@
     --lm-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     --lm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
     --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
 
+  /* 面板专有的全屏布局：不能套到独立切档浮层上。
+     以前这段和上面的 token 共用一个选择器，把 opacity:0 !important 也给了浮层，
+     结果卡片渲染了却永远不可见。 */
+  #st-lm-root {
     position: fixed !important;
     top: 0 !important;
     left: 0 !important;
