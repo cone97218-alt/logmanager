@@ -86,6 +86,67 @@ LM.renderer = (() => {
     }
     return standaloneRoot;
   }
+
+  function showStandaloneSwitchCard(entity) {
+    const root = ensureStandaloneSwitchRoot();
+    syncSwitchTheme();
+    if (!root.querySelector('.lm-switch-card')) {
+      root.innerHTML = `
+        <div class="lm-switch-card" role="status" aria-live="polite">
+          <span class="lm-switch-av">${entity?.avatarUrl
+            ? `<img src="${escapeHtml(entity.avatarUrl)}" alt="">`
+            : icons.render(entity?.kind === 'group' ? 'group' : 'character')}</span>
+          <span class="lm-switch-title">正在切换… <b>${escapeHtml(entity?.name || '')}</b></span>
+          <span class="lm-switch-bar"><i></i></span>
+          <span class="lm-switch-hint">正在加载聊天记录，请稍候…</span>
+        </div>
+      `;
+    }
+    root.classList.add('is-on');
+  }
+
+  function hideStandaloneSwitchCard() {
+    if (!standaloneRoot) return;
+    standaloneRoot.classList.remove('is-on');
+    standaloneRoot.innerHTML = '';
+  }
+  /**
+   * 所有跳转（面板内点击 / 外部脚本请求）统一用这一张浮层卡片。
+   * 主题变量从面板根节点拷贝过来，保证它的配色和面板里那张一模一样，
+   * 又不继承面板的 opacity:0 / z-index 等全屏布局。
+   */
+  function syncSwitchTheme() {
+    const dst = ensureStandaloneSwitchRoot();
+    if (!rootEl) return;
+    const src = host.getComputedStyle(rootEl);
+    for (const name of [
+      '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
+      '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
+      '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
+    ]) {
+      const value = src.getPropertyValue(name);
+      if (value) dst.style.setProperty(name, value);
+    }
+  }
+
+  function showStandaloneCardNow(entity) {
+    standaloneSwitch = true;
+    syncSwitchTheme();
+    showStandaloneSwitchCard(entity);
+  }
+
+  function hideStandaloneCardNow() {
+    standaloneSwitch = false;
+    hideStandaloneSwitchCard();
+    if (standaloneRoot) {
+      for (const name of [
+        '--lm-ink', '--lm-muted', '--lm-accent', '--lm-bg', '--lm-glass',
+        '--lm-card-solid', '--lm-line-strong', '--lm-shadow-deep',
+        '--lm-ease', '--lm-mono', '--lm-sans', '--lm-radius-card',
+      ]) standaloneRoot.style.removeProperty(name);
+    }
+  }
+
   let switchRenderCount = 0;
   let switchLastRenderAt = 0;
 
@@ -1279,6 +1340,9 @@ LM.renderer = (() => {
     const personaBefore = bridge.personaState();
     if (s.mergeTavernNotices) bridge.mutePersonaNotice();
 
+    // 面板内点击和外部脚本请求走同一张浮层卡片，不再有「面板里那套」和「独立那套」之分。
+    showStandaloneCardNow(entity);
+
     store.update({
       pickerOpen: false,
       pickerQuery: '',
@@ -1348,6 +1412,7 @@ LM.renderer = (() => {
         toast('info', `切换耗时 共 ${Math.round(performance.now() - tSwitch)}ms · 角色 ${Math.round(tMark.character || 0)}ms · 加载 ${Math.round((tMark.open || 0) - (tMark.character || 0))}ms`);
       }
       store.update({ switching: null }, 'switching');
+      hideStandaloneCardNow();
     }
     return jumped;
   }
@@ -1370,12 +1435,7 @@ LM.renderer = (() => {
     if (!entity) return false;
     // 外部请求只要那张切档卡片，不要面板和它的全屏底。
     // 卡片改挂到 body 下的独立浮层，面板保持关闭。
-    standaloneSwitch = true;
-    try {
-      return await jumpToViewed(fileName, { confirmed: true, entity });
-    } finally {
-      standaloneSwitch = false;
-    }
+    return jumpToViewed(fileName, { confirmed: true, entity });
   }
 
   /**

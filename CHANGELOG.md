@@ -3,6 +3,17 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.14
+
+把面板内跳转和外部请求的弹窗统一成同一张浮层卡片，并修掉透明色。
+
+- `jumpToViewed` 开头统一 `showStandaloneCardNow(entity)`，finally 里统一隐藏：
+  面板内点击和外部脚本请求现在都显示同一张卡片，不再有「面板里那套 / 独立那套」的差异。
+- 卡片配色从面板根节点拷贝 `--lm-*` 变量；另外用酒馆原生 `SmartTheme*` 变量给独立卡片
+  兜一个**不透明底色**——Android WebView 对 `color-mix` / `rgb(from)` 支持不稳，
+  这是「有弹窗但透明」的直接原因。
+- 独立浮层不再继承面板的 `opacity:0 / z-index:30000 !important`。
+
 ## 1.26.13
 
 **修复切档卡片不显示**：1.26.10 起为让独立浮层拿到主题变量，把 `#st-lm-root` 的选择器扩成了
