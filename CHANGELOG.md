@@ -3,6 +3,17 @@
 本项目的产物由 `buildHash` 标识：热更新比对的是哈希而不是版本号，所以**同一版本号下源码变化也会推送**。
 每条版本号对应一次提交，`package.json`、`dist/version.json` 与脚本内嵌的 `BUILD_HASH` 三者始终一致（`npm test` 会强制校验）。
 
+## 1.26.18
+
+**修掉 1.26.17 的两个连锁 regression**：
+
+1. 主题注入层把 `:is(#st-lm-root, #st-lm-switch-overlay)` 的扩展用在了 **base styles** 上，
+   于是浮层也被套上 `#st-lm-root` 的 `position:fixed / opacity:0 / pointer-events:none`。
+   浮层用的是 `is-on` 不是 `is-open`，没有对应的 opacity:1 → **永久透明，看起来就是没弹窗**。
+   现在只对 THEME 和 PATCH 扩展；base styles 的浮层规则在 core/browse 里显式写。
+2. `switchChatWithCard()` 里多调了 `settleJump()`，它内部再次 `close()` 并改 sessionCtx，
+   而调用方已经 close() 过 → 面板内换档失效。现在只做「显示卡片 → 原来的 bridge.openChat → 收起」。
+
 ## 1.26.17
 
 **浮层改为真正共享主题，不再复制变量快照**（1.26.16 的 `syncStandaloneTheme()` 是错的：

@@ -1408,22 +1408,13 @@ LM.renderer = (() => {
     if (!fileName) return;
     const ctx = store.state.ctx;
     const entity = (store.state.entities || []).find((e) => e.key === ctx?.key) || null;
-    store.update({
-      switching: {
-        name: entity?.name || ctx?.name || '',
-        avatarUrl: entity?.avatarUrl || '',
-        isGroup: Boolean(entity?.kind === 'group'),
-      },
-    }, 'switching');
+    // 只做「显示卡片 → 执行和原来完全一样的切档 → 收起卡片」。
+    // 不要在这里调 settleJump：它内部会再次 close() 和改 sessionCtx，
+    // 而调用方已经 close() 过了，叠加起来会把这次跳转搞坏。
     showStandaloneCardNow(entity);
     try {
       await bridge.openChat(ctx, fileName);
-      await settleJump(entity?.name || ctx?.name || '', bridge.personaState());
-    } catch (err) {
-      console.error('[LogManager:switchChat]', err);
-      toast('error', `切换失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      store.update({ switching: null }, 'switching');
       hideStandaloneCardNow();
     }
   }

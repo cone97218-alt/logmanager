@@ -57,7 +57,9 @@ LM.themeEngine = (() => {
       el.id = id;
       doc.head.appendChild(el);
     }
-    const scoped = (id === BASE_STYLE_ID || id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
+    // 只扩展主题与用户补丁；base styles 里有 root 专属的 opacity:0 / position:fixed，
+    // 一旦套到浮层（浮层用 is-on 不是 is-open）就会永久透明。
+    const scoped = (id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
       ? scopeThemeToSwitchOverlay(cssText)
       : cssText;
     el.textContent = scoped || '';

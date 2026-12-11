@@ -1,15 +1,15 @@
 /*!
- * ST LogManager v1.26.17+87ab8089be
- * Built: 2026-12-11T17:23:54.776Z
+ * ST LogManager v1.26.18+1583e6f27f
+ * Built: 2026-12-11T17:31:08.367Z
  * Repo: https://github.com/cone97218-alt/logmanager
  */
 (function (globalScope) {
   'use strict';
 
   const LM = {
-    VERSION: "1.26.17",
-    BUILD_HASH: "87ab8089be",
-    BUILD_TIME: "2026-12-11T17:23:54.776Z",
+    VERSION: "1.26.18",
+    BUILD_HASH: "1583e6f27f",
+    BUILD_TIME: "2026-12-11T17:31:08.367Z",
     REPO: 'cone97218-alt/logmanager',
     BRANCH: 'main',
   };
@@ -2723,7 +2723,7 @@
   // Base styles part · Tokens, scrollbars, icons, toolbar, timelines, controls
   LM.styles = LM.styles || [];
   LM.styles.push(`
-  #st-lm-root {
+  :is(#st-lm-root, #st-lm-switch-overlay) {
     --lm-ink: var(--SmartThemeBodyColor, #18181b);
     --lm-muted: color-mix(in srgb, var(--lm-ink) 56%, transparent);
     --lm-faint: color-mix(in srgb, var(--lm-ink) 36%, transparent);
@@ -2781,7 +2781,7 @@
   }
 
   @supports (color: rgb(from #000 r g b / 1)) {
-    #st-lm-root {
+    :is(#st-lm-root, #st-lm-switch-overlay) {
       /* Panels are true surfaces, not glass: a 3% leak lets the list text ghost through
          every drawer and preview, which reads as cheap frosted plastic on a phone.
          独立切档卡片也必须在这里：它的背景色靠这条把 alpha 强制成 1，
@@ -2794,7 +2794,7 @@
   }
 
   @supports (color: contrast-color(rgb(from #000 r g b / 1))) {
-    #st-lm-root {
+    :is(#st-lm-root, #st-lm-switch-overlay) {
       --lm-solid: rgb(from var(--lm-ink) r g b / 1);
       --lm-solid-ink: contrast-color(var(--lm-solid));
     }
@@ -4405,7 +4405,7 @@
     -webkit-backdrop-filter: blur(3px);
   }
 
-  #st-lm-root .lm-switch-card {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4420,7 +4420,7 @@
     animation: lmConfirmPop 0.22s var(--lm-ease);
   }
 
-  #st-lm-root .lm-switch-av {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4434,25 +4434,25 @@
     animation: lmPulse 1.7s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch-av img {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-av img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
 
-  #st-lm-root .lm-switch-title {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title {
     font-size: 13px;
     color: var(--lm-muted);
     text-align: center;
   }
 
-  #st-lm-root .lm-switch-title b {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-title b {
     color: var(--lm-ink);
     font-weight: 700;
   }
 
-  #st-lm-root .lm-switch-bar {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar {
     position: relative;
     width: 100%;
     height: 3px;
@@ -4461,7 +4461,7 @@
     overflow: hidden;
   }
 
-  #st-lm-root .lm-switch-bar i {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-bar i {
     position: absolute;
     inset: 0 auto 0 0;
     width: 40%;
@@ -4470,7 +4470,7 @@
     animation: lmSwitchBar 1.05s ease-in-out infinite;
   }
 
-  #st-lm-root .lm-switch-hint {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint {
     font-family: var(--lm-mono);
     font-size: 9.5px;
     letter-spacing: 0.04em;
@@ -4478,7 +4478,7 @@
   }
 
   /* A fact worth reading (who the tavern now speaks as) rather than a loading whisper */
-  #st-lm-root .lm-switch-hint.is-note {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -4494,7 +4494,7 @@
     animation: lmFadeIn 0.18s ease;
   }
 
-  #st-lm-root .lm-switch-hint.is-note img {
+  :is(#st-lm-root, #st-lm-switch-overlay) .lm-switch-hint.is-note img {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5615,7 +5615,9 @@
         el.id = id;
         doc.head.appendChild(el);
       }
-      const scoped = (id === BASE_STYLE_ID || id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
+      // 只扩展主题与用户补丁；base styles 里有 root 专属的 opacity:0 / position:fixed，
+      // 一旦套到浮层（浮层用 is-on 不是 is-open）就会永久透明。
+      const scoped = (id === THEME_STYLE_ID || id.startsWith(PATCH_STYLE_PREFIX))
         ? scopeThemeToSwitchOverlay(cssText)
         : cssText;
       el.textContent = scoped || '';
@@ -12949,22 +12951,13 @@
       if (!fileName) return;
       const ctx = store.state.ctx;
       const entity = (store.state.entities || []).find((e) => e.key === ctx?.key) || null;
-      store.update({
-        switching: {
-          name: entity?.name || ctx?.name || '',
-          avatarUrl: entity?.avatarUrl || '',
-          isGroup: Boolean(entity?.kind === 'group'),
-        },
-      }, 'switching');
+      // 只做「显示卡片 → 执行和原来完全一样的切档 → 收起卡片」。
+      // 不要在这里调 settleJump：它内部会再次 close() 和改 sessionCtx，
+      // 而调用方已经 close() 过了，叠加起来会把这次跳转搞坏。
       showStandaloneCardNow(entity);
       try {
         await bridge.openChat(ctx, fileName);
-        await settleJump(entity?.name || ctx?.name || '', bridge.personaState());
-      } catch (err) {
-        console.error('[LogManager:switchChat]', err);
-        toast('error', `切换失败：${err instanceof Error ? err.message : String(err)}`);
       } finally {
-        store.update({ switching: null }, 'switching');
         hideStandaloneCardNow();
       }
     }
